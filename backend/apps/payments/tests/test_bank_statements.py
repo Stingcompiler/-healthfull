@@ -22,8 +22,9 @@ from django.utils import timezone
 
 from api.errors import PermissionRequired
 from apps.catalog.tests.seeding import restore_reference_data
-from apps.core.models import User
+from apps.core.models import Policy, User
 from apps.ledger.models import JournalEntry
+from apps.orders import services as orders
 from apps.payments import services as pay
 from apps.payments import statement_queries as sq
 from apps.payments import statements as st
@@ -451,6 +452,33 @@ def test_confirming_goes_through_the_confirmation_service(accountant: User, cash
     assert reasons == [f"confirm: {ACCOUNTANT_NOTE} [statement {statement.pk}, row 2]"]
     fin.assert_books_balance()
     assert sq.overview(sk.bok())["counts"]["unclaimed"] == 0
+
+
+def test_it_releases_the_service_that_waited_for_the_money(accountant: User, cashier: User) -> None:
+    """The confirmed-money policy (ADR 0033): loading releases nothing, confirming does."""
+    Policy.load()
+    Policy.objects.update(confirmed_money_kinds=["procedure"])
+    visit = fin.visit()
+    [line] = fin.order(visit, fin.staff("doctor"), fin.priced("procedure", "80.00"))
+    invoice = fin.invoice(visit, cashier)
+    p = pay.record_payment(
+        pay.open_shift(cashier, D(0)),
+        invoice.patient,
+        "bank_transfer",
+        D("80.00"),
+        actor=cashier,
+        bank=sk.bok(),
+        reference="FT100001",
+        transfer_date=date(2026, 6, 5),
+        allocations=[(invoice, D("80.00"))],
+    )
+    sk.load(accountant, row(credit="80"))
+    assert [waiting.pk for waiting in orders.awaiting_confirmation()] == [line.pk]
+    (result,) = st.confirm_selection(
+        [(p.pk, BankDeposit.objects.get().pk)], actor=accountant, note="June"
+    )
+    assert result.code is None
+    assert not orders.awaiting_confirmation().exists()
 
 
 def test_the_existing_refusals_still_hold(accountant: User, cashier: User) -> None:
