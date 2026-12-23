@@ -108,6 +108,7 @@
   "INVALID_COVERAGE_RULE": "The coverage rule is not valid. Check its percentages and amounts.",
   "PREAPPROVAL_REQUIRED": "This payer requires a pre-approval reference. Enter it before invoicing.",
   "PAYER_CONTRACT_EXPIRED": "The payer's contract does not cover this date. Check the contract dates with the administration.",
+  "LINE_AWAITING_CONFIRMATION": "This service was paid by a transfer nobody has confirmed yet, so it cannot start. Ask the cashier supervisor or the accountant to confirm it on the cashier's Transfers screen.",
   "LINE_NOT_ELIGIBLE": "This line cannot be performed: it is not paid and has no perform-first authorization, or it is already closed. If payment is due, send the patient to the cashier.",
   "LINE_CANCELLED": "This line is cancelled and cannot be invoiced or changed.",
   "LINE_ALREADY_CANCELLED": "This line is already cancelled.",

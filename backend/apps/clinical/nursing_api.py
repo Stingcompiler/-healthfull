@@ -9,6 +9,7 @@ doctor's workspace shows them. No prices.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any, Literal
 
@@ -96,6 +97,7 @@ class NursingProcedureOut(Schema):
     quantity: int
     note: str
     state: LineStateCode
+    awaiting_confirmation: bool
     ordered_at: datetime
     performed_at: datetime | None
     performed_by: ClinicUserRefOut | None
@@ -180,13 +182,14 @@ def _note(n: NursingNote) -> dict[str, Any]:
     }
 
 
-def _procedure(line: ServiceLine) -> dict[str, Any]:
+def _procedure(line: ServiceLine, awaiting: Collection[int]) -> dict[str, Any]:
     return {
         "id": line.pk,
         "service": _ref(line.service),
         "quantity": orders.whole_quantity(line.quantity),
         "note": line.order_note,
         "state": str(orders.line_state(line)),
+        "awaiting_confirmation": line.pk in awaiting,
         "ordered_at": line.ordered_at,
         "performed_at": line.performed_at,
         "performed_by": user_ref(line.performed_by),
@@ -195,6 +198,7 @@ def _procedure(line: ServiceLine) -> dict[str, Any]:
 
 
 def _chart(chart: nursing.NursingChart) -> dict[str, Any]:
+    awaiting = orders.awaiting_ids(chart.procedures)
     return {
         "visit": visit_brief(chart.visit),
         "patient": patient_brief(chart.visit.patient),
@@ -202,7 +206,7 @@ def _chart(chart: nursing.NursingChart) -> dict[str, Any]:
         "allergies_recorded": chart.allergies.recorded,
         "vitals": [vitals_out(v) for v in chart.vitals],
         "notes": [_note(n) for n in chart.notes],
-        "procedures": [_procedure(ln) for ln in chart.procedures],
+        "procedures": [_procedure(ln, awaiting) for ln in chart.procedures],
         "admission": _admission(chart.admission, chart.bed),
     }
 

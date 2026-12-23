@@ -142,6 +142,9 @@ class LineOut(Schema):
     quantity: str
     order_source: str
     state: LineStateCode
+    awaiting_confirmation: bool = Field(
+        ..., description="Paid, but no work starts until its transfer is confirmed (ADR 0033)"
+    )
     ordered_at: datetime
 
     @staticmethod
@@ -192,6 +195,9 @@ class QueueRowOut(Schema):
     priority: int
     status: QueueStatusCode
     ready: bool = Field(..., description="Consultation fee paid or authorized (or none due)")
+    awaiting_confirmation: bool = Field(
+        ..., description="Not ready only because the fee's transfer is not confirmed (ADR 0033)"
+    )
     billed: bool = Field(
         ..., description="The visit has invoiced or paid open lines (see VisitOut.billed)"
     )
@@ -211,6 +217,10 @@ class QueueRowOut(Schema):
     @staticmethod
     def resolve_ready(obj: Any) -> bool:
         return not bool(getattr(obj, "blocked", False))
+
+    @staticmethod
+    def resolve_awaiting_confirmation(obj: Any) -> bool:
+        return bool(getattr(obj, "awaiting", False))
 
     @staticmethod
     def resolve_billed(obj: Any) -> bool:

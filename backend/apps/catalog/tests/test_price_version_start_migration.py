@@ -34,9 +34,8 @@ def _migrate(targets: list[tuple[str, str]]) -> None:
 def _seed() -> Iterator[None]:
     restore_reference_data()
     fin.seed()
-    latest = [
-        n for n in MigrationExecutor(connection).loader.graph.leaf_nodes() if n[0] == "catalog"
-    ]
+    # Every app: later migrations of other apps depend on this one and were undone with it.
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     yield
     _migrate(latest)
 
@@ -61,9 +60,7 @@ def test_existing_versions_and_invoices_keep_their_meaning() -> None:
     history = events.objects.count()
     line = inv.lines.get()
 
-    latest: Any = [
-        n for n in MigrationExecutor(connection).loader.graph.leaf_nodes() if n[0] == "catalog"
-    ]
+    latest: Any = MigrationExecutor(connection).loader.graph.leaf_nodes()
     _migrate(BEFORE)
     columns = b.sql(
         "SELECT column_name FROM information_schema.columns"

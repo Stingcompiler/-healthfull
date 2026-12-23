@@ -54,7 +54,11 @@ const targetMarkup = z
     vmsg("admin:policies.range", { min: 1, max: 1000 }),
   );
 
+/** Service kinds that may wait for confirmed money; bed days are charged after the night (ADR 0033). */
+const CONFIRMED_KINDS = ["consultation", "lab", "procedure", "drug", "consumable"] as const;
+
 const schema = z.object({
+  confirmed_money_kinds: z.array(z.enum(CONFIRMED_KINDS)),
   target_markup_percent: targetMarkup,
   suggested_price_step: z.string(),
   allow_partial_payment: z.boolean(),
@@ -76,6 +80,7 @@ type Values = z.infer<typeof schema>;
 
 function toValues(policy: PolicyOut): Values {
   return {
+    confirmed_money_kinds: policy.confirmed_money_kinds,
     target_markup_percent: policy.target_markup_percent ?? "",
     suggested_price_step: policy.suggested_price_step,
     allow_partial_payment: policy.allow_partial_payment,
@@ -104,6 +109,7 @@ function toBody(values: Values): PolicyIn {
     if (value.trim() !== "") limits[role] = Number(value);
   }
   return {
+    confirmed_money_kinds: values.confirmed_money_kinds,
     // Empty is "no target": the server then suggests no prices.
     target_markup_percent: values.target_markup_percent === "" ? null : values.target_markup_percent,
     suggested_price_step: values.suggested_price_step,
@@ -212,6 +218,41 @@ function PolicyForm({ policy }: { policy: PolicyOut }) {
             inputMode="numeric"
             dir="ltr"
             className="md:max-w-xs"
+          />
+        </section>
+
+        <section className="card-surface grid gap-4 p-4 md:p-(--d-card-pad)" aria-labelledby="pol-confirmed">
+          <div>
+            <h2 id="pol-confirmed" className="font-semibold text-fg">
+              {t("admin:policies.confirmedMoney")}
+            </h2>
+            <p className="text-sm text-muted">{t("admin:policies.confirmedMoneyHint")}</p>
+          </div>
+          <FormField
+            control={form.control}
+            name="confirmed_money_kinds"
+            render={({ field }) => (
+              <FormItem>
+                <div
+                  role="group"
+                  aria-labelledby="pol-confirmed"
+                  className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3"
+                >
+                  {CONFIRMED_KINDS.map((kind) => (
+                    <CheckOption
+                      key={kind}
+                      id={`cm-${kind}`}
+                      checked={field.value.includes(kind)}
+                      onCheckedChange={(checked) => {
+                        field.onChange(CONFIRMED_KINDS.filter((k) => (k === kind ? checked : field.value.includes(k))));
+                      }}
+                      label={t(`admin:kinds.${kind}`)}
+                    />
+                  ))}
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
           />
         </section>
 

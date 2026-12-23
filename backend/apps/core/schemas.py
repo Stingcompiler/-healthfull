@@ -643,6 +643,10 @@ class ShowOnSiteIn(Schema):
 Percent = Annotated[int, Field(ge=0, le=100)]
 
 
+#: ``core.models.CONFIRMED_MONEY_KINDS`` (a test keeps the two equal).
+ConfirmedMoneyKind = Literal["consultation", "lab", "procedure", "drug", "consumable"]
+
+
 class PolicyOut(Schema):
     allow_partial_payment: bool
     default_pay_first: bool = Field(..., description="Always true (invariant 1); read-only")
@@ -662,6 +666,10 @@ class PolicyOut(Schema):
     )
     suggested_price_step: Decimal = Field(
         ..., description="Suggested prices are rounded up to a multiple of this"
+    )
+    confirmed_money_kinds: list[ConfirmedMoneyKind] = Field(
+        ...,
+        description="Kinds of service that wait for a confirmed transfer; empty = off",
     )
     updated_at: datetime | None
 
@@ -693,6 +701,9 @@ class PolicyIn(Schema):
         le=100000,
         decimal_places=2,
         description="Omitted or null keeps the current value",
+    )
+    confirmed_money_kinds: list[ConfirmedMoneyKind] | None = Field(
+        None, max_length=5, description="Omitted or null keeps the current value"
     )
 
 

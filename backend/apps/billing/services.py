@@ -55,7 +55,7 @@ from apps.ledger import services as ledger
 from apps.orders import services as orders
 from apps.orders.models import BillingStatus, FulfilmentStatus, OrderSource, ServiceLine
 from apps.patients.models import Patient
-from apps.payments.models import Allocation
+from apps.payments.models import Allocation, Verification
 from apps.visits.models import Visit, VisitStatus
 from domain import coverage as dc
 from domain import invoice as di
@@ -81,6 +81,7 @@ __all__ = [
     "invoice_position",
     "invoice_positions",
     "open_invoices",
+    "pending_allocated",
     "refresh_settlement",
     "remove_draft_line",
     "reprice_draft",
@@ -969,16 +970,35 @@ def refresh_settlement(invoice: Invoice, *, at: datetime | None = None) -> di.In
     """Bring each service line of an approved invoice in line with its patient outstanding.
 
     Called after allocations, reversals, credit notes and rebills (caller holds the patient
-    lock). A line is settled exactly when it is not fully credited and owes nothing.
+    lock), and when a transfer is confirmed. A line is settled exactly when it is not fully
+    credited and owes nothing; whether it needs an unconfirmed transfer for that is recorded
+    with it (``domain.invoice.unconfirmed_positions``, ADR 0033).
     """
     position = invoice_position(invoice)
+    pending = pending_allocated([invoice.pk]).get(invoice.pk, ZERO)
+    waiting = di.unconfirmed_positions(position, pending)
     when = at or timezone.now()
     service_lines = _lock_service_lines(lp.service_line_id for lp in position.lines)
     for lp in position.lines:
         orders.sync_settlement(
-            service_lines[lp.service_line_id], outstanding=lp.outstanding, at=when
+            service_lines[lp.service_line_id],
+            outstanding=lp.outstanding,
+            at=when,
+            unconfirmed=lp.position in waiting,
         )
     return position
+
+
+def pending_allocated(invoice_ids: Iterable[int]) -> dict[int, Decimal]:
+    """Net money on each invoice from transfers nobody confirmed yet, by invoice id."""
+    return dict(
+        Allocation.objects.filter(
+            invoice_id__in=list(invoice_ids), payment__verification=Verification.PENDING
+        )
+        .values("invoice_id")
+        .annotate(s=Sum("amount"))
+        .values_list("invoice_id", "s")
+    )
 
 
 def open_invoices(patient: Patient) -> list[tuple[Invoice, di.InvoicePosition]]:

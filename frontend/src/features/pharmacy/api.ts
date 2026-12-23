@@ -5,6 +5,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { awaitingInterval } from "@/lib/awaiting";
 
 import type {
   AdjustmentStatus,
@@ -30,6 +31,7 @@ export const pharmacyKeys = {
   all: ["pharmacy"] as const,
   options: ["pharmacy", "options"] as const,
   queue: (q: string) => ["pharmacy", "queue", q] as const,
+  awaiting: (q: string) => ["pharmacy", "awaiting", q] as const,
   dispenseVisit: (visitId: number, storeId: number | undefined) =>
     ["pharmacy", "dispense-visit", visitId, storeId] as const,
   items: (q: string, low: boolean, page: number) => ["pharmacy", "items", q, low, page] as const,
@@ -88,6 +90,17 @@ export const queueQuery = (q: string) => {
 
 export function useQueue(q: string) {
   return useQuery({ ...queueQuery(q), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+}
+
+/** Prescriptions whose transfer nobody confirmed yet: not to be handed over (ADR 0033). */
+export function useAwaitingDispense(q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: pharmacyKeys.awaiting(q),
+    queryFn: () =>
+      unwrap(api.GET("/api/pharmacy/queue/awaiting-confirmation", { params: { query: { q: q || null } } })),
+    enabled,
+    refetchInterval: awaitingInterval,
+  });
 }
 
 export function useDispenseVisit(visitId: number | undefined, storeId: number | undefined) {

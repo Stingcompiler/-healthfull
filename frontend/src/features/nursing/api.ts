@@ -6,12 +6,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { awaitingInterval } from "@/lib/awaiting";
 
 import type { AdmitInput, CancelAdmissionInput, NursingNoteInput, VitalsInput } from "./types";
 
 export const nursingKeys = {
   all: ["nursing"] as const,
   procedures: (q: string, department: number | null) => ["nursing", "procedures", q, department] as const,
+  awaiting: (q: string) => ["nursing", "awaiting", q] as const,
   done: ["nursing", "procedures-done"] as const,
   visits: (q: string) => ["nursing", "visits", q] as const,
   chart: (visitId: number) => ["nursing", "chart", visitId] as const,
@@ -38,6 +40,16 @@ export function useProcedureWorklist(q: string, department: number | null) {
       ),
     refetchInterval: WORKLIST_REFRESH_MS,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Procedures whose transfer nobody confirmed yet: not to be started (ADR 0033). */
+export function useAwaitingProcedures(q: string) {
+  return useQuery({
+    queryKey: nursingKeys.awaiting(q),
+    queryFn: () =>
+      unwrap(api.GET("/api/orders/procedures/awaiting-confirmation", { params: { query: { q: q || undefined } } })),
+    refetchInterval: awaitingInterval,
   });
 }
 

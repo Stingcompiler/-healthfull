@@ -402,11 +402,13 @@ def allocate(request: HttpRequest, payment_id: int, payload: AllocateIn) -> Any:
     "/transfers",
     response={200: Page[TransferOut], **_READ},
     operation_id="payments_list_transfers",
-    summary="Transfers, QR and card payments by verification state (pending: oldest first)",
+    summary="Transfers, QR and card payments by state (pending: who waits first, then oldest)",
 )
 @require_perm("payments.confirm_transfer")
 def list_transfers(
-    request: HttpRequest, params: Query[PageParams], verification: VerificationCode = "pending"
+    request: HttpRequest,
+    params: Query[PageParams],
+    verification: VerificationCode = "pending",
 ) -> Any:
     return queries.transfers(
         viewer=_user(request),

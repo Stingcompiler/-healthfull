@@ -20,6 +20,7 @@ from api.ping import add_ping
 from api.schemas import ERROR_RESPONSES, ErrorOut, Page
 from apps.billing.schemas import ApproverIn, InvoiceOut
 from apps.core.models import User
+from apps.orders.awaiting import AwaitingLineOut, awaiting_lines
 from apps.payments.approvals import ApproverLogin
 from apps.pharmacy import desk, queries
 from apps.pharmacy.schemas import (
@@ -268,6 +269,17 @@ def stock_card(request: HttpRequest, item_id: int, store_id: int | None = None) 
 @require_perm("pharmacy.dispense")
 def queue(request: HttpRequest, q: str | None = Query(None, max_length=200)) -> Any:
     return queries.queue(q=q)
+
+
+@pharmacy_router.get(
+    "/queue/awaiting-confirmation",
+    response={200: list[AwaitingLineOut], **_READ},
+    operation_id="pharmacy_list_awaiting",
+    summary="Paid items that wait for their transfer to be confirmed (ADR 0033)",
+)
+@require_perm("pharmacy.dispense")
+def queue_awaiting(request: HttpRequest, q: str | None = Query(None, max_length=200)) -> Any:
+    return awaiting_lines(["drug", "consumable"], q=q)
 
 
 @pharmacy_router.get(

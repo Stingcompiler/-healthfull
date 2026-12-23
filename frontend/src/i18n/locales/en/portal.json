@@ -540,6 +540,7 @@
     },
     "order": {
       "pay_at_reception": "Ordered, pay at reception",
+      "payment_check": "Your payment is being checked",
       "waiting": "Paid, waiting",
       "in_progress": "In progress",
       "done": "Done",

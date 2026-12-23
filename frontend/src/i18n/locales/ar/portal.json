@@ -544,6 +544,7 @@
     },
     "order": {
       "pay_at_reception": "مطلوب، الدفع في الاستقبال",
+      "payment_check": "دفعتك قيد التحقق",
       "waiting": "مدفوع، بالانتظار",
       "in_progress": "قيد التنفيذ",
       "done": "تم",

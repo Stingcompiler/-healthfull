@@ -2,7 +2,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { PatientCardPatient } from "@/components/PatientCard";
-import type { ServiceLineState } from "@/components/status";
+import type { Status } from "@/components/status";
 import { isApiError } from "@/lib/api/errors";
 import { pickName } from "@/lib/names";
 import type { Language } from "@/lib/preferences";
@@ -47,10 +47,11 @@ export function patientName(patient: PatientBrief, language: Language): string {
  * The shared service-line badge for a doctor status. "In progress" has no badge of its own in
  * the shared palette: it is shown as paid plus an "in progress" marker (see OrderLineCard).
  */
-export function lineBadgeState(status: DoctorStatus): ServiceLineState {
+export function lineBadgeState(status: DoctorStatus): Status {
   switch (status) {
     case "requested":
-      return "requested";
+    case "awaiting_confirmation":
+      return status;
     case "paid":
     case "in_progress":
       return "paid";

@@ -98,6 +98,8 @@
   },
   "invoice": {
     "draft": "Draft invoice",
+    "awaitingTitle": "Services waiting for transfer confirmation",
+    "awaitingBody": "The marked services are not performed until the cashier supervisor or the accountant checks the transfer with the bank and confirms it in Transfers. Ask the patient to wait; the service is released as soon as it is confirmed.",
     "status": {
       "draft": "Draft",
       "approved": "Approved",
@@ -352,7 +354,7 @@
   },
   "transfers": {
     "title": "Transfer verification",
-    "description": "Check each transfer against the bank statement or app, then confirm or reject it. Pending money is never counted as collected.",
+    "description": "Check each transfer against the bank statement or app, then confirm or reject it. Pending money is never counted as collected. Transfers a patient is waiting on come first.",
     "filter": "Verification state",
     "filters": {
       "pending": "Pending",
@@ -368,6 +370,7 @@
       "shift": "Cashier and shift"
     },
     "empty": "No transfers here.",
+    "waitingFor": "The patient is waiting for: {{services}}",
     "sender": "Sender",
     "sentOn": "Sent on",
     "confirm": "Confirm",
@@ -451,7 +454,7 @@
   },
   "performFirst": {
     "title": "Perform-first authorization",
-    "description": "Allow unpaid lines of one visit to be performed before payment, documenting who allowed it and why.",
+    "description": "Allow lines of one visit that are unpaid, or paid by an unconfirmed transfer, to be performed, documenting who allowed it and why.",
     "pickTitle": "Choose a visit",
     "pickDescription": "Find the patient, pick the visit, then choose the lines to authorize.",
     "noLines": "No open lines on this visit.",

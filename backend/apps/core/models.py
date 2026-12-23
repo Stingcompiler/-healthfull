@@ -556,6 +556,17 @@ class PartialDispenseRemainder(models.TextChoices):
     REFUND = "refund", "Cancel it and refund the patient"
 
 
+#: Service kinds ``Policy.confirmed_money_kinds`` may name. A bed night is not one: it is given
+#: before it is billed, under the stay's own authorization (ADR 0018), so it never waits.
+CONFIRMED_MONEY_KINDS: tuple[str, ...] = (
+    "consultation",
+    "lab",
+    "procedure",
+    "drug",
+    "consumable",
+)
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent())
 class Policy(SingletonModel):
     """Center-wide policy switches (FEATURES 13.4).
@@ -625,6 +636,14 @@ class Policy(SingletonModel):
         validators=[MinValueValidator(Decimal("0.01"))],
         help_text="Suggested prices are rounded up to a multiple of this (cash notes).",
     )
+    confirmed_money_kinds = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Service kinds whose lines wait until their transfer is confirmed; empty = a "
+            "pending transfer is enough, as before (FEATURES 6.12, ADR 0033)."
+        ),
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(SingletonModel.Meta):
@@ -665,6 +684,10 @@ class Policy(SingletonModel):
                 condition=models.Q(suggested_price_step__gt=0),
                 name="core_policy_suggested_step_positive",
             ),
+            models.CheckConstraint(
+                condition=models.Q(confirmed_money_kinds__contained_by=list(CONFIRMED_MONEY_KINDS)),
+                name="core_policy_confirmed_money_kinds_valid",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -688,6 +711,9 @@ class Policy(SingletonModel):
         roles_ = self.perform_first_roles
         if not isinstance(roles_, list) or not all(r in ROLE_CODES for r in roles_):
             errors["perform_first_roles"] = "Must be a list of known role codes."
+        kinds = self.confirmed_money_kinds
+        if not isinstance(kinds, list) or not all(k in CONFIRMED_MONEY_KINDS for k in kinds):
+            errors["confirmed_money_kinds"] = "Must be a list of service kinds that may wait."
         if errors:
             raise ValidationError(errors)
 

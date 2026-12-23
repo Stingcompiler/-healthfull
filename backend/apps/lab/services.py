@@ -67,7 +67,6 @@ from apps.orders.models import BillingStatus, FulfilmentStatus, PerformAuthoriza
 from apps.patients.models import Sex
 from apps.visits.models import Visit
 from domain import lab as dlab
-from domain import service_line as dsl
 from domain.audit import Approval
 from domain.errors import DomainError
 
@@ -112,24 +111,6 @@ def _patient_notices() -> ModuleType:
 
 def _orders() -> ModuleType:
     return importlib.import_module("apps.orders.services")
-
-
-def _authorized(line: ServiceLine) -> bool:
-    """Whether the line's authorization is unrevoked (as locked by ``orders.lock_lines``)."""
-    auth = line.authorization if line.authorization_id is not None else None
-    return auth is not None and auth.revoked_at is None
-
-
-def _eligible(line: ServiceLine) -> bool:
-    try:
-        status = dsl.LineStatus(
-            dsl.BillingStatus(line.billing_status),
-            dsl.FulfilmentStatus(line.fulfilment_status),
-            authorized=_authorized(line),
-        )
-    except DomainError:  # started work whose authorization was revoked behind its back
-        return False
-    return dsl.can_enter_worklist(status)
 
 
 def _lab_test(line: ServiceLine) -> LabTest:
@@ -377,7 +358,8 @@ def delete_reference_range(rng: ReferenceRange, *, actor: User) -> None:
 
 
 def worklist(*, visit: Visit | None = None) -> QuerySet[ServiceLine]:
-    """Lab lines that may be worked on now: paid or authorized, not performed or cancelled."""
+    """Lab lines that may be worked on now: paid with accepted money (``orders.money_accepted``)
+    or authorized, not performed or cancelled."""
     active_auth = Exists(
         PerformAuthorization.objects.filter(
             pk=OuterRef("authorization_id"), revoked_at__isnull=True
@@ -388,7 +370,7 @@ def worklist(*, visit: Visit | None = None) -> QuerySet[ServiceLine]:
             kind=ServiceKind.LAB,
             fulfilment_status__in=[FulfilmentStatus.PENDING, FulfilmentStatus.IN_PROGRESS],
         )
-        .filter(Q(billing_status=BillingStatus.SETTLED) | active_auth)
+        .filter(_orders().money_accepted() | Q(active_auth))
         .select_related("visit", "visit__patient", "service")
         .order_by("ordered_at", "id")
     )
@@ -408,8 +390,8 @@ def collect_sample(
 
     Raises:
         DomainError: ``SAMPLE_EMPTY``, ``LINE_NOT_ON_VISIT``, ``LINE_NOT_LAB``,
-            ``LAB_TEST_UNKNOWN``, ``LINE_NOT_ELIGIBLE``, ``SAMPLE_TYPE_MISMATCH``,
-            ``SAMPLE_ALREADY_COLLECTED``.
+            ``LAB_TEST_UNKNOWN``, ``LINE_NOT_ELIGIBLE``, ``LINE_AWAITING_CONFIRMATION``
+            (ADR 0033), ``SAMPLE_TYPE_MISMATCH``, ``SAMPLE_ALREADY_COLLECTED``.
     """
     if not lines:
         raise DomainError("SAMPLE_EMPTY", "Choose the tests the sample is for")
@@ -420,10 +402,7 @@ def collect_sample(
             if line.visit_id != visit.pk:
                 raise DomainError("LINE_NOT_ON_VISIT", "The line is on another visit")
             tests[line.pk] = _lab_test(line)
-            if not _eligible(line):
-                raise DomainError(
-                    "LINE_NOT_ELIGIBLE", "The test is neither paid nor authorized", line_id=line.pk
-                )
+            _orders().require_workable(line)
             current = (
                 ResultSet.objects.filter(service_line=line, sample__isnull=False)
                 .exclude(sample__status=SampleStatus.REJECTED)
@@ -695,8 +674,7 @@ def enter_results(
                 )
             if rs.sample is None or rs.sample.status != SampleStatus.RECEIVED:
                 raise DomainError("SAMPLE_NOT_RECEIVED", "The sample is not received yet")
-            if not _eligible(locked_line):
-                raise DomainError("LINE_NOT_ELIGIBLE", "The test is neither paid nor authorized")
+            _orders().require_workable(locked_line)
             draft = ResultVersion.objects.create(
                 result_set=rs, version_no=dlab.first_version().number, entered_by=actor
             )

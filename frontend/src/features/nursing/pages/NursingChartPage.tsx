@@ -9,6 +9,7 @@ import { DateText } from "@/components/DateText";
 import { ChevronPrev } from "@/components/icons";
 import { PageHeader } from "@/components/PageHeader";
 import { PatientCard } from "@/components/PatientCard";
+import { lineStatus } from "@/components/status";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -166,7 +167,7 @@ function ChartBody({ data }: { data: NursingChart }) {
                     <span className="min-w-0 flex-1 text-sm font-medium text-pretty break-words text-fg">
                       {nameOf(p.service, language)}
                     </span>
-                    <StatusBadge status={p.state} size="sm" />
+                    <StatusBadge status={lineStatus(p)} size="sm" />
                     {p.performed_at ? (
                       <span className="basis-full text-xs text-muted">
                         {p.performed_by

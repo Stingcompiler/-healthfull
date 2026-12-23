@@ -27,6 +27,7 @@ import { DepartmentChart } from "../components/DepartmentChart";
 
 /** Alerts the dashboard knows how to name (the server sends the key). */
 const ALERT_KEYS = [
+  "awaiting_confirmation",
   "stale_transfers",
   "unreviewed_variances",
   "paid_not_performed",

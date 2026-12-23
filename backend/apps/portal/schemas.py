@@ -561,7 +561,13 @@ class GuestRescheduleIn(Schema):
 
 VisitDisplayCode = Literal["at_center", "completed", "cancelled"]
 OrderDisplayCode = Literal[
-    "pay_at_reception", "waiting", "in_progress", "done", "result_published", "cancelled"
+    "pay_at_reception",
+    "payment_check",
+    "waiting",
+    "in_progress",
+    "done",
+    "result_published",
+    "cancelled",
 ]
 PaymentDisplayCode = Literal["nothing_due", "outstanding", "under_verification", "paid"]
 NoticeKindCode = Literal[

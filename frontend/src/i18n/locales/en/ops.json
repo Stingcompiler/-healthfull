@@ -290,6 +290,7 @@
         "shift_cash": "Cash per shift",
         "stock": "Stock",
         "allocations": "Payment allocations",
+        "unconfirmed_money": "Services paid by unconfirmed transfers",
         "search_locale": "Arabic fuzzy search (database locale)"
       }
     }

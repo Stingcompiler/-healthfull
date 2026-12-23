@@ -20,7 +20,12 @@ Rules enforced here:
    invoice approval).
 3. Cancelling an invoiced or settled line needs a credit note; the line becomes credited.
 4. A performed line is never cancelled; it can only be credited.
-5. Cancel, credit and authorize take an :class:`~domain.audit.Approval` (invariant 4).
+5. Confirmed money (``Policy.confirmed_money_kinds``, ADR 0033): a settled line of a chosen
+   kind whose money still includes an unconfirmed transfer is ``awaiting_confirmation``. It
+   stays paid, but work on it may not start and no stock may leave for it until the transfer
+   is confirmed or a perform-first authorization covers it. Work already under way is
+   finished: the rule guards the start, never traps what has begun.
+6. Cancel, credit and authorize take an :class:`~domain.audit.Approval` (invariant 4).
 
 Every transition is a pure function ``LineStatus -> LineStatus`` that raises
 :class:`~domain.errors.DomainError` with one of these codes:
@@ -29,7 +34,7 @@ Every transition is a pure function ``LineStatus -> LineStatus`` that raises
 ``LINE_ALREADY_AUTHORIZED``, ``LINE_ALREADY_PERFORMED``, ``LINE_ALREADY_STARTED``,
 ``LINE_ALREADY_CANCELLED``, ``LINE_NOT_ELIGIBLE``, ``CREDIT_NOTE_REQUIRED``,
 ``INVALID_LINE_STATUS``, ``INVALID_AMOUNT``, ``REASON_REQUIRED``, ``INVALID_QUANTITY``,
-``CREDIT_EXCEEDS_UNGIVEN``, ``LINE_NOT_VOIDABLE``.
+``CREDIT_EXCEEDS_UNGIVEN``, ``LINE_NOT_VOIDABLE``, ``LINE_AWAITING_CONFIRMATION``.
 
 Quantities (:func:`open_quantity`, :func:`remainder_to_credit`): units credited by an approved
 credit note are never given afterwards, so what may still be performed or dispensed is the
@@ -60,11 +65,14 @@ __all__ = [
     "can_authorize",
     "can_enter_worklist",
     "cancel",
+    "check_dispensable",
+    "check_workable",
     "credit",
     "derived_state",
     "doctor_status",
     "invoice",
     "is_consistent",
+    "is_released",
     "open_quantity",
     "perform",
     "remainder_to_credit",
@@ -127,6 +135,8 @@ class LineStatus:
     billing: BillingStatus = BillingStatus.UNBILLED
     fulfilment: FulfilmentStatus = FulfilmentStatus.PENDING
     authorized: bool = False
+    #: Settled, but by money not confirmed yet, and the line's kind needs confirmed money.
+    awaiting_confirmation: bool = False
 
     def __post_init__(self) -> None:
         if not is_consistent(self.billing, self.fulfilment, self.authorized):
@@ -136,6 +146,13 @@ class LineStatus:
                 billing=str(self.billing),
                 fulfilment=str(self.fulfilment),
                 authorized=self.authorized,
+            )
+        if self.awaiting_confirmation and self.billing is not BillingStatus.SETTLED:
+            raise DomainError(
+                "INVALID_LINE_STATUS",
+                "Only a settled line waits for its money to be confirmed",
+                billing=str(self.billing),
+                fulfilment=str(self.fulfilment),
             )
 
     @property
@@ -160,6 +177,7 @@ class DoctorStatus(StrEnum):
     """What the ordering doctor sees on a line (FEATURES 3.7): no prices, but progress."""
 
     REQUESTED = "requested"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
     PAID = "paid"
     IN_PROGRESS = "in_progress"
     DONE = "done"
@@ -167,13 +185,19 @@ class DoctorStatus(StrEnum):
 
 
 def doctor_status(
-    billing: BillingStatus, fulfilment: FulfilmentStatus, *, authorized: bool = False
+    billing: BillingStatus,
+    fulfilment: FulfilmentStatus,
+    *,
+    authorized: bool = False,
+    awaiting_confirmation: bool = False,
 ) -> DoctorStatus:
     """The doctor's view of a line: cancelled > done > in progress > paid > requested.
 
     ``paid`` means the department may start (settled, or a perform-first authorization);
     ``in_progress`` keeps the step :func:`derived_state` folds away (sample taken, part of a
     prescription dispensed), so the doctor can tell started work from waiting work.
+    ``awaiting_confirmation``: paid by a transfer nobody confirmed yet, so the department may
+    not start; it says why, never how much (ADR 0033).
     """
     if fulfilment is FulfilmentStatus.CANCELLED:
         return DoctorStatus.CANCELLED
@@ -181,14 +205,27 @@ def doctor_status(
         return DoctorStatus.DONE
     if fulfilment is FulfilmentStatus.IN_PROGRESS:
         return DoctorStatus.IN_PROGRESS
-    if billing is BillingStatus.SETTLED or authorized:
+    if authorized:
         return DoctorStatus.PAID
+    if billing is BillingStatus.SETTLED:
+        return DoctorStatus.AWAITING_CONFIRMATION if awaiting_confirmation else DoctorStatus.PAID
     return DoctorStatus.REQUESTED
 
 
+def is_released(status: LineStatus) -> bool:
+    """Whether the money side lets new work start or stock leave (rules 1 and 5): under a
+    perform-first authorization, or settled with money the policy accepts."""
+    return status.authorized or (
+        status.billing is BillingStatus.SETTLED and not status.awaiting_confirmation
+    )
+
+
 def can_enter_worklist(status: LineStatus) -> bool:
-    """Rule 1: open fulfilment and (settled or perform-first authorized)."""
-    return status.fulfilment in ACTIVE_FULFILMENT and (
+    """Rules 1 and 5: open fulfilment, and released; work already in progress goes on while
+    the line is settled, even if its money is not confirmed."""
+    if status.fulfilment is FulfilmentStatus.PENDING:
+        return is_released(status)
+    return status.fulfilment is FulfilmentStatus.IN_PROGRESS and (
         status.billing is BillingStatus.SETTLED or status.authorized
     )
 
@@ -208,6 +245,41 @@ def _require_open(status: LineStatus, *, cancelled_code: str = "LINE_CANCELLED")
         raise _error("LINE_ALREADY_PERFORMED", "The line has already been performed", status)
     if status.fulfilment is FulfilmentStatus.CANCELLED:
         raise _error(cancelled_code, "The line is cancelled", status)
+
+
+def _not_eligible(status: LineStatus) -> DomainError:
+    """Why the line may not be worked on: unpaid, or paid by money not confirmed yet."""
+    if status.awaiting_confirmation and not status.authorized:
+        return _error(
+            "LINE_AWAITING_CONFIRMATION",
+            "The line is paid by a transfer that is not confirmed yet",
+            status,
+        )
+    return _error("LINE_NOT_ELIGIBLE", "The line is neither paid nor authorized", status)
+
+
+def check_workable(status: LineStatus) -> None:
+    """Refuse work on a line :func:`can_enter_worklist` does not list.
+
+    Raises:
+        DomainError: ``LINE_AWAITING_CONFIRMATION`` (settled, waiting for the transfer to be
+            confirmed) or ``LINE_NOT_ELIGIBLE``.
+    """
+    if not can_enter_worklist(status):
+        raise _not_eligible(status)
+
+
+def check_dispensable(status: LineStatus) -> None:
+    """Refuse stock for a line that is closed or not released (rules 1 and 5).
+
+    Stricter than :func:`check_workable`: every unit that leaves needs accepted money, so the
+    rest of a partly dispensed line waits too.
+
+    Raises:
+        DomainError: ``LINE_AWAITING_CONFIRMATION`` or ``LINE_NOT_ELIGIBLE``.
+    """
+    if status.fulfilment not in ACTIVE_FULFILMENT or not is_released(status):
+        raise _not_eligible(status)
 
 
 # --- billing edges --------------------------------------------------------------------
@@ -239,7 +311,7 @@ def unsettle(status: LineStatus) -> LineStatus:
     """A payment reversal left patient outstanding on a settled line again."""
     if status.billing is not BillingStatus.SETTLED:
         raise _error("LINE_NOT_SETTLED", "Only a settled line can be unsettled", status)
-    return replace(status, billing=BillingStatus.INVOICED)
+    return replace(status, billing=BillingStatus.INVOICED, awaiting_confirmation=False)
 
 
 def apply_settlement(status: LineStatus, *, outstanding: Decimal) -> LineStatus:
@@ -250,8 +322,9 @@ def apply_settlement(status: LineStatus, *, outstanding: Decimal) -> LineStatus:
     remaining = require_non_negative(outstanding, "outstanding")
     if status.billing not in BILLED:
         return status
-    billing = BillingStatus.SETTLED if remaining == 0 else BillingStatus.INVOICED
-    return replace(status, billing=billing)
+    if remaining > 0:
+        return replace(status, billing=BillingStatus.INVOICED, awaiting_confirmation=False)
+    return replace(status, billing=BillingStatus.SETTLED)
 
 
 def credit(status: LineStatus, approval: Approval, *, fully_credited: bool = True) -> LineStatus:
@@ -272,14 +345,20 @@ def credit(status: LineStatus, approval: Approval, *, fully_credited: bool = Tru
     fulfilment = (
         FulfilmentStatus.CANCELLED if status.fulfilment in ACTIVE_FULFILMENT else status.fulfilment
     )
-    return replace(status, billing=BillingStatus.CREDITED, fulfilment=fulfilment)
+    return replace(
+        status,
+        billing=BillingStatus.CREDITED,
+        fulfilment=fulfilment,
+        awaiting_confirmation=False,
+    )
 
 
 # --- fulfilment edges -----------------------------------------------------------------
 
 
 def can_authorize(status: LineStatus) -> bool:
-    """Whether :func:`authorize` accepts the line: open, not settled, not yet authorized.
+    """Whether :func:`authorize` accepts the line: open, not yet authorized, and either not
+    settled or settled by money that still waits for confirmation (ADR 0033).
 
     Screens show this flag; the rule itself stays in :func:`authorize`, and a test pins the
     two together.
@@ -287,18 +366,19 @@ def can_authorize(status: LineStatus) -> bool:
     return (
         status.fulfilment in ACTIVE_FULFILMENT
         and not status.authorized
-        and status.billing is not BillingStatus.SETTLED
+        and (status.billing is not BillingStatus.SETTLED or status.awaiting_confirmation)
     )
 
 
 def authorize(status: LineStatus, approval: Approval) -> LineStatus:
-    """Attach a perform-first authorization (FEATURES 4.4) to an open, unpaid line."""
+    """Attach a perform-first authorization (FEATURES 4.4) to an open line that is unpaid, or
+    paid by a transfer still waiting for confirmation (the one override of rule 5)."""
     if not isinstance(approval, Approval):
         raise TypeError("authorize() needs an Approval")
     _require_open(status)
     if status.authorized:
         raise _error("LINE_ALREADY_AUTHORIZED", "The line is already authorized", status)
-    if status.billing is BillingStatus.SETTLED:
+    if status.billing is BillingStatus.SETTLED and not status.awaiting_confirmation:
         raise _error("LINE_ALREADY_SETTLED", "A settled line needs no authorization", status)
     return replace(status, authorized=True)
 
@@ -308,16 +388,20 @@ def start(status: LineStatus) -> LineStatus:
     _require_open(status)
     if status.fulfilment is FulfilmentStatus.IN_PROGRESS:
         raise _error("LINE_ALREADY_STARTED", "The line is already in progress", status)
-    if not can_enter_worklist(status):
-        raise _error("LINE_NOT_ELIGIBLE", "The line is neither paid nor authorized", status)
+    check_workable(status)
     return replace(status, fulfilment=FulfilmentStatus.IN_PROGRESS)
 
 
-def perform(status: LineStatus) -> LineStatus:
-    """Mark the line performed. Needs eligibility (invariant 1)."""
+def perform(status: LineStatus, *, under_way: bool = False) -> LineStatus:
+    """Mark the line performed. Needs eligibility (invariant 1).
+
+    ``under_way``: the work began when the line was released but is recorded elsewhere than
+    in ``in_progress`` (a consultation the doctor started from the queue), so a settled line
+    is finished even if its money now waits for confirmation (rule 5).
+    """
     _require_open(status)
-    if not can_enter_worklist(status):
-        raise _error("LINE_NOT_ELIGIBLE", "The line is neither paid nor authorized", status)
+    if not (under_way and status.billing is BillingStatus.SETTLED):
+        check_workable(status)
     return replace(status, fulfilment=FulfilmentStatus.PERFORMED)
 
 
@@ -337,7 +421,10 @@ def cancel(status: LineStatus, approval: Approval, *, with_credit_note: bool = F
                 "CREDIT_NOTE_REQUIRED", "Cancelling an invoiced line needs a credit note", status
             )
         return replace(
-            status, billing=BillingStatus.CREDITED, fulfilment=FulfilmentStatus.CANCELLED
+            status,
+            billing=BillingStatus.CREDITED,
+            fulfilment=FulfilmentStatus.CANCELLED,
+            awaiting_confirmation=False,
         )
     return replace(status, fulfilment=FulfilmentStatus.CANCELLED)
 

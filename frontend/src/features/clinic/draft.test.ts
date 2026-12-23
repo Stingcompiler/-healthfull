@@ -185,6 +185,7 @@ describe("clinic display helpers", () => {
   it("maps doctor statuses onto the shared line badges", () => {
     expect(lineBadgeState("requested")).toBe("requested");
     expect(lineBadgeState("in_progress")).toBe("paid");
+    expect(lineBadgeState("awaiting_confirmation")).toBe("awaiting_confirmation");
     expect(lineBadgeState("done")).toBe("performed");
   });
 

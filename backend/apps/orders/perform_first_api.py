@@ -43,7 +43,8 @@ class AuthorizableLineOut(Schema):
     billing_status: str
     fulfilment_status: str
     authorized: bool
-    authorizable: bool = Field(..., description="Open and unpaid, with no authorization yet")
+    authorizable: bool = Field(..., description="Open, unpaid or waiting, and not authorized")
+    awaiting_confirmation: bool = Field(..., description="Its transfer is not confirmed yet")
 
 
 class PerformFirstVisitOut(Schema):

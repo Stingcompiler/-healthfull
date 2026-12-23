@@ -1,8 +1,9 @@
 # Market gaps work order (December 2026)
 
 Owner request of 2026-12-23: close the gaps found by the market review, in this order, without
-waiting for input. One PR per gap, merged in order, each with green CI. The next gap may be
-built on the previous branch while its CI runs, and is rebased onto main once that one is merged.
+waiting for input. One PR per gap, merged in order, each with green CI. Independent gaps may be
+built side by side, each from main in its own worktree, but they merge in order: the later one is
+rebased onto main once the earlier one is merged.
 Every gap gets its own ADR. The seven invariants stay; G1 changes the wording of invariant 6
 only (from "effective that day" to "effective at that moment"), approved with this order.
 
@@ -21,7 +22,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   price, margin), below-cost warning on the item, at goods receipt posting and to the manager;
   target markup policy with suggested prices that can be applied as one new version (G1); gross
   margin report from dispensed batches' cost. Warnings never block a sale.
-- [ ] **G3 Confirmed money before performing.** Policy: service kinds (e.g. drugs) whose lines need
+- [x] **G3 Confirmed money before performing** (ADR 0033). Policy: service kinds (e.g. drugs) whose lines need
   confirmed money, not a pending transfer. The line stays paid-pending and visible with its
   reason; it is released on confirmation, or by the existing perform-first authorization.
 - [ ] **G4 Bank statement import.** CSV and Excel, column mapping saved per bank, matching by bank,

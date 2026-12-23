@@ -13,6 +13,7 @@ from domain.audit import Approval
 from domain.errors import DomainError
 from domain.service_line import (
     BillingStatus,
+    DoctorStatus,
     FulfilmentStatus,
     LineState,
     LineStatus,
@@ -21,10 +22,14 @@ from domain.service_line import (
     can_authorize,
     can_enter_worklist,
     cancel,
+    check_dispensable,
+    check_workable,
     credit,
     derived_state,
+    doctor_status,
     invoice,
     is_consistent,
+    is_released,
     perform,
     replacement,
     settle,
@@ -40,6 +45,9 @@ ALL_COMBOS = [
     (b, f, a) for b, f, a in itertools.product(B, F, [False, True]) if is_consistent(b, f, a)
 ]
 statuses = st.sampled_from([LineStatus(b, f, a) for b, f, a in ALL_COMBOS])
+#: Settled by a transfer nobody confirmed, of a kind that needs confirmed money (ADR 0033).
+WAITING = [LineStatus(B.SETTLED, f, a, True) for b, f, a in ALL_COMBOS if b is B.SETTLED]
+all_statuses = statuses | st.sampled_from(WAITING)
 
 
 def _code(fn: Callable[[], object]) -> str | None:
@@ -233,6 +241,87 @@ def test_replacement_for_a_correction() -> None:
     assert _code(lambda: replacement(LineStatus(B.SETTLED), OK)) == "LINE_NOT_CREDITED"
 
 
+# --- confirmed money before performing (ADR 0033) ----------------------------------------
+
+
+def test_a_waiting_line_stays_paid_but_no_work_starts_and_no_stock_leaves() -> None:
+    waiting = LineStatus(B.SETTLED, awaiting_confirmation=True)
+    assert waiting.state is LineState.PAID
+    assert not is_released(waiting)
+    assert not can_enter_worklist(waiting)
+    for refused in (start, perform, check_workable, check_dispensable):
+        assert _code(lambda fn=refused: fn(waiting)) == "LINE_AWAITING_CONFIRMATION"  # type: ignore[misc]
+
+
+def test_confirming_the_money_releases_the_line() -> None:
+    confirmed = LineStatus(B.SETTLED)
+    assert is_released(confirmed)
+    check_dispensable(confirmed)
+    assert perform(start(confirmed)).fulfilment is F.PERFORMED
+
+
+def test_perform_first_is_the_override_of_a_waiting_line() -> None:
+    waiting = LineStatus(B.SETTLED, awaiting_confirmation=True)
+    assert can_authorize(waiting)
+    covered = authorize(waiting, OK)
+    check_dispensable(covered)
+    assert perform(covered).fulfilment is F.PERFORMED
+    assert not can_authorize(covered)
+
+
+def test_work_under_way_is_finished_but_no_more_stock_leaves() -> None:
+    """The rule guards the start. A sample taken, or a consultation begun, before the policy
+    was switched on is finished; the undispensed rest of a prescription waits."""
+    started = LineStatus(B.SETTLED, F.IN_PROGRESS, awaiting_confirmation=True)
+    assert can_enter_worklist(started)
+    assert perform(started).fulfilment is F.PERFORMED
+    assert _code(lambda: check_dispensable(started)) == "LINE_AWAITING_CONFIRMATION"
+    seen_by_doctor = LineStatus(B.SETTLED, awaiting_confirmation=True)
+    assert perform(seen_by_doctor, under_way=True).fulfilment is F.PERFORMED
+
+
+@given(all_statuses)
+def test_under_way_never_replaces_payment(status: LineStatus) -> None:
+    if status.billing is not B.SETTLED and not status.authorized:
+        assert _code(lambda: perform(status, under_way=True)) is not None
+
+
+@given(all_statuses)
+def test_the_rule_is_only_ever_stricter(status: LineStatus) -> None:
+    """Whatever waits could not do more than the same line without the policy (invariant 1)."""
+    plain = LineStatus(status.billing, status.fulfilment, status.authorized)
+    assert can_enter_worklist(plain) or not can_enter_worklist(status)
+    assert is_released(plain) or not is_released(status)
+    assert (_code(lambda: check_workable(status)) is None) is can_enter_worklist(status)
+
+
+def test_only_a_settled_line_waits() -> None:
+    for billing in (B.UNBILLED, B.INVOICED):
+        code = _code(lambda b=billing: LineStatus(b, awaiting_confirmation=True))  # type: ignore[misc]
+        assert code == "INVALID_LINE_STATUS"
+    waiting = LineStatus(B.SETTLED, awaiting_confirmation=True)
+    assert not unsettle(waiting).awaiting_confirmation
+    assert not apply_settlement(waiting, outstanding=Decimal("1.00")).awaiting_confirmation
+    assert not credit(waiting, OK).awaiting_confirmation
+    assert not cancel(waiting, OK, with_credit_note=True).awaiting_confirmation
+
+
+def test_the_doctor_sees_why_a_line_waits() -> None:
+    def seen(status: LineStatus) -> DoctorStatus:
+        return doctor_status(
+            status.billing,
+            status.fulfilment,
+            authorized=status.authorized,
+            awaiting_confirmation=status.awaiting_confirmation,
+        )
+
+    waiting = LineStatus(B.SETTLED, awaiting_confirmation=True)
+    assert seen(waiting) is DoctorStatus.AWAITING_CONFIRMATION
+    assert seen(authorize(waiting, OK)) is DoctorStatus.PAID
+    assert seen(LineStatus(B.SETTLED)) is DoctorStatus.PAID
+    assert seen(perform(authorize(waiting, OK))) is DoctorStatus.DONE
+
+
 # --- random walks: invariant 1 and terminal states --------------------------------------
 
 EVENTS = ["invoice0", "invoice1", "settle", "unsettle", "credit", "credit_part", "authorize"]
@@ -288,7 +377,7 @@ def test_random_walks_keep_every_rule(events: list[str]) -> None:
             assert status.billing is B.CREDITED
 
 
-@given(statuses, st.sampled_from(EVENTS))
+@given(all_statuses, st.sampled_from(EVENTS))
 def test_every_edge_from_every_state_either_moves_consistently_or_refuses(
     status: LineStatus, event: str
 ) -> None:
@@ -306,6 +395,7 @@ def test_every_edge_from_every_state_either_moves_consistently_or_refuses(
             "LINE_ALREADY_STARTED",
             "LINE_ALREADY_CANCELLED",
             "LINE_NOT_ELIGIBLE",
+            "LINE_AWAITING_CONFIRMATION",
             "CREDIT_NOTE_REQUIRED",
         }
         return

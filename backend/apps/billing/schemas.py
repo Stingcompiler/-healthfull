@@ -146,6 +146,9 @@ class ServiceLineOut(Schema):
     fulfilment_status: str
     payer: NameOut | None
     authorized: bool
+    awaiting_confirmation: bool = Field(
+        ..., description="Paid, but no work starts until its transfer is confirmed (ADR 0033)"
+    )
     order_source: str
     ordered_at: datetime
     pre_approval_ref: str
@@ -174,6 +177,9 @@ class InvoiceLineOut(Schema):
     pre_approval_ref: str
     requires_pre_approval: bool
     state: LineState
+    awaiting_confirmation: bool = Field(
+        ..., description="Paid, but no work starts until its transfer is confirmed (ADR 0033)"
+    )
     credited_quantity: int
     outstanding: MoneyStr | None = Field(..., description="Patient money owed (approved only)")
 

@@ -2987,6 +2987,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lab/awaiting-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paid tests that wait for their transfer to be confirmed (ADR 0033) */
+        get: operations["lab_list_awaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lab/collection": {
         parameters: {
             query?: never;
@@ -3675,6 +3692,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/procedures/awaiting-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paid procedures that wait for their transfer to be confirmed (ADR 0033) */
+        get: operations["orders_list_procedures_awaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/procedures/done": {
         parameters: {
             query?: never;
@@ -3703,7 +3737,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a procedure done: records who and when, with an optional note
-         * @description 409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_ALREADY_PERFORMED, LINE_CANCELLED, LINE_NOT_PROCEDURE.
+         * @description 409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_AWAITING_CONFIRMATION, LINE_ALREADY_PERFORMED, LINE_CANCELLED, LINE_NOT_PROCEDURE.
          */
         post: operations["orders_perform_procedure"];
         delete?: never;
@@ -4473,7 +4507,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Transfers, QR and card payments by verification state (pending: oldest first) */
+        /** Transfers, QR and card payments by state (pending: who waits first, then oldest) */
         get: operations["payments_list_transfers"];
         put?: never;
         post?: never;
@@ -4899,6 +4933,23 @@ export interface paths {
         };
         /** Visits with paid or authorized drug lines to dispense (search or scan a number) */
         get: operations["pharmacy_list_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/queue/awaiting-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paid items that wait for their transfer to be confirmed (ADR 0033) */
+        get: operations["pharmacy_list_awaiting"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7735,11 +7786,16 @@ export interface components {
         AuthorizableLineOut: {
             /**
              * Authorizable
-             * @description Open and unpaid, with no authorization yet
+             * @description Open, unpaid or waiting, and not authorized
              */
             authorizable: boolean;
             /** Authorized */
             authorized: boolean;
+            /**
+             * Awaiting Confirmation
+             * @description Its transfer is not confirmed yet
+             */
+            awaiting_confirmation: boolean;
             /** Billing Status */
             billing_status: string;
             /** Fulfilment Status */
@@ -7816,6 +7872,37 @@ export interface components {
              * @description The active user who asked for the exception (default: the authorizer)
              */
             requested_by_id?: number | null;
+        };
+        /**
+         * AwaitingLineOut
+         * @description A paid line whose transfer is not confirmed yet: no work starts on it.
+         */
+        AwaitingLineOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Paid At */
+            paid_at: string | null;
+            patient: components["schemas"]["PatientBriefOut"];
+            /** Quantity */
+            quantity: number;
+            service: components["schemas"]["AwaitingServiceOut"];
+            /** Visit Id */
+            visit_id: number;
+            /** Visit Number */
+            visit_number: string;
+        };
+        /** AwaitingServiceOut */
+        AwaitingServiceOut: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
         };
         /** BackupRequestIn */
         BackupRequestIn: {
@@ -10843,7 +10930,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "requested" | "paid" | "in_progress" | "done" | "cancelled";
+            status: "requested" | "awaiting_confirmation" | "paid" | "in_progress" | "done" | "cancelled";
             /** Visit Id */
             visit_id: number;
         };
@@ -11591,7 +11678,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "requested" | "paid" | "in_progress" | "done" | "cancelled";
+            status: "requested" | "awaiting_confirmation" | "paid" | "in_progress" | "done" | "cancelled";
         };
         /** HistoryVisitOut */
         HistoryVisitOut: {
@@ -12062,6 +12149,11 @@ export interface components {
         };
         /** InvoiceLineOut */
         InvoiceLineOut: {
+            /**
+             * Awaiting Confirmation
+             * @description Paid, but no work starts until its transfer is confirmed (ADR 0033)
+             */
+            awaiting_confirmation: boolean;
             /** Credited Quantity */
             credited_quantity: number;
             /** Description Ar */
@@ -13072,6 +13164,11 @@ export interface components {
          * @description A service line of the visit with its display state; never a price.
          */
         LineOut: {
+            /**
+             * Awaiting Confirmation
+             * @description Paid, but no work starts until its transfer is confirmed (ADR 0033)
+             */
+            awaiting_confirmation: boolean;
             /** Id */
             id: number;
             /** Kind */
@@ -13550,6 +13647,8 @@ export interface components {
         };
         /** NursingProcedureOut */
         NursingProcedureOut: {
+            /** Awaiting Confirmation */
+            awaiting_confirmation: boolean;
             /** Id */
             id: number;
             /** Note */
@@ -15283,6 +15382,11 @@ export interface components {
              * @description Omitted or null keeps the current value
              */
             claims_second_approver?: boolean | null;
+            /**
+             * Confirmed Money Kinds
+             * @description Omitted or null keeps the current value
+             */
+            confirmed_money_kinds?: ("consultation" | "lab" | "procedure" | "drug" | "consumable")[] | null;
             /** Discount Limit Percent */
             discount_limit_percent: {
                 [key: string]: number;
@@ -15324,6 +15428,11 @@ export interface components {
              * @description Claims rebills and write-offs need a second person (ADR 0018)
              */
             claims_second_approver: boolean;
+            /**
+             * Confirmed Money Kinds
+             * @description Kinds of service that wait for a confirmed transfer; empty = off
+             */
+            confirmed_money_kinds: ("consultation" | "lab" | "procedure" | "drug" | "consumable")[];
             /**
              * Default Pay First
              * @description Always true (invariant 1); read-only
@@ -16441,7 +16550,7 @@ export interface components {
              * Display Status
              * @enum {string}
              */
-            display_status: "pay_at_reception" | "waiting" | "in_progress" | "done" | "result_published" | "cancelled";
+            display_status: "pay_at_reception" | "payment_check" | "waiting" | "in_progress" | "done" | "result_published" | "cancelled";
             /**
              * Kind
              * @enum {string}
@@ -17143,6 +17252,11 @@ export interface components {
          * @description A token on the reception board.
          */
         QueueRowOut: {
+            /**
+             * Awaiting Confirmation
+             * @description Not ready only because the fee's transfer is not confirmed (ADR 0033)
+             */
+            awaiting_confirmation: boolean;
             /**
              * Billed
              * @description The visit has invoiced or paid open lines (see VisitOut.billed)
@@ -18370,6 +18484,11 @@ export interface components {
         ServiceLineOut: {
             /** Authorized */
             authorized: boolean;
+            /**
+             * Awaiting Confirmation
+             * @description Paid, but no work starts until its transfer is confirmed (ADR 0033)
+             */
+            awaiting_confirmation: boolean;
             /** Billing Status */
             billing_status: string;
             /**
@@ -19815,6 +19934,11 @@ export interface components {
              * @description The viewer took it or it is their shift's: another checker confirms it
              */
             self_recorded: boolean;
+            /**
+             * Waiting Lines
+             * @description Services held back until it is confirmed; empty while the policy is off
+             */
+            waiting_lines: components["schemas"]["WaitingLineOut"][];
         };
         /** TransferReceiveIn */
         TransferReceiveIn: {
@@ -20546,6 +20670,23 @@ export interface components {
             invoice_id: number;
             /** Note */
             note: string;
+        };
+        /**
+         * WaitingLineOut
+         * @description A service that starts only once this transfer is confirmed (ADR 0033).
+         */
+        WaitingLineOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Quantity */
+            quantity: number;
+            service: components["schemas"]["ServiceRefOut"];
+            /** Visit Id */
+            visit_id: number;
+            /** Visit Number */
+            visit_number: string;
         };
         /** WaitingRoomOut */
         WaitingRoomOut: {
@@ -33106,6 +33247,75 @@ export interface operations {
             };
         };
     };
+    lab_list_awaiting: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaitingLineOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     lab_list_collection: {
         parameters: {
             query?: {
@@ -35755,6 +35965,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcedureLineOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_list_procedures_awaiting: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaitingLineOut"][];
                 };
             };
             /** @description Unauthorized */
@@ -41072,6 +41340,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispenseQueueVisitOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_awaiting: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaitingLineOut"][];
                 };
             };
             /** @description Unauthorized */

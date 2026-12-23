@@ -1351,12 +1351,17 @@
       "AuthorizableLineOut": {
         "properties": {
           "authorizable": {
-            "description": "Open and unpaid, with no authorization yet",
+            "description": "Open, unpaid or waiting, and not authorized",
             "title": "Authorizable",
             "type": "boolean"
           },
           "authorized": {
             "title": "Authorized",
+            "type": "boolean"
+          },
+          "awaiting_confirmation": {
+            "description": "Its transfer is not confirmed yet",
+            "title": "Awaiting Confirmation",
             "type": "boolean"
           },
           "billing_status": {
@@ -1398,7 +1403,8 @@
           "billing_status",
           "fulfilment_status",
           "authorized",
-          "authorizable"
+          "authorizable",
+          "awaiting_confirmation"
         ],
         "title": "AuthorizableLineOut",
         "type": "object"
@@ -1584,6 +1590,89 @@
           "reason"
         ],
         "title": "AuthorizeIn",
+        "type": "object"
+      },
+      "AwaitingLineOut": {
+        "description": "A paid line whose transfer is not confirmed yet: no work starts on it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/PatientBriefOut"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "service": {
+            "$ref": "#/components/schemas/AwaitingServiceOut"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "visit_number": {
+            "title": "Visit Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "service",
+          "kind",
+          "quantity",
+          "patient",
+          "visit_id",
+          "visit_number",
+          "paid_at"
+        ],
+        "title": "AwaitingLineOut",
+        "type": "object"
+      },
+      "AwaitingServiceOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name_ar",
+          "name_en"
+        ],
+        "title": "AwaitingServiceOut",
         "type": "object"
       },
       "BackupRequestIn": {
@@ -9009,6 +9098,7 @@
           "status": {
             "enum": [
               "requested",
+              "awaiting_confirmation",
               "paid",
               "in_progress",
               "done",
@@ -11012,6 +11102,7 @@
           "status": {
             "enum": [
               "requested",
+              "awaiting_confirmation",
               "paid",
               "in_progress",
               "done",
@@ -12098,6 +12189,11 @@
       },
       "InvoiceLineOut": {
         "properties": {
+          "awaiting_confirmation": {
+            "description": "Paid, but no work starts until its transfer is confirmed (ADR 0033)",
+            "title": "Awaiting Confirmation",
+            "type": "boolean"
+          },
           "credited_quantity": {
             "title": "Credited Quantity",
             "type": "integer"
@@ -12276,6 +12372,7 @@
           "pre_approval_ref",
           "requires_pre_approval",
           "state",
+          "awaiting_confirmation",
           "credited_quantity",
           "outstanding"
         ],
@@ -15100,6 +15197,11 @@
       "LineOut": {
         "description": "A service line of the visit with its display state; never a price.",
         "properties": {
+          "awaiting_confirmation": {
+            "description": "Paid, but no work starts until its transfer is confirmed (ADR 0033)",
+            "title": "Awaiting Confirmation",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -15154,6 +15256,7 @@
           "quantity",
           "order_source",
           "state",
+          "awaiting_confirmation",
           "ordered_at"
         ],
         "title": "LineOut",
@@ -16290,6 +16393,10 @@
       },
       "NursingProcedureOut": {
         "properties": {
+          "awaiting_confirmation": {
+            "title": "Awaiting Confirmation",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -16354,6 +16461,7 @@
           "quantity",
           "note",
           "state",
+          "awaiting_confirmation",
           "ordered_at",
           "performed_at",
           "performed_by",
@@ -20890,6 +20998,29 @@
             "description": "Omitted or null keeps the current value",
             "title": "Claims Second Approver"
           },
+          "confirmed_money_kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "consultation",
+                    "lab",
+                    "procedure",
+                    "drug",
+                    "consumable"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted or null keeps the current value",
+            "title": "Confirmed Money Kinds"
+          },
           "discount_limit_percent": {
             "additionalProperties": {
               "maximum": 100,
@@ -21043,6 +21174,21 @@
             "title": "Claims Second Approver",
             "type": "boolean"
           },
+          "confirmed_money_kinds": {
+            "description": "Kinds of service that wait for a confirmed transfer; empty = off",
+            "items": {
+              "enum": [
+                "consultation",
+                "lab",
+                "procedure",
+                "drug",
+                "consumable"
+              ],
+              "type": "string"
+            },
+            "title": "Confirmed Money Kinds",
+            "type": "array"
+          },
           "default_pay_first": {
             "description": "Always true (invariant 1); read-only",
             "title": "Default Pay First",
@@ -21137,6 +21283,7 @@
           "claims_second_approver",
           "target_markup_percent",
           "suggested_price_step",
+          "confirmed_money_kinds",
           "updated_at"
         ],
         "title": "PolicyOut",
@@ -23795,6 +23942,7 @@
           "display_status": {
             "enum": [
               "pay_at_reception",
+              "payment_check",
               "waiting",
               "in_progress",
               "done",
@@ -25773,6 +25921,11 @@
       "QueueRowOut": {
         "description": "A token on the reception board.",
         "properties": {
+          "awaiting_confirmation": {
+            "description": "Not ready only because the fee's transfer is not confirmed (ADR 0033)",
+            "title": "Awaiting Confirmation",
+            "type": "boolean"
+          },
           "billed": {
             "description": "The visit has invoiced or paid open lines (see VisitOut.billed)",
             "title": "Billed",
@@ -25901,6 +26054,7 @@
           "priority",
           "status",
           "ready",
+          "awaiting_confirmation",
           "billed",
           "created_at",
           "called_at",
@@ -29120,6 +29274,11 @@
             "title": "Authorized",
             "type": "boolean"
           },
+          "awaiting_confirmation": {
+            "description": "Paid, but no work starts until its transfer is confirmed (ADR 0033)",
+            "title": "Awaiting Confirmation",
+            "type": "boolean"
+          },
           "billing_status": {
             "title": "Billing Status",
             "type": "string"
@@ -29195,6 +29354,7 @@
           "fulfilment_status",
           "payer",
           "authorized",
+          "awaiting_confirmation",
           "order_source",
           "ordered_at",
           "pre_approval_ref",
@@ -32968,13 +33128,22 @@
             "description": "The viewer took it or it is their shift's: another checker confirms it",
             "title": "Self Recorded",
             "type": "boolean"
+          },
+          "waiting_lines": {
+            "description": "Services held back until it is confirmed; empty while the policy is off",
+            "items": {
+              "$ref": "#/components/schemas/WaitingLineOut"
+            },
+            "title": "Waiting Lines",
+            "type": "array"
           }
         },
         "required": [
           "payment",
           "cashier",
           "self_recorded",
-          "reject_needs_open_shift"
+          "reject_needs_open_shift",
+          "waiting_lines"
         ],
         "title": "TransferOut",
         "type": "object"
@@ -35059,6 +35228,44 @@
           "note"
         ],
         "title": "VoidedDraftOut",
+        "type": "object"
+      },
+      "WaitingLineOut": {
+        "description": "A service that starts only once this transfer is confirmed (ADR 0033).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "service": {
+            "$ref": "#/components/schemas/ServiceRefOut"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "visit_number": {
+            "title": "Visit Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "service",
+          "kind",
+          "quantity",
+          "visit_id",
+          "visit_number"
+        ],
+        "title": "WaitingLineOut",
         "type": "object"
       },
       "WaitingRoomOut": {
@@ -52846,6 +53053,128 @@
         ]
       }
     },
+    "/api/lab/awaiting-confirmation": {
+      "get": {
+        "operationId": "lab_list_awaiting",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwaitingLineOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Paid tests that wait for their transfer to be confirmed (ADR 0033)",
+        "tags": [
+          "lab"
+        ]
+      }
+    },
     "/api/lab/collection": {
       "get": {
         "description": "The ward's view of the bench's first stage: a nurse collects, the lab receives.",
@@ -56627,6 +56956,95 @@
         ]
       }
     },
+    "/api/orders/procedures/awaiting-confirmation": {
+      "get": {
+        "operationId": "orders_list_procedures_awaiting",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwaitingLineOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Paid procedures that wait for their transfer to be confirmed (ADR 0033)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/orders/procedures/done": {
       "get": {
         "operationId": "orders_list_procedures_done",
@@ -56700,7 +57118,7 @@
     },
     "/api/orders/procedures/{line_id}/done": {
       "post": {
-        "description": "409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_ALREADY_PERFORMED, LINE_CANCELLED, LINE_NOT_PROCEDURE.",
+        "description": "409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_AWAITING_CONFIRMATION, LINE_ALREADY_PERFORMED, LINE_CANCELLED, LINE_NOT_PROCEDURE.",
         "operationId": "orders_perform_procedure",
         "parameters": [
           {
@@ -61409,7 +61827,7 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Transfers, QR and card payments by verification state (pending: oldest first)",
+        "summary": "Transfers, QR and card payments by state (pending: who waits first, then oldest)",
         "tags": [
           "payments"
         ]
@@ -64127,6 +64545,105 @@
           }
         ],
         "summary": "Visits with paid or authorized drug lines to dispense (search or scan a number)",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/queue/awaiting-confirmation": {
+      "get": {
+        "operationId": "pharmacy_list_awaiting",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwaitingLineOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Paid items that wait for their transfer to be confirmed (ADR 0033)",
         "tags": [
           "pharmacy"
         ]

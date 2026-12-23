@@ -20,6 +20,7 @@ from apps.billing.schemas import (
     MoneyIn,
     MoneyStr,
     NameOut,
+    ServiceRefOut,
 )
 
 PaymentMethodCode = Literal["cash", "bank_transfer", "qr", "card", "patient_credit"]
@@ -373,6 +374,17 @@ class ReceiptOut(Schema):
 # --- transfers queue -------------------------------------------------------------------------
 
 
+class WaitingLineOut(Schema):
+    """A service that starts only once this transfer is confirmed (ADR 0033)."""
+
+    id: int
+    service: ServiceRefOut
+    kind: str
+    quantity: int
+    visit_id: int
+    visit_number: str
+
+
 class TransferOut(Schema):
     payment: PaymentOut
     cashier: BillingUserRefOut | None
@@ -382,6 +394,9 @@ class TransferOut(Schema):
     reject_needs_open_shift: bool = Field(
         ...,
         description="Its shift is closed and the viewer has no open shift to book the reversal",
+    )
+    waiting_lines: list[WaitingLineOut] = Field(
+        ..., description="Services held back until it is confirmed; empty while the policy is off"
     )
 
 

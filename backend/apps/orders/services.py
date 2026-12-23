@@ -11,6 +11,11 @@ Every status change of a ``ServiceLine`` goes through this module, which asks
   :func:`revoke_authorization` withdraws it for lines that have not started. An inpatient
   stay is its own documented exception (:func:`authorize_stay`): bed nights are performed
   first and billed in arrears (:func:`order_performed`).
+* Confirmed money (ADR 0033): for the service kinds in ``Policy.confirmed_money_kinds`` a line
+  settled only by a transfer nobody confirmed waits: no work starts and no stock leaves until
+  the transfer is confirmed or a perform-first authorization covers it. Every work path asks
+  :func:`require_workable` or :func:`require_dispensable`; every work list filters with
+  :func:`money_accepted`; :func:`awaiting_confirmation` lists the lines held back.
 * Quantities: units an approved credit note took back are never given, so what may still be
   performed is ``domain.service_line.open_quantity`` of the ordered, credited and given
   (dispensed) units (invariant 1).
@@ -35,7 +40,7 @@ part of the rule (authorizing perform-first).
 from __future__ import annotations
 
 import importlib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -44,7 +49,7 @@ from typing import Any
 
 import pghistory
 from django.db import connection, transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from apps.catalog.models import Service, ServiceKind
@@ -60,7 +65,7 @@ from apps.orders.models import (
     ServiceLine,
 )
 from apps.patients.models import Patient
-from apps.visits.models import Visit, VisitStatus
+from apps.visits.models import QueueEntry, Visit, VisitStatus
 from domain import service_line as dsl
 from domain.audit import Approval
 from domain.errors import DomainError
@@ -74,8 +79,11 @@ __all__ = [
     "apply_invoiced",
     "authorize_perform_first",
     "authorize_stay",
+    "awaiting_confirmation",
+    "awaiting_ids",
     "cancel_line",
     "cancel_line_remainder",
+    "confirmed_money_kinds",
     "create_replacement",
     "create_service_lines",
     "doctor_line",
@@ -87,6 +95,8 @@ __all__ = [
     "line_status",
     "lock_lines",
     "lock_patient",
+    "money_accepted",
+    "needs_authorization",
     "open_units",
     "order_performed",
     "orderable_services",
@@ -97,6 +107,8 @@ __all__ = [
     "report_paid_not_performed",
     "report_performed_by_authorization",
     "report_requested_not_invoiced",
+    "require_dispensable",
+    "require_workable",
     "revoke_authorization",
     "set_line_payer",
     "start_line",
@@ -109,6 +121,8 @@ __all__ = [
     "worklist_lines",
 ]
 
+#: Kinds that leave the stock: their undispensed rest waits for confirmed money too.
+_STOCK_KINDS = (ServiceKind.DRUG, ServiceKind.CONSUMABLE)
 #: Kinds whose performing department falls back to the visit's department.
 _VISIT_DEPARTMENT_KINDS = {ServiceKind.CONSULTATION, ServiceKind.BED}
 _PRESCRIPTION_FIELDS = {
@@ -172,11 +186,15 @@ def whole_quantity(value: Decimal | int | None, name: str = "quantity") -> int:
     return int(dec)
 
 
-def line_status(line: ServiceLine) -> dsl.LineStatus:
+def line_status(line: ServiceLine, *, kinds: Collection[str] | None = None) -> dsl.LineStatus:
     """The domain snapshot of a stored line.
 
     A revoked authorization still covers work performed before the revocation (it never
     undoes work); revocation is refused while unpaid work is in progress.
+
+    A line settled by unconfirmed money is ``awaiting_confirmation`` when the policy names its
+    kind (ADR 0033). The policy is read only for such a line; a list passes ``kinds``
+    (:func:`confirmed_money_kinds`) to read it once.
     """
     auth = line.authorization
     authorized = auth is not None and (
@@ -186,7 +204,109 @@ def line_status(line: ServiceLine) -> dsl.LineStatus:
         dsl.BillingStatus(line.billing_status),
         dsl.FulfilmentStatus(line.fulfilment_status),
         authorized,
+        awaiting_confirmation=_money_held(line, kinds),
     )
+
+
+# --- confirmed money before performing (ADR 0033) --------------------------------------------
+
+
+def confirmed_money_kinds() -> frozenset[str]:
+    """Service kinds whose lines need confirmed money before work starts (empty = off)."""
+    return frozenset(Policy.load().confirmed_money_kinds)
+
+
+def _money_held(line: ServiceLine, kinds: Collection[str] | None = None) -> bool:
+    return line.unconfirmed_money and (
+        line.kind in (confirmed_money_kinds() if kinds is None else kinds)
+    )
+
+
+def money_accepted(*, stock: bool = False) -> Q:
+    """Lines whose money lets work go on: settled, and not held back by the policy.
+
+    The SQL side of ``domain.service_line.can_enter_worklist`` (with ``stock``, of
+    ``check_dispensable``: a started line waits as well); a work list adds the lines under an
+    unrevoked authorization itself.
+    """
+    settled = Q(billing_status=BillingStatus.SETTLED)
+    kinds = confirmed_money_kinds()
+    if not kinds:
+        return settled
+    held = Q(unconfirmed_money=True, kind__in=kinds)
+    if not stock:
+        held &= Q(fulfilment_status=FulfilmentStatus.PENDING)
+    return settled & ~held
+
+
+def awaiting_confirmation(kinds: Iterable[str] | None = None) -> QuerySet[ServiceLine]:
+    """Lines held back only by a transfer nobody confirmed yet, oldest payment first.
+
+    Work not started, or the undispensed rest of a prescription; not under an authorization.
+    A consultation the doctor already began waits for nothing. Empty while the policy is off.
+    """
+    held = confirmed_money_kinds()
+    if kinds is not None:
+        held &= frozenset(kinds)
+    if not held:
+        return ServiceLine.objects.none()
+    begun = QueueEntry.objects.filter(visit_id=OuterRef("visit_id"), started_at__isnull=False)
+    return (
+        ServiceLine.objects.filter(
+            Q(fulfilment_status=FulfilmentStatus.PENDING)
+            | Q(fulfilment_status=FulfilmentStatus.IN_PROGRESS, kind__in=_STOCK_KINDS),
+            billing_status=BillingStatus.SETTLED,
+            unconfirmed_money=True,
+            kind__in=held,
+        )
+        .exclude(authorization__isnull=False, authorization__revoked_at__isnull=True)
+        .exclude(Q(order_source=OrderSource.CONSULTATION_FEE) & Exists(begun))
+        .order_by("settled_at", "id")
+    )
+
+
+def awaiting_ids(lines: Iterable[ServiceLine]) -> frozenset[int]:
+    """Which of ``lines`` :func:`awaiting_confirmation` lists, for screens that show them among
+    others: at most two queries, none when no line was paid by an unconfirmed transfer."""
+    flagged = [line.pk for line in lines if line.unconfirmed_money]
+    if not flagged:
+        return frozenset()
+    return frozenset(awaiting_confirmation().filter(pk__in=flagged).values_list("pk", flat=True))
+
+
+def _open_status(line: ServiceLine) -> dsl.LineStatus:
+    try:
+        return line_status(line)
+    except DomainError as exc:  # started work whose authorization was revoked behind its back
+        raise DomainError(
+            "LINE_NOT_ELIGIBLE", "The line is neither paid nor authorized", line_id=line.pk
+        ) from exc
+
+
+def require_workable(line: ServiceLine) -> None:
+    """Refuse work on a line its work list would not show (caller holds :func:`lock_lines`).
+
+    Raises:
+        DomainError: ``LINE_NOT_ELIGIBLE``, ``LINE_AWAITING_CONFIRMATION`` (ADR 0033).
+    """
+    dsl.check_workable(_open_status(line))
+
+
+def require_dispensable(line: ServiceLine) -> None:
+    """Refuse stock for a line that is closed, unpaid or paid by unconfirmed money its kind
+    does not accept (caller holds :func:`lock_lines`).
+
+    Raises:
+        DomainError: ``LINE_NOT_ELIGIBLE``, ``LINE_AWAITING_CONFIRMATION`` (ADR 0033).
+    """
+    dsl.check_dispensable(_open_status(line))
+
+
+def needs_authorization(line: ServiceLine, *, kinds: Collection[str] | None = None) -> bool:
+    """Only a perform-first authorization lets the line be worked on: it is unpaid, or its
+    money waits for confirmation (work lists mark such a line; ``kinds`` as in
+    :func:`line_status`)."""
+    return line.billing_status != BillingStatus.SETTLED or _money_held(line, kinds)
 
 
 def line_state(line: ServiceLine) -> dsl.LineState:
@@ -196,11 +316,19 @@ def line_state(line: ServiceLine) -> dsl.LineState:
     )
 
 
-def doctor_status(line: ServiceLine) -> dsl.DoctorStatus:
+def doctor_status(
+    line: ServiceLine, *, awaiting: Collection[int] | None = None
+) -> dsl.DoctorStatus:
     """What the ordering doctor sees: requested, paid, in progress, done or cancelled
-    (FEATURES 3.7; no prices)."""
-    status = line_status(line)
-    return dsl.doctor_status(status.billing, status.fulfilment, authorized=status.authorized)
+    (FEATURES 3.7; no prices), or waiting for the transfer to be confirmed (ADR 0033). A list
+    passes ``awaiting`` (:func:`awaiting_ids` of its lines)."""
+    status = line_status(line, kinds=())
+    return dsl.doctor_status(
+        status.billing,
+        status.fulfilment,
+        authorized=status.authorized,
+        awaiting_confirmation=line.pk in (awaiting_ids([line]) if awaiting is None else awaiting),
+    )
 
 
 def given_units(line: ServiceLine) -> int:
@@ -273,6 +401,8 @@ def _patient_id_of(line: ServiceLine | int) -> int:
 
 def _store(line: ServiceLine, status: dsl.LineStatus, **fields: Any) -> ServiceLine:
     """Save a transition: the two statuses plus the documenting fields."""
+    if line.unconfirmed_money and status.billing is not dsl.BillingStatus.SETTLED:
+        fields.setdefault("unconfirmed_money", False)
     line.billing_status = str(status.billing)
     line.fulfilment_status = str(status.fulfilment)
     for name, value in fields.items():
@@ -386,13 +516,13 @@ def worklist(
 ) -> QuerySet[ServiceLine]:
     """Lines a department may work on now (FEATURES 4.3, invariant 1).
 
-    Open fulfilment (pending or in progress) AND (settled OR an unrevoked perform-first
-    authorization), oldest order first. Matches ``domain.service_line.can_enter_worklist``.
+    Open fulfilment (pending or in progress) AND (settled with accepted money OR an unrevoked
+    perform-first authorization), oldest order first. Matches
+    ``domain.service_line.can_enter_worklist``.
     """
     wanted = [kinds] if isinstance(kinds, str) else list(kinds)
     qs = ServiceLine.objects.filter(
-        Q(billing_status=BillingStatus.SETTLED)
-        | Q(authorization__isnull=False, authorization__revoked_at__isnull=True),
+        money_accepted() | Q(authorization__isnull=False, authorization__revoked_at__isnull=True),
         kind__in=wanted,
         fulfilment_status__in=[FulfilmentStatus.PENDING, FulfilmentStatus.IN_PROGRESS],
     )
@@ -407,8 +537,8 @@ def start_line(line: ServiceLine, actor: User, *, at: datetime | None = None) ->
     """``pending`` -> ``in_progress`` (e.g. sample received). Needs eligibility.
 
     Raises:
-        DomainError: ``LINE_NOT_ELIGIBLE``, ``LINE_ALREADY_STARTED``,
-            ``LINE_ALREADY_PERFORMED``, ``LINE_CANCELLED``.
+        DomainError: ``LINE_NOT_ELIGIBLE``, ``LINE_AWAITING_CONFIRMATION``,
+            ``LINE_ALREADY_STARTED``, ``LINE_ALREADY_PERFORMED``, ``LINE_CANCELLED``.
     """
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="start line"):
         locked = _lock_line(line)
@@ -423,6 +553,7 @@ def perform_line(
     performed_quantity: Decimal | int | None = None,
     note: str = "",
     at: datetime | None = None,
+    under_way: bool = False,
 ) -> ServiceLine:
     """Mark the line performed (result approved, drug dispensed, procedure done).
 
@@ -430,14 +561,24 @@ def perform_line(
     then closed with :func:`cancel_line_remainder` or left to a later invoice. Units an
     approved credit note took back are never performed: the performed quantity is at most
     the ordered less the credited units, and defaults to that when units were credited.
+    ``under_way``: the work began while the line was released, though the line does not say
+    so (a consultation started from the queue): it is finished whatever its transfer waits for.
 
     Raises:
         DomainError: ``LINE_NOT_ELIGIBLE`` (neither settled nor authorized, invariant 1),
-            ``LINE_ALREADY_PERFORMED``, ``LINE_CANCELLED``, ``INVALID_QUANTITY``.
+            ``LINE_AWAITING_CONFIRMATION`` (ADR 0033), ``LINE_ALREADY_PERFORMED``,
+            ``LINE_CANCELLED``, ``INVALID_QUANTITY``.
     """
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="perform line"):
         locked = _lock_line(line)
-        return _perform(locked, actor, performed_quantity=performed_quantity, note=note, at=at)
+        return _perform(
+            locked,
+            actor,
+            performed_quantity=performed_quantity,
+            note=note,
+            at=at,
+            under_way=under_way,
+        )
 
 
 def _perform(
@@ -447,8 +588,9 @@ def _perform(
     performed_quantity: Decimal | int | None = None,
     note: str = "",
     at: datetime | None = None,
+    under_way: bool = False,
 ) -> ServiceLine:
-    new = dsl.perform(line_status(locked))
+    new = dsl.perform(line_status(locked), under_way=under_way)
     credited = _billing().credited_quantity(locked)
     performable = dsl.open_quantity(whole_quantity(locked.quantity), credited=credited)
     fields: dict[str, Any] = {
@@ -486,6 +628,8 @@ def authorize_perform_first(
     requested_by: User | None = None,
 ) -> PerformAuthorization:
     """Allow open, unpaid lines of one visit to be performed before payment (FEATURES 4.4).
+
+    Also the only override of a line that waits for its transfer to be confirmed (ADR 0033).
 
     The authorizer needs ``orders.authorize_perform_first`` and one of the roles in
     ``Policy.perform_first_roles`` (or the admin role / a superuser). An insurance approval
@@ -936,18 +1080,28 @@ def apply_invoiced(line: ServiceLine, *, patient_due: Decimal, at: datetime) -> 
     return _store(line, new, **fields)
 
 
-def sync_settlement(line: ServiceLine, *, outstanding: Decimal, at: datetime) -> bool:
+def sync_settlement(
+    line: ServiceLine, *, outstanding: Decimal, at: datetime, unconfirmed: bool = False
+) -> bool:
     """Follow the line's patient outstanding: settled at zero, invoiced otherwise.
 
-    Returns whether the stored billing status changed. Unbilled and credited lines are left
-    alone.
+    ``unconfirmed``: the line is settled only by counting transfers nobody confirmed yet
+    (``domain.invoice.unconfirmed_positions``). It is recorded whatever the policy says, so
+    switching the policy on holds back the right lines at once (ADR 0033).
+
+    Returns whether the stored line changed. Unbilled and credited lines are left alone.
     """
     old = line_status(line)
     new = dsl.apply_settlement(old, outstanding=outstanding)
-    if new == old:
-        return False
     settled = new.billing is dsl.BillingStatus.SETTLED
-    _store(line, new, settled_at=at if settled else None)
+    fields: dict[str, Any] = {}
+    if new.billing is not old.billing:
+        fields["settled_at"] = at if settled else None
+    if (settled and unconfirmed) != line.unconfirmed_money:
+        fields["unconfirmed_money"] = settled and unconfirmed
+    if not fields:
+        return False
+    _store(line, new, **fields)
     return True
 
 
@@ -1130,10 +1284,11 @@ def doctor_lines(visit: Visit) -> list[DoctorLine]:
         .select_related("result_set__test__service", "result_set__service_line")
         .prefetch_related("values__parameter")
     }
+    awaiting = awaiting_ids(lines)
     return [
         DoctorLine(
             line=ln,
-            status=doctor_status(ln),
+            status=doctor_status(ln, awaiting=awaiting),
             can_cancel=_cancellable_by_orderer(ln),
             result=results.get(ln.pk),
         )
@@ -1270,7 +1425,8 @@ def perform_procedure(
 
     Raises:
         DomainError: ``LINE_NOT_PROCEDURE``, ``LINE_NOT_ELIGIBLE`` (neither settled nor
-            authorized, invariant 1), ``LINE_ALREADY_PERFORMED``, ``LINE_CANCELLED``.
+            authorized, invariant 1), ``LINE_AWAITING_CONFIRMATION`` (ADR 0033),
+            ``LINE_ALREADY_PERFORMED``, ``LINE_CANCELLED``.
     """
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="procedure done"):
         locked = _lock_line(line)

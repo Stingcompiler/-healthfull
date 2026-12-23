@@ -1,4 +1,14 @@
-import { CircleCheck, Clock3, Megaphone, Stethoscope, UserX, Wallet, XCircle, type LucideIcon } from "lucide-react";
+import {
+  CircleCheck,
+  Clock3,
+  Hourglass,
+  Megaphone,
+  Stethoscope,
+  UserX,
+  Wallet,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,9 +39,19 @@ export function QueueStatusBadge({ status }: { status: QueueStatus }) {
   );
 }
 
-/** Whether the consultation fee lets the doctor call the patient (paid, authorized or none due). */
-export function FeeBadge({ ready }: { ready: boolean }) {
-  const { t } = useTranslation("visits");
+/**
+ * Whether the consultation fee lets the doctor call the patient (paid, authorized or none due),
+ * or whether it waits for its transfer to be confirmed (ADR 0033).
+ */
+export function FeeBadge({ ready, awaiting }: { ready: boolean; awaiting: boolean }) {
+  const { t } = useTranslation(["visits", "common"]);
+  if (awaiting)
+    return (
+      <Badge variant="warning" data-testid="fee-awaiting">
+        <Hourglass aria-hidden="true" />
+        {t("common:status.awaiting_confirmation")}
+      </Badge>
+    );
   return ready ? (
     <Badge variant="success">
       <CircleCheck aria-hidden="true" />

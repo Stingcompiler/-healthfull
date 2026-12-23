@@ -8,20 +8,23 @@ recomputed, invariant 3); balances and positions from the engine services.
 from __future__ import annotations
 
 import importlib
+from collections import defaultdict
 from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Count, Q, QuerySet, Sum
+from django.db.models import Case, Count, IntegerField, Q, QuerySet, Sum, When
 from django.utils import timezone
 
 from api.errors import PermissionRequired
 from api.pagination import paginate
 from apps.billing import queries as bq
 from apps.billing import services as billing
-from apps.billing.models import Invoice
+from apps.billing.models import Invoice, InvoiceLine
 from apps.core.models import ReasonCode, User
 from apps.core.services import holds_permission
+from apps.orders import services as orders
+from apps.orders.models import ServiceLine
 from apps.payments import services as pay
 from apps.payments.models import (
     Allocation,
@@ -531,6 +534,35 @@ def receipt(payment_id: int) -> dict[str, Any]:
     }
 
 
+def waiting_lines_by_payment() -> dict[int, list[ServiceLine]]:
+    """The lines held back until each pending payment is confirmed (ADR 0033), by payment id:
+    the waiting lines of the invoices its money is on. Empty while the policy is off."""
+    waiting = list(orders.awaiting_confirmation().select_related("service", "visit__patient"))
+    if not waiting:
+        return {}
+    by_invoice: dict[int, list[ServiceLine]] = defaultdict(list)
+    lines = {line.pk: line for line in waiting}
+    for invoice_id, line_id in (
+        InvoiceLine.objects.filter(service_line_id__in=lines, frozen=True)
+        .order_by("invoice_id", "line_no")
+        .values_list("invoice_id", "service_line_id")
+    ):
+        by_invoice[invoice_id].append(lines[line_id])
+    held: dict[int, list[ServiceLine]] = defaultdict(list)
+    for payment_id, invoice_id in (
+        Allocation.objects.filter(
+            invoice_id__in=by_invoice, payment__verification=Verification.PENDING
+        )
+        .values("payment_id", "invoice_id")
+        .annotate(net=Sum("amount"))
+        .filter(net__gt=0)
+        .order_by("payment_id", "invoice_id")
+        .values_list("payment_id", "invoice_id")
+    ):
+        held[payment_id].extend(by_invoice[invoice_id])
+    return dict(held)
+
+
 def transfers(
     *,
     viewer: User,
@@ -539,11 +571,14 @@ def transfers(
     page: int = 1,
     page_size: int = 25,
 ) -> dict[str, Any]:
-    """Bank, QR and card payments by verification state, oldest pending first (FEATURES 6.4).
+    """Bank, QR and card payments by verification state (FEATURES 6.4): pending ones oldest
+    first, after those a patient's service waits for (ADR 0033).
 
     Each row says what stops ``viewer`` (ADR 0008): ``self_recorded`` (they took it or it is
     their shift's, so another checker confirms it) and ``reject_needs_open_shift`` (its shift
-    is closed and the viewer has no open shift for the reversal, FEATURES 6.8).
+    is closed and the viewer has no open shift for the reversal, FEATURES 6.8). With the
+    confirmed-money policy (ADR 0033), ``waiting_lines`` are the services held back until the
+    transfer is confirmed.
     """
     viewer_open = pay.current_shift(viewer) is not None
     qs = _payments().filter(
@@ -551,8 +586,11 @@ def transfers(
         reversal_of__isnull=True,
         verification=verification,
     )
+    held = waiting_lines_by_payment() if verification == Verification.PENDING else {}
     qs = (
-        qs.order_by("created_at", "id")
+        qs.annotate(
+            behind=Case(When(pk__in=list(held), then=0), default=1, output_field=IntegerField())
+        ).order_by("behind", "created_at", "id")
         if verification == Verification.PENDING
         else qs.order_by("-verified_at", "-id")
     )
@@ -572,6 +610,17 @@ def transfers(
             "cashier": bq.user_json(p.created_by),
             "self_recorded": viewer.pk in (p.created_by_id, p.shift.cashier_id),
             "reject_needs_open_shift": p.shift.status == ShiftStatus.CLOSED and not viewer_open,
+            "waiting_lines": [
+                {
+                    "id": line.pk,
+                    "service": bq.service_json(line.service),
+                    "kind": line.kind,
+                    "quantity": orders.whole_quantity(line.quantity),
+                    "visit_id": line.visit_id,
+                    "visit_number": line.visit.number,
+                }
+                for line in held.get(p.pk, [])
+            ],
         }
         for p in data["items"]
     ]

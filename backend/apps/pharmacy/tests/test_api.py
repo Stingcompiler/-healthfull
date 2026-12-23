@@ -56,6 +56,7 @@ OPERATIONS = {
     ("patch", "/api/pharmacy/items/{item_id}/units/{unit_id}"): "pharmacy_update_unit",
     ("get", "/api/pharmacy/items/{item_id}/stock-card"): "pharmacy_get_stock_card",
     ("get", "/api/pharmacy/queue"): "pharmacy_list_queue",
+    ("get", "/api/pharmacy/queue/awaiting-confirmation"): "pharmacy_list_awaiting",
     ("get", "/api/pharmacy/queue/visits/{visit_id}"): "pharmacy_get_dispense_visit",
     ("post", "/api/pharmacy/dispenses"): "pharmacy_create_dispense",
     ("get", "/api/pharmacy/dispenses/{dispense_id}"): "pharmacy_get_dispense",

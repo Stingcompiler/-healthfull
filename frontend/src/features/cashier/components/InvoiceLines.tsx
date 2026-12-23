@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { MoneyText } from "@/components/MoneyText";
-import type { ServiceLineState } from "@/components/status";
+import type { Status } from "@/components/status";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatNumber } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n-hooks";
@@ -24,7 +24,7 @@ export interface InvoiceLineRow {
   patientShare: string;
   /** Shown (approved invoices) when not null. */
   outstanding?: string | null;
-  status: ServiceLineState;
+  status: Status;
   /** The line needs a decision (not covered, pre-approval missing): the only tinted row. */
   needsDecision?: boolean;
   actions?: ReactNode;

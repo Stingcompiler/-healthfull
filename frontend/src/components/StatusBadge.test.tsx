@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import i18n from "@/i18n";
 import { ar, en } from "@/i18n/resources";
 
-import { STATUS_STYLES, STATUSES, SERVICE_LINE_STATES, VERIFICATION_STATES } from "./status";
+import { lineStatus, STATUS_STYLES, STATUSES, SERVICE_LINE_STATES, VERIFICATION_STATES } from "./status";
 import { StatusBadge } from "./StatusBadge";
 
 describe("StatusBadge", () => {
@@ -39,6 +39,12 @@ describe("StatusBadge", () => {
       expect(STATUS_STYLES[s].className).toContain(`bg-state-${s}-bg`);
     }
     expect(STATUS_STYLES.pending_verification.className).toContain("bg-state-attention-bg");
+  });
+
+  it("shows a line whose transfer nobody confirmed as waiting, not as paid", () => {
+    expect(lineStatus({ state: "paid", awaiting_confirmation: true })).toBe("awaiting_confirmation");
+    expect(lineStatus({ state: "paid", awaiting_confirmation: false })).toBe("paid");
+    expect(STATUS_STYLES.awaiting_confirmation.className).toContain("bg-state-attention-bg");
   });
 
   it("translates to Arabic", async () => {

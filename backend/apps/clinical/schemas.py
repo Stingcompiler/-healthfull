@@ -540,7 +540,9 @@ class HistoryLineOut(Schema):
     name_en: str
     kind: str
     quantity: str
-    status: Literal["requested", "paid", "in_progress", "done", "cancelled"]
+    status: Literal[
+        "requested", "awaiting_confirmation", "paid", "in_progress", "done", "cancelled"
+    ]
 
 
 class HistoryVisitOut(Schema):
@@ -551,7 +553,9 @@ class HistoryVisitOut(Schema):
 
 
 def history_out(entry: Any) -> dict[str, Any]:
-    from apps.orders.services import doctor_status
+    from apps.orders.services import awaiting_ids, doctor_status
+
+    awaiting = awaiting_ids(entry.lines)
 
     return {
         "visit": visit_brief(entry.visit),
@@ -565,7 +569,7 @@ def history_out(entry: Any) -> dict[str, Any]:
                 "name_en": ln.service.name_en,
                 "kind": ln.kind,
                 "quantity": _dec(ln.quantity) or "0",
-                "status": str(doctor_status(ln)),
+                "status": str(doctor_status(ln, awaiting=awaiting)),
             }
             for ln in entry.lines
         ],

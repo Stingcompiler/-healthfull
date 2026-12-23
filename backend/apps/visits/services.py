@@ -9,7 +9,8 @@
   it. At 100% the follow-up has no consultation line at all; below 100% the line is created
   and billing applies :func:`follow_up_discount_percent` with the ``FOLLOW_UP`` reason.
 * The doctor queue shows paid visits in token order (FEATURES 2.3): an entry is *ready* when
-  the visit has no open consultation line that is neither settled nor authorized
+  the visit has no open consultation line that is neither settled nor authorized, nor one
+  that waits for its transfer to be confirmed when the center asks for that (ADR 0033)
   (invariant 1: no consultation without payment or a documented perform-first exception).
   Finishing the consultation performs the consultation line.
 * Appointments (FEATURES 2.5) refuse overlapping slots of a doctor; booking inside a
@@ -37,7 +38,16 @@ from typing import Any
 
 import pghistory
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, Max, OuterRef, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Exists,
+    ExpressionWrapper,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+)
 from django.utils import timezone
 
 from apps.catalog.models import Service, ServiceKind
@@ -492,7 +502,7 @@ def billed_lines(visit_ref: Any) -> Exists:
     )
 
 
-def _unpaid_consultation() -> Exists:
+def _unpaid_fee() -> Exists:
     return Exists(
         ServiceLine.objects.filter(
             visit_id=OuterRef("visit_id"),
@@ -504,6 +514,30 @@ def _unpaid_consultation() -> Exists:
     )
 
 
+def _awaiting_fee() -> Exists | Value:
+    """The fee is paid and only the confirmation of its transfer is missing (ADR 0033). Never
+    true of a consultation the doctor already began."""
+    if ServiceKind.CONSULTATION not in _orders().confirmed_money_kinds():
+        return Value(False)
+    return Exists(
+        _orders()
+        .awaiting_confirmation([ServiceKind.CONSULTATION])
+        .filter(visit_id=OuterRef("visit_id"), order_source=OrderSource.CONSULTATION_FEE)
+        .order_by()
+    )
+
+
+def _readiness() -> dict[str, Any]:
+    """``blocked`` (the fee does not let the doctor call: unpaid, or waiting) and ``awaiting``
+    (blocked only by an unconfirmed transfer), for queue entries."""
+    awaiting = _awaiting_fee()
+    if isinstance(awaiting, Value):
+        blocked: Any = _unpaid_fee()
+    else:
+        blocked = ExpressionWrapper(Q(_unpaid_fee()) | Q(awaiting), output_field=BooleanField())
+    return {"blocked": blocked, "awaiting": awaiting}
+
+
 def queue(
     *,
     department: Department | None = None,
@@ -512,14 +546,19 @@ def queue(
     include_not_ready: bool = False,
     statuses: Sequence[str] = tuple(ACTIVE_QUEUE_STATUSES),
 ) -> QuerySet[QueueEntry]:
-    """Queue entries of the day, in serving order, annotated with ``ready``.
+    """Queue entries of the day, in serving order, annotated with ``blocked`` and ``awaiting``.
 
     By default only ready entries (paid or authorized consultation, or none due) are listed.
     """
+    ready = _readiness()
     qs = (
         QueueEntry.objects.filter(queue_date=on or timezone.localdate(), status__in=statuses)
         .select_related("visit", "visit__patient")
-        .annotate(blocked=_unpaid_consultation(), billed=billed_lines(OuterRef("visit_id")))
+        .annotate(
+            blocked=ready["blocked"],
+            awaiting=ready["awaiting"],
+            billed=billed_lines(OuterRef("visit_id")),
+        )
     )
     if department is not None:
         qs = qs.filter(department=department)
@@ -530,8 +569,22 @@ def queue(
     return qs.order_by("-priority", "token_no")
 
 
+def _with_readiness(entry: QueueEntry) -> QueueEntry:
+    return QueueEntry.objects.annotate(**_readiness()).get(pk=entry.pk)
+
+
 def is_ready(entry: QueueEntry) -> bool:
-    return not QueueEntry.objects.filter(pk=entry.pk).filter(_unpaid_consultation()).exists()
+    return _ready(_with_readiness(entry))
+
+
+def _require_ready(entry: QueueEntry) -> None:
+    row = _with_readiness(entry)
+    if getattr(row, "awaiting", False):
+        raise DomainError(
+            "LINE_AWAITING_CONFIRMATION", "The transfer of the consultation fee is not confirmed"
+        )
+    if not _ready(row):
+        raise DomainError("QUEUE_NOT_READY", "The consultation fee is neither paid nor authorized")
 
 
 def enqueue(
@@ -590,10 +643,8 @@ def _move(
                 status=locked.status,
                 to=to,
             )
-        if need_ready and not is_ready(locked):
-            raise DomainError(
-                "QUEUE_NOT_READY", "The consultation fee is neither paid nor authorized"
-            )
+        if need_ready:
+            _require_ready(locked)
         now = timezone.now()
         locked.status = to
         fields = ["status"]
@@ -644,7 +695,9 @@ def finish_consultation(entry: QueueEntry, *, actor: User) -> QueueEntry:
             fulfilment_status__in=[FulfilmentStatus.PENDING, FulfilmentStatus.IN_PROGRESS],
         ).order_by("id")
         for line in open_fees:
-            _orders().perform_line(line, actor)
+            # The doctor began while the fee was accepted: finishing is never held back by a
+            # policy switched on, or a transfer replaced, meanwhile (ADR 0033).
+            _orders().perform_line(line, actor, under_way=done.started_at is not None)
     return done
 
 
@@ -2011,6 +2064,7 @@ class LineView:
 
     line: ServiceLine
     state: str
+    awaiting_confirmation: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -2031,18 +2085,21 @@ def _entry_rows() -> QuerySet[QueueEntry]:
 def visit_view(visit: Visit) -> VisitView:
     """A visit with its service lines' states and its latest queue entry."""
     fresh = _visit_rows().get(pk=visit.pk)
-    lines = ServiceLine.objects.filter(visit=fresh).select_related("service").order_by("id")
+    lines = list(ServiceLine.objects.filter(visit=fresh).select_related("service").order_by("id"))
+    awaiting = _orders().awaiting_ids(lines)
     entry = (
         _entry_rows()
         .filter(visit=fresh)
-        .annotate(blocked=_unpaid_consultation(), billed=billed_lines(OuterRef("visit_id")))
+        .annotate(**_readiness(), billed=billed_lines(OuterRef("visit_id")))
         .exclude(status=QueueStatus.CANCELLED)
         .order_by("-queue_date", "-id")
         .first()
     )
     return VisitView(
         visit=fresh,
-        lines=[LineView(line, str(_orders().line_state(line))) for line in lines],
+        lines=[
+            LineView(line, str(_orders().line_state(line)), line.pk in awaiting) for line in lines
+        ],
         queue_entry=entry,
         queue_ready=entry is not None and is_ready(entry),
     )
@@ -2063,7 +2120,8 @@ def board(
     """The reception board: every token of the day in serving order, paid or not.
 
     Active tokens always; with ``include_finished`` also no-shows and finished ones.
-    Each row is annotated with ``blocked`` (consultation fee neither paid nor authorized).
+    Each row is annotated with ``blocked`` (consultation fee neither paid nor authorized) and
+    ``awaiting`` (blocked only by an unconfirmed transfer).
     """
     statuses: list[str] = [*ACTIVE_QUEUE_STATUSES, QueueStatus.NO_SHOW]
     if include_finished:
@@ -2124,7 +2182,7 @@ def board_row(entry_id: int) -> QueueEntry:
     return (
         _entry_rows()
         .filter(pk=entry_id)
-        .annotate(blocked=_unpaid_consultation(), billed=billed_lines(OuterRef("visit_id")))
+        .annotate(**_readiness(), billed=billed_lines(OuterRef("visit_id")))
         .get()
     )
 
@@ -2232,7 +2290,7 @@ def token_slip(entry: QueueEntry) -> TokenSlip:
         department_id=fresh.department_id,
         queue_date=fresh.queue_date,
         status__in=ACTIVE_QUEUE_STATUSES,
-    ).annotate(blocked=_unpaid_consultation())
+    ).annotate(**_readiness())
     # Unpaid tokens are skipped by call_next, so they are not ahead of anyone.
     candidates = [
         dq.QueueCandidate(e.pk, e.token_no, e.priority, e.status, _ready(e)) for e in same_day

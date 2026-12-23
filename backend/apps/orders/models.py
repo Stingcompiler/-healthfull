@@ -229,16 +229,35 @@ _LINE_GUARD_SQL = """
             RAISE EXCEPTION 'LINE_PARTLY_DISPENSED: service line % has dispensed units', OLD.id;
         END IF;
     END IF;
+    -- Only a settled line can be settled by unconfirmed money (ADR 0033). Kept here, not only
+    -- in the service, so a release from before the column can still run on this schema.
+    IF NEW.billing_status <> 'settled' THEN
+        NEW.unconfirmed_money := false;
+    END IF;
     IF NEW.fulfilment_status IN ('in_progress', 'performed')
        AND (TG_OP = 'INSERT' OR NEW.fulfilment_status IS DISTINCT FROM OLD.fulfilment_status)
-       AND NEW.billing_status <> 'settled' THEN
+       AND (NEW.billing_status <> 'settled' OR (
+           -- ADR 0033: no work starts on a kind that needs confirmed money while its transfer
+           -- is unconfirmed. Work under way (in progress, or a consultation the doctor began
+           -- from the queue) is finished.
+           NEW.unconfirmed_money AND OLD.fulfilment_status = 'pending'
+           AND EXISTS (SELECT 1 FROM core_policy p
+                        WHERE jsonb_exists(p.confirmed_money_kinds, NEW.kind))
+           AND NOT (NEW.order_source = 'consultation_fee' AND EXISTS (
+               SELECT 1 FROM visits_queueentry q
+                WHERE q.visit_id = NEW.visit_id AND q.started_at IS NOT NULL))
+       )) THEN
         -- FOR SHARE: a concurrent revocation (which locks the authorization FOR UPDATE)
         -- either commits first and is seen here, or waits for this transaction.
         PERFORM 1 FROM orders_performauthorization a
          WHERE a.id = NEW.authorization_id AND a.revoked_at IS NULL
            AND a.visit_id = NEW.visit_id
            FOR SHARE;
-        IF NOT FOUND THEN
+        IF NOT FOUND AND NEW.billing_status = 'settled' THEN
+            RAISE EXCEPTION
+                'LINE_AWAITING_CONFIRMATION: the money of service line % is not confirmed',
+                NEW.id;
+        ELSIF NOT FOUND THEN
             RAISE EXCEPTION
                 'LINE_NOT_ELIGIBLE: service line % is neither settled nor authorized to perform',
                 NEW.id;
@@ -309,6 +328,14 @@ class ServiceLine(models.Model):
     invoiced_at = models.DateTimeField(null=True, blank=True)
     settled_at = models.DateTimeField(null=True, blank=True)
     credited_at = models.DateTimeField(null=True, blank=True)
+    unconfirmed_money = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Settled only by counting transfers nobody confirmed yet. It holds the line back "
+            "only when Policy.confirmed_money_kinds names its kind (ADR 0033)."
+        ),
+    )
 
     started_at = models.DateTimeField(null=True, blank=True)
     started_by = models.ForeignKey(
@@ -376,6 +403,10 @@ class ServiceLine(models.Model):
                 name="orders_line_invoiced_has_time",
             ),
             models.CheckConstraint(
+                condition=Q(unconfirmed_money=False) | Q(billing_status=BillingStatus.SETTLED),
+                name="orders_line_unconfirmed_is_settled",
+            ),
+            models.CheckConstraint(
                 condition=~Q(billing_status=BillingStatus.CREDITED) | Q(credited_at__isnull=False),
                 name="orders_line_credited_has_time",
             ),
@@ -386,6 +417,12 @@ class ServiceLine(models.Model):
                 fields=["kind", "department", "billing_status"],
                 condition=Q(fulfilment_status__in=["pending", "in_progress"]),
                 name="orders_line_worklist_idx",
+            ),
+            # Lines held back by an unconfirmed transfer (ADR 0033): a handful at any time.
+            models.Index(
+                fields=["visit"],
+                condition=Q(unconfirmed_money=True),
+                name="orders_line_unconfirmed_idx",
             ),
             # Requested-not-invoiced with age (FEATURES 4.5).
             models.Index(fields=["billing_status", "ordered_at"], name="orders_line_billing_idx"),

@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import { Can } from "@/components/Can";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { AlertCard } from "@/components/AlertCard";
 import { DataTable, DataTableOpenButton, type DataTableRowAction } from "@/components/DataTable";
 import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
@@ -199,7 +200,7 @@ export function QueuePage() {
         header: t("board.fee"),
         meta: { label: t("board.fee") },
         enableSorting: false,
-        cell: ({ row }) => <FeeBadge ready={row.original.ready} />,
+        cell: ({ row }) => <FeeBadge ready={row.original.ready} awaiting={row.original.awaiting_confirmation} />,
       },
       {
         id: "since",
@@ -215,7 +216,8 @@ export function QueuePage() {
 
   const waiting = rows.filter((r) => r.status === "waiting").length;
   const serving = rows.filter((r) => r.status === "called" || r.status === "in_progress").length;
-  const unpaid = rows.filter((r) => r.status === "waiting" && !r.ready).length;
+  const unpaid = rows.filter((r) => r.status === "waiting" && !r.ready && !r.awaiting_confirmation).length;
+  const awaiting = rows.filter((r) => r.awaiting_confirmation).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -297,6 +299,14 @@ export function QueuePage() {
         <KpiCard bare label={t("board.kpiUnpaid")} value={n(unpaid)} tone={unpaid > 0 ? "warning" : "primary"} />
       </KpiGroup>
 
+      {awaiting > 0 ? (
+        <div data-testid="queue-awaiting">
+          <AlertCard variant="warning" title={t("board.awaitingTitle", { n: n(awaiting) })}>
+            {t("board.awaitingHint")}
+          </AlertCard>
+        </div>
+      ) : null}
+
       {board.isError ? (
         <QueryErrorAlert
           title={t("board.loadFailed")}
@@ -338,7 +348,7 @@ export function QueuePage() {
                 <span className="flex flex-wrap gap-1.5">
                   {r.priority > 0 ? <EmergencyBadge /> : null}
                   <QueueStatusBadge status={r.status} />
-                  <FeeBadge ready={r.ready} />
+                  <FeeBadge ready={r.ready} awaiting={r.awaiting_confirmation} />
                 </span>
               </div>
               <div className="relative z-10">{actions}</div>

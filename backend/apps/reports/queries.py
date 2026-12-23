@@ -38,6 +38,7 @@ from apps.lab import queries as lab_queries
 from apps.lab.models import LabTest
 from apps.orders import services as orders
 from apps.orders.models import BillingStatus, FulfilmentStatus, ServiceLine
+from apps.payments import queries as payment_queries
 from apps.payments import services as payments
 from apps.payments.models import BANK_METHODS, Payment, Refund, RefundStatus, Shift, ShiftStatus
 from apps.payments.models import Verification as PaymentVerification
@@ -527,6 +528,9 @@ def pending_transfers(filters: Filters, *, today: date | None = None) -> Report:
         "created_by_id", flat=True
     )
     report = Report("pending_transfers", filters, users=_user_options(taker_ids))
+    # With the confirmed-money policy on (ADR 0033): who waits for each transfer.
+    policy_on = bool(orders.confirmed_money_kinds())
+    held = payment_queries.waiting_lines_by_payment() if policy_on else {}
     payments, truncated = capped(list(qs.order_by("created_at", "id")[: MAX_ROWS + 1]))
     columns = [
         Column("received_on", "date"),
@@ -554,9 +558,12 @@ def pending_transfers(filters: Filters, *, today: date | None = None) -> Report:
             "amount": m(p.amount),
             "cashier": person(p.created_by),
             "shift": p.shift.number,
+            **({"waiting_services": len(held.get(p.pk, []))} if policy_on else {}),
         }
         for p in payments
     ]
+    if policy_on:
+        columns.insert(2, Column("waiting_services", "int"))
     buckets: dict[str, list[Decimal]] = {key: [] for key in dr.AGE_BUCKET_KEYS}
     oldest = 0
     for created, amount in qs.values_list("created_at", "amount"):
@@ -602,6 +609,16 @@ def pending_transfers(filters: Filters, *, today: date | None = None) -> Report:
         Metric("oldest_age", oldest, "days", tone="danger" if oldest > 3 else "neutral"),
         Metric("cheques_pending", cheque_total, tone="info"),
     ]
+    if policy_on:
+        services = {line.pk for lines in held.values() for line in lines}
+        report.metrics.append(
+            Metric(
+                "awaiting_confirmation",
+                len(services),
+                "int",
+                tone="warning" if services else "neutral",
+            )
+        )
     report.sections = [
         Section("by_age", age_columns, age_rows, {"count": count, "amount": total}),
         Section("transfers", columns, rows, {"amount": total}, truncated),
@@ -1060,6 +1077,10 @@ def paid_not_performed(filters: Filters) -> Report:
     found = orders.report_paid_not_performed(department=filters.department_id, limit=MAX_ROWS + 1)
     shown, truncated = capped(found)
     values = _billed_value([a.line.pk for a in shown])
+    # With the confirmed-money policy on (ADR 0033): which lines wait for a transfer, not for
+    # the department.
+    policy_on = bool(orders.confirmed_money_kinds())
+    waiting = orders.awaiting_ids([a.line for a in shown])
     report = Report("paid_not_performed", filters, departments=_department_options())
     columns = [Column("settled_at", "datetime"), *_LINE_COLUMNS, Column("amount", "money")]
     rows: list[dict[str, Cell]] = [
@@ -1067,9 +1088,22 @@ def paid_not_performed(filters: Filters) -> Report:
             "settled_at": a.line.settled_at,
             **_line_row(a.line, a.age_days),
             "amount": values.get(a.line.pk, ZERO),
+            **(
+                {
+                    "payment_state": labels.name(
+                        "payment_state.waiting"
+                        if a.line.pk in waiting
+                        else "payment_state.accepted"
+                    )
+                }
+                if policy_on
+                else {}
+            ),
         }
         for a in shown
     ]
+    if policy_on:
+        columns.append(Column("payment_state", "name"))
     total = sum_column(rows, "amount")
     oldest = max((as_int(r["age"]) for r in rows), default=0)
     report.metrics = [
@@ -1737,6 +1771,9 @@ def dashboard(*, today: date | None = None) -> Dashboard:
         alerts.append(
             Alert("stale_transfers", "warning", stale["n"], m(stale["s"]), "pending_transfers")
         )
+    held = orders.awaiting_confirmation().order_by().count()
+    if held:
+        alerts.append(Alert("awaiting_confirmation", "warning", held, None, "pending_transfers"))
     unreviewed = (
         Shift.objects.filter(status=ShiftStatus.CLOSED, review__isnull=True)
         .exclude(variance=0)

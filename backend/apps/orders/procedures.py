@@ -8,6 +8,7 @@ Lines come from ``apps.orders.services`` (``procedure_worklist``, ``procedures_d
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from apps.clinical.nursing import AllergyState, allergies_by_patient
@@ -31,7 +32,7 @@ def _person(user: User | None) -> dict[str, Any] | None:
     return {"id": user.pk, "name_ar": user.display_name_ar, "name_en": user.display_name_en}
 
 
-def line_json(line: ServiceLine, allergies: AllergyState) -> dict[str, Any]:
+def line_json(line: ServiceLine, allergies: AllergyState, kinds: Collection[str]) -> dict[str, Any]:
     return {
         "id": line.pk,
         "service": _ref(line.service),
@@ -45,7 +46,8 @@ def line_json(line: ServiceLine, allergies: AllergyState) -> dict[str, Any]:
         "visit_number": line.visit.number,
         "ordered_at": line.ordered_at,
         "ordered_by": _person(line.ordered_by),
-        "authorized": line.authorization_id is not None and line.billing_status != "settled",
+        "authorized": line.authorization_id is not None
+        and orders.needs_authorization(line, kinds=kinds),
         "performed": line.fulfilment_status == FulfilmentStatus.PERFORMED,
         "performed_at": line.performed_at,
         "performed_by": _person(line.performed_by),
@@ -56,7 +58,8 @@ def line_json(line: ServiceLine, allergies: AllergyState) -> dict[str, Any]:
 def _rows(lines: list[ServiceLine]) -> list[dict[str, Any]]:
     allergies = allergies_by_patient([ln.visit.patient for ln in lines])
     none = AllergyState([], False)
-    return [line_json(ln, allergies.get(ln.visit.patient_id, none)) for ln in lines]
+    kinds = orders.confirmed_money_kinds()
+    return [line_json(ln, allergies.get(ln.visit.patient_id, none), kinds) for ln in lines]
 
 
 def worklist(*, department: int | None = None, q: str | None = None) -> list[dict[str, Any]]:

@@ -53,6 +53,7 @@ def test_visit_display_refuses_an_unknown_status() -> None:
     authorized=st.booleans(),
     is_lab=st.booleans(),
     published=st.booleans(),
+    awaiting=st.booleans(),
 )
 def test_order_display_is_total(
     billing: BillingStatus,
@@ -60,6 +61,7 @@ def test_order_display_is_total(
     authorized: bool,
     is_lab: bool,
     published: bool,
+    awaiting: bool,
 ) -> None:
     shown = order_display(
         billing=billing,
@@ -67,8 +69,15 @@ def test_order_display_is_total(
         authorized=authorized,
         is_lab=is_lab,
         result_published=published,
+        awaiting_confirmation=awaiting,
     )
     assert shown in set(OrderDisplay)
+    # "Payment being checked": paid, waiting for the confirmation and nothing began.
+    if shown == OrderDisplay.PAYMENT_CHECK:
+        assert billing == BillingStatus.SETTLED
+        assert awaiting
+        assert not authorized
+        assert fulfilment == FulfilmentStatus.PENDING
     # A line never reads "done" or "result published" before it is performed, and a lab
     # result is announced only when an approved version exists.
     if shown in (OrderDisplay.DONE, OrderDisplay.RESULT_PUBLISHED):
@@ -78,7 +87,7 @@ def test_order_display_is_total(
         assert published
     # "Paid, waiting" only for money settled or a documented perform-first authorization.
     if shown == OrderDisplay.WAITING:
-        assert billing == BillingStatus.SETTLED or authorized
+        assert (billing == BillingStatus.SETTLED and not awaiting) or authorized
     if fulfilment == FulfilmentStatus.CANCELLED:
         assert shown == OrderDisplay.CANCELLED
 

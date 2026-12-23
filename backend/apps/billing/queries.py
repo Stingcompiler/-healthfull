@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import timedelta
 from decimal import Decimal
 from types import ModuleType
@@ -258,7 +258,9 @@ def _draft_holders(line_ids: Iterable[int]) -> dict[int, int]:
     )
 
 
-def _line_json(sl: ServiceLine, holders: dict[int, int]) -> dict[str, Any]:
+def _line_json(
+    sl: ServiceLine, holders: dict[int, int], awaiting: Collection[int] = ()
+) -> dict[str, Any]:
     return {
         "id": sl.pk,
         "service": service_json(sl.service),
@@ -267,7 +269,8 @@ def _line_json(sl: ServiceLine, holders: dict[int, int]) -> dict[str, Any]:
         "billing_status": sl.billing_status,
         "fulfilment_status": sl.fulfilment_status,
         "payer": name_json(sl.payer),
-        "authorized": orders.line_status(sl).authorized,
+        "authorized": orders.line_status(sl, kinds=()).authorized,
+        "awaiting_confirmation": sl.pk in awaiting,
         "order_source": sl.order_source,
         "ordered_at": sl.ordered_at,
         "pre_approval_ref": sl.pre_approval_ref,
@@ -335,6 +338,7 @@ def invoice_json(inv: Invoice) -> dict[str, Any]:
             "service_line__authorization",
         ).order_by("line_no")
     )
+    awaiting = orders.awaiting_ids(il.service_line for il in lines)
     position = None
     if inv.status == DocumentStatus.APPROVED:
         position = billing.invoice_position(inv)
@@ -369,6 +373,7 @@ def invoice_json(inv: Invoice) -> dict[str, Any]:
                 "pre_approval_ref": il.pre_approval_ref,
                 "requires_pre_approval": _requires_preapproval(il),
                 "state": str(orders.line_state(il.service_line)),
+                "awaiting_confirmation": il.service_line_id in awaiting,
                 "credited_quantity": credited.get(il.pk, 0),
                 "outstanding": money_str(outstanding_by_line.get(il.line_no)),
             }

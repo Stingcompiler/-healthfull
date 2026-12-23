@@ -1,8 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Syringe } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { AwaitingConfirmationPanel } from "@/components/AwaitingConfirmationPanel";
 import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
@@ -13,7 +15,7 @@ import { useTranslateError } from "@/lib/api/translate-error";
 import { useLanguage } from "@/lib/i18n-hooks";
 import { cn } from "@/lib/utils";
 
-import { useMarkDone, useProceduresDone, useProcedureWorklist } from "../api";
+import { useAwaitingProcedures, useMarkDone, useProceduresDone, useProcedureWorklist } from "../api";
 import { DoneNoteDialog } from "../components/DoneNoteDialog";
 import { NursingTabs } from "../components/NursingTabs";
 import { ProcedureCard } from "../components/ProcedureCard";
@@ -35,6 +37,12 @@ export function NursingPage() {
   const [noteFor, setNoteFor] = useState<ProcedureLine | null>(null);
   const [saving, setSaving] = useState<ReadonlySet<number>>(() => new Set());
   const worklist = useProcedureWorklist(q, null);
+  const awaiting = useAwaitingProcedures(q);
+  const queryClient = useQueryClient();
+  const onReleased = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ["nursing", "procedures"] }),
+    [queryClient],
+  );
   const done = useProceduresDone();
   const markDone = useMarkDone();
   const lines = useMemo(() => worklist.data ?? [], [worklist.data]);
@@ -111,6 +119,8 @@ export function NursingPage() {
           </div>
         ) : null}
       </div>
+
+      <AwaitingConfirmationPanel lines={awaiting.data} onReleased={onReleased} />
 
       <section aria-labelledby="procedures-waiting" className="flex flex-col gap-3">
         <h2 id="procedures-waiting" className="flex items-center gap-2 text-sm font-semibold text-fg-muted">
