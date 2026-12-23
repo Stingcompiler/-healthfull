@@ -1,7 +1,7 @@
 # 0034: Bank statement import and matching
 
 Date: 2026-12-23. Status: accepted (market gaps work order, G4). Builds on 0006 and 0008
-(confirming transfers). Related: 0015, 0024.
+(confirming transfers). Related: 0015, 0024, 0033.
 
 ## Context
 Transfers are the main way patients pay, forged notices are common, and staff compared every
@@ -21,6 +21,8 @@ file (names removed) as a test.
    `confirm_selection` for the ticked exact matches, each in its own transaction with its own
    audit entry. The statement and row number are added to the note. A refusal in a selection names
    its code and leaves the others confirmed. Nothing rejects a transfer automatically.
+   Services held back until the money is confirmed (0033) are released by the confirmation, never by
+   loading.
 2. **Columns are mapped by header text and saved per bank** (`BankStatementLayout`). The header
    may stand below a title block. Suggestions come from ordinary Arabic and English words only.
    Day-first or month-first is an explicit choice; it is filled in only when a value in the column
