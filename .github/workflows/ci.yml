@@ -26,9 +26,15 @@ env:
 
 jobs:
   backend:
-    name: backend (ruff, mypy, pytest + Hypothesis)
+    # The suite runs in three shards, split file by file (scripts/pytest-shard.sh), so that it
+    # stays well inside the limit as it grows. Lint and types run once, in the first shard.
+    name: backend (ruff, mypy, pytest + Hypothesis, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -60,12 +66,16 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - if: matrix.shard == 1
+        run: uv run ruff check .
+      - if: matrix.shard == 1
+        run: uv run ruff format --check .
       - name: No missing migrations
+        if: matrix.shard == 1
         run: uv run python manage.py makemigrations --check --dry-run
-      - run: uv run mypy
-      - run: uv run pytest
+      - if: matrix.shard == 1
+        run: uv run mypy
+      - run: ../scripts/pytest-shard.sh ${{ matrix.shard }} 3
 
   frontend:
     name: frontend (eslint, prettier, tsc, vitest, build)
