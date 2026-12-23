@@ -43,6 +43,15 @@ register_permission(
     default_roles={CASHIER_SUPERVISOR, ACCOUNTANT, ADMIN},
 )
 
+# Statement rows hold other people's names and references: only those who already check
+# transfers against the bank see them (ADR 0034).
+register_permission(
+    "payments.bank_statements",
+    label_ar="تحميل كشوف البنك ومطابقتها",
+    label_en="Load and match bank statements",
+    default_roles={CASHIER_SUPERVISOR, ACCOUNTANT, ADMIN},
+)
+
 register_permission(
     "payments.override_duplicate",
     label_ar="تجاوز مرجع تحويل مكرر",

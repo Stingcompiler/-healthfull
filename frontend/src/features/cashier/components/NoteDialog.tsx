@@ -18,8 +18,12 @@ import {
 import { useTranslateError } from "@/lib/api/translate-error";
 import { vmsg } from "@/lib/validation";
 
-const required = z.object({ note: z.string().trim().min(1, vmsg("validation.required")).max(1000) });
-const optional = z.object({ note: z.string().trim().max(1000) });
+const NOTE_MAX = 1000;
+
+function schemaFor(noteRequired: boolean, max: number) {
+  const note = z.string().trim().max(max);
+  return z.object({ note: noteRequired ? note.min(1, vmsg("validation.required")) : note });
+}
 
 interface NoteDialogProps {
   open: boolean;
@@ -30,6 +34,8 @@ interface NoteDialogProps {
   confirmLabel: ReactNode;
   destructive?: boolean;
   noteRequired?: boolean;
+  /** The server's limit for this note. */
+  noteMax?: number;
   onSubmit: (note: string) => Promise<unknown>;
   children?: ReactNode;
   testId?: string;
@@ -61,13 +67,17 @@ function NoteForm({
   confirmLabel,
   destructive = false,
   noteRequired = true,
+  noteMax = NOTE_MAX,
   onSubmit,
-}: Pick<NoteDialogProps, "onOpenChange" | "label" | "confirmLabel" | "destructive" | "noteRequired" | "onSubmit">) {
+}: Pick<
+  NoteDialogProps,
+  "onOpenChange" | "label" | "confirmLabel" | "destructive" | "noteRequired" | "noteMax" | "onSubmit"
+>) {
   const { t } = useTranslation(["common", "errors"]);
   const translateError = useTranslateError();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<{ note: string }>({
-    resolver: zodResolver(noteRequired ? required : optional),
+    resolver: zodResolver(schemaFor(noteRequired, noteMax)),
     defaultValues: { note: "" },
   });
 
@@ -90,7 +100,7 @@ function NoteForm({
           label={label}
           required={noteRequired}
           rows={3}
-          maxLength={1000}
+          maxLength={noteMax}
         />
         {error ? (
           <AlertCard variant="danger" title={t("errors:title")} live>

@@ -457,3 +457,208 @@ class OpenShiftRefOut(Schema):
     number: str
     cashier: BillingUserRefOut
     opened_at: datetime
+
+
+# --- bank statements (FEATURES 6.10, ADR 0034) ----------------------------------------------
+
+DateOrderCode = Literal["dmy", "mdy"]
+MatchListCode = Literal["ready", "review", "missing", "uncovered"]
+MatchGradeCode = Literal["exact", "date_differs", "amount_differs", "weak", "several", "none"]
+
+
+class StatementColumnsIn(Schema):
+    """Column name per role (empty: not in the file). credit and debit, or amount."""
+
+    date: str = Field("", max_length=100)
+    credit: str = Field("", max_length=100)
+    debit: str = Field("", max_length=100)
+    amount: str = Field("", max_length=100)
+    direction: str = Field("", max_length=100)
+    reference: str = Field("", max_length=100)
+    description: str = Field("", max_length=100)
+    sender: str = Field("", max_length=100)
+    date_order: str = Field("", max_length=3, description="dmy or mdy: how 03/04/2026 is read")
+
+    def chosen(self) -> dict[str, str]:
+        """The columns alone (the date order is its own argument of the service)."""
+        return self.model_dump(exclude={"date_order"})
+
+
+class StatementLoadIn(StatementColumnsIn):
+    period_from: date = Field(..., description="First day the statement covers")
+    period_to: date = Field(..., description="Last day the statement covers")
+
+
+class StatementFileRowOut(Schema):
+    row_no: int
+    text: str
+
+
+class StatementFileColumnOut(Schema):
+    name: str
+    samples: list[str]
+    date_order: DateOrderCode | None = Field(
+        ..., description="The day/month order the column's values prove, if they prove one"
+    )
+
+
+class StatementLayoutOut(Schema):
+    columns: dict[str, str] = Field(..., description="Role to column name")
+    date_order: DateOrderCode | None
+    saved: bool = Field(..., description="Used before for this bank; else only a guess")
+
+
+class StatementInspectOut(Schema):
+    header_row: int
+    rows: list[StatementFileRowOut] = Field(..., description="The first rows, to pick the header")
+    columns: list[StatementFileColumnOut]
+    layout: StatementLayoutOut
+
+
+class StatementUnreadRowOut(Schema):
+    row_no: int
+    code: Literal[
+        "NO_DATE",
+        "DATE_UNREADABLE",
+        "DATE_IN_FUTURE",
+        "AMOUNT_UNREADABLE",
+        "BOTH_WAYS",
+        "DIRECTION_UNREADABLE",
+        "FORMULA",
+    ]
+
+
+class StatementSampleOut(Schema):
+    row_no: int
+    booked_on: date
+    amount: MoneyStr
+    reference: str
+    reference_damaged: bool
+    description: str
+    sender: str
+
+
+class StatementPreviewOut(Schema):
+    incoming_rows: int
+    incoming_total: MoneyStr
+    new_rows: int = Field(..., description="Incoming rows no loaded statement has yet")
+    outgoing_rows: int
+    unread_rows: list[StatementUnreadRowOut]
+    without_reference: int = Field(..., description="Rows with neither reference nor description")
+    damaged_references: int = Field(..., description="References Excel shortened: never matched")
+    first_day: date | None
+    last_day: date | None
+    sample: list[StatementSampleOut]
+
+
+class BankStatementOut(Schema):
+    id: int
+    bank: NameOut
+    original_filename: str
+    period_from: date
+    period_to: date
+    incoming_rows: int
+    new_rows: int
+    outgoing_rows: int
+    unread_rows: list[StatementUnreadRowOut]
+    loaded_by: BillingUserRefOut
+    loaded_at: datetime
+    confirmed_payments: int = Field(..., description="Payments confirmed with its deposits")
+    removed_by: BillingUserRefOut | None
+    removed_at: datetime | None
+    remove_reason: str
+
+
+class StatementRemoveIn(Schema):
+    reason: str = Field(..., min_length=1, max_length=300)
+
+
+class PeriodOut(Schema):
+    period_from: date
+    period_to: date
+
+
+class StatementCountsOut(Schema):
+    ready: int
+    review: int
+    missing: int
+    uncovered: int
+    unclaimed: int
+
+
+class StatementOverviewOut(Schema):
+    bank: NameOut
+    covered: list[PeriodOut] = Field(..., description="Days the loaded statements speak for")
+    unread_rows: int = Field(..., description="Rows of those statements that could not be read")
+    counts: StatementCountsOut
+
+
+class DepositPaymentHintOut(Schema):
+    payment_id: int
+    number: str
+    verification: VerificationCode
+    by: Literal["reference", "amount"]
+
+
+class BankDepositOut(Schema):
+    id: int
+    booked_on: date
+    amount: MoneyStr
+    reference: str
+    reference_damaged: bool
+    description: str
+    sender: str
+    statement_id: int
+    row_no: int
+
+
+class MatchCandidateOut(BankDepositOut):
+    reference_matches: bool
+    amount_matches: bool
+    days_apart: int
+
+
+class StatementMatchOut(Schema):
+    payment: PaymentOut
+    grade: MatchGradeCode
+    self_recorded: bool = Field(..., description="The viewer took it: another checker confirms")
+    candidates: list[MatchCandidateOut]
+    covered: PeriodOut | None = Field(
+        ..., description="The covered period its day falls in; None: no statement covers it"
+    )
+    near_edge: bool = Field(
+        ..., description="So near the period's end that the money may stand in the next statement"
+    )
+
+
+class UnclaimedDepositOut(BankDepositOut):
+    payments: list[DepositPaymentHintOut] = Field(
+        ...,
+        description="Payments that may be its: a rejected one with its reference, or one of "
+        "the same amount near its day",
+    )
+
+
+class DepositConfirmIn(Schema):
+    payment_id: int
+    note: str = Field(..., min_length=1, max_length=500)
+
+
+class SelectionPairIn(Schema):
+    payment_id: int
+    deposit_id: int
+
+
+class SelectionConfirmIn(Schema):
+    items: list[SelectionPairIn] = Field(..., min_length=1, max_length=100)
+    note: str = Field(..., min_length=1, max_length=500)
+
+
+class SelectionResultOut(Schema):
+    payment_id: int
+    code: str | None = Field(..., description="None when confirmed, else why it was refused")
+
+
+class SelectionOut(Schema):
+    confirmed: int
+    results: list[SelectionResultOut]

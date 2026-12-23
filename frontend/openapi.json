@@ -1946,6 +1946,108 @@
         "title": "BankPatch",
         "type": "object"
       },
+      "BankStatementOut": {
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/NameOut"
+          },
+          "confirmed_payments": {
+            "description": "Payments confirmed with its deposits",
+            "title": "Confirmed Payments",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "incoming_rows": {
+            "title": "Incoming Rows",
+            "type": "integer"
+          },
+          "loaded_at": {
+            "format": "date-time",
+            "title": "Loaded At",
+            "type": "string"
+          },
+          "loaded_by": {
+            "$ref": "#/components/schemas/BillingUserRefOut"
+          },
+          "new_rows": {
+            "title": "New Rows",
+            "type": "integer"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "outgoing_rows": {
+            "title": "Outgoing Rows",
+            "type": "integer"
+          },
+          "period_from": {
+            "format": "date",
+            "title": "Period From",
+            "type": "string"
+          },
+          "period_to": {
+            "format": "date",
+            "title": "Period To",
+            "type": "string"
+          },
+          "remove_reason": {
+            "title": "Remove Reason",
+            "type": "string"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingUserRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unread_rows": {
+            "items": {
+              "$ref": "#/components/schemas/StatementUnreadRowOut"
+            },
+            "title": "Unread Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "bank",
+          "original_filename",
+          "period_from",
+          "period_to",
+          "incoming_rows",
+          "new_rows",
+          "outgoing_rows",
+          "unread_rows",
+          "loaded_by",
+          "loaded_at",
+          "confirmed_payments",
+          "removed_by",
+          "removed_at",
+          "remove_reason"
+        ],
+        "title": "BankStatementOut",
+        "type": "object"
+      },
       "BatchStockOut": {
         "description": "One batch of an item in one store.",
         "properties": {
@@ -7828,6 +7930,63 @@
           "name_en"
         ],
         "title": "DepartmentRefOut",
+        "type": "object"
+      },
+      "DepositConfirmIn": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_id",
+          "note"
+        ],
+        "title": "DepositConfirmIn",
+        "type": "object"
+      },
+      "DepositPaymentHintOut": {
+        "properties": {
+          "by": {
+            "enum": [
+              "reference",
+              "amount"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "integer"
+          },
+          "verification": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_id",
+          "number",
+          "verification",
+          "by"
+        ],
+        "title": "DepositPaymentHintOut",
         "type": "object"
       },
       "DiagnosisIn": {
@@ -15510,6 +15669,79 @@
         "title": "MarkAllReadOut",
         "type": "object"
       },
+      "MatchCandidateOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "amount_matches": {
+            "title": "Amount Matches",
+            "type": "boolean"
+          },
+          "booked_on": {
+            "format": "date",
+            "title": "Booked On",
+            "type": "string"
+          },
+          "days_apart": {
+            "title": "Days Apart",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "reference_damaged": {
+            "title": "Reference Damaged",
+            "type": "boolean"
+          },
+          "reference_matches": {
+            "title": "Reference Matches",
+            "type": "boolean"
+          },
+          "row_no": {
+            "title": "Row No",
+            "type": "integer"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "statement_id": {
+            "title": "Statement Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "booked_on",
+          "amount",
+          "reference",
+          "reference_damaged",
+          "description",
+          "sender",
+          "statement_id",
+          "row_no",
+          "reference_matches",
+          "amount_matches",
+          "days_apart"
+        ],
+        "title": "MatchCandidateOut",
+        "type": "object"
+      },
       "MatrixChangeIn": {
         "properties": {
           "allowed": {
@@ -17898,6 +18130,41 @@
         "title": "Page[AuthorizationOut]",
         "type": "object"
       },
+      "Page_BankStatementOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BankStatementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[BankStatementOut]",
+        "type": "object"
+      },
       "Page_ClaimPayerPaymentOut_": {
         "properties": {
           "count": {
@@ -18423,6 +18690,41 @@
         "title": "Page[ShiftListItemOut]",
         "type": "object"
       },
+      "Page_StatementMatchOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementMatchOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[StatementMatchOut]",
+        "type": "object"
+      },
       "Page_StockAdjustmentOut_": {
         "properties": {
           "count": {
@@ -18596,6 +18898,41 @@
           "page_size"
         ],
         "title": "Page[TransferOut]",
+        "type": "object"
+      },
+      "Page_UnclaimedDepositOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnclaimedDepositOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[UnclaimedDepositOut]",
         "type": "object"
       },
       "Page_UserOut_": {
@@ -20647,6 +20984,26 @@
           "lines"
         ],
         "title": "PerformFirstVisitOut",
+        "type": "object"
+      },
+      "PeriodOut": {
+        "properties": {
+          "period_from": {
+            "format": "date",
+            "title": "Period From",
+            "type": "string"
+          },
+          "period_to": {
+            "format": "date",
+            "title": "Period To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_from",
+          "period_to"
+        ],
+        "title": "PeriodOut",
         "type": "object"
       },
       "PermissionMatrixIn": {
@@ -29105,6 +29462,96 @@
         "title": "ScheduleSessionOut",
         "type": "object"
       },
+      "SelectionConfirmIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionPairIn"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "note"
+        ],
+        "title": "SelectionConfirmIn",
+        "type": "object"
+      },
+      "SelectionOut": {
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "confirmed",
+          "results"
+        ],
+        "title": "SelectionOut",
+        "type": "object"
+      },
+      "SelectionPairIn": {
+        "properties": {
+          "deposit_id": {
+            "title": "Deposit Id",
+            "type": "integer"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_id",
+          "deposit_id"
+        ],
+        "title": "SelectionPairIn",
+        "type": "object"
+      },
+      "SelectionResultOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when confirmed, else why it was refused",
+            "title": "Code"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_id",
+          "code"
+        ],
+        "title": "SelectionResultOut",
+        "type": "object"
+      },
       "SequenceOut": {
         "properties": {
           "code": {
@@ -30346,6 +30793,572 @@
           "show_on_site"
         ],
         "title": "SiteServiceOut",
+        "type": "object"
+      },
+      "StatementColumnsIn": {
+        "description": "Column name per role (empty: not in the file). credit and debit, or amount.",
+        "properties": {
+          "amount": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Amount",
+            "type": "string"
+          },
+          "credit": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Credit",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Date",
+            "type": "string"
+          },
+          "date_order": {
+            "default": "",
+            "description": "dmy or mdy: how 03/04/2026 is read",
+            "maxLength": 3,
+            "title": "Date Order",
+            "type": "string"
+          },
+          "debit": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Debit",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Direction",
+            "type": "string"
+          },
+          "reference": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Reference",
+            "type": "string"
+          },
+          "sender": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Sender",
+            "type": "string"
+          }
+        },
+        "title": "StatementColumnsIn",
+        "type": "object"
+      },
+      "StatementCountsOut": {
+        "properties": {
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "review": {
+            "title": "Review",
+            "type": "integer"
+          },
+          "unclaimed": {
+            "title": "Unclaimed",
+            "type": "integer"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ready",
+          "review",
+          "missing",
+          "uncovered",
+          "unclaimed"
+        ],
+        "title": "StatementCountsOut",
+        "type": "object"
+      },
+      "StatementFileColumnOut": {
+        "properties": {
+          "date_order": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dmy",
+                  "mdy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day/month order the column's values prove, if they prove one",
+            "title": "Date Order"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "samples",
+          "date_order"
+        ],
+        "title": "StatementFileColumnOut",
+        "type": "object"
+      },
+      "StatementFileRowOut": {
+        "properties": {
+          "row_no": {
+            "title": "Row No",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_no",
+          "text"
+        ],
+        "title": "StatementFileRowOut",
+        "type": "object"
+      },
+      "StatementInspectOut": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/StatementFileColumnOut"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "header_row": {
+            "title": "Header Row",
+            "type": "integer"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/StatementLayoutOut"
+          },
+          "rows": {
+            "description": "The first rows, to pick the header",
+            "items": {
+              "$ref": "#/components/schemas/StatementFileRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "header_row",
+          "rows",
+          "columns",
+          "layout"
+        ],
+        "title": "StatementInspectOut",
+        "type": "object"
+      },
+      "StatementLayoutOut": {
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Role to column name",
+            "title": "Columns",
+            "type": "object"
+          },
+          "date_order": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dmy",
+                  "mdy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Order"
+          },
+          "saved": {
+            "description": "Used before for this bank; else only a guess",
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "date_order",
+          "saved"
+        ],
+        "title": "StatementLayoutOut",
+        "type": "object"
+      },
+      "StatementLoadIn": {
+        "properties": {
+          "amount": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Amount",
+            "type": "string"
+          },
+          "credit": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Credit",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Date",
+            "type": "string"
+          },
+          "date_order": {
+            "default": "",
+            "description": "dmy or mdy: how 03/04/2026 is read",
+            "maxLength": 3,
+            "title": "Date Order",
+            "type": "string"
+          },
+          "debit": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Debit",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Direction",
+            "type": "string"
+          },
+          "period_from": {
+            "description": "First day the statement covers",
+            "format": "date",
+            "title": "Period From",
+            "type": "string"
+          },
+          "period_to": {
+            "description": "Last day the statement covers",
+            "format": "date",
+            "title": "Period To",
+            "type": "string"
+          },
+          "reference": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Reference",
+            "type": "string"
+          },
+          "sender": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Sender",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_from",
+          "period_to"
+        ],
+        "title": "StatementLoadIn",
+        "type": "object"
+      },
+      "StatementMatchOut": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/MatchCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "covered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The covered period its day falls in; None: no statement covers it"
+          },
+          "grade": {
+            "enum": [
+              "exact",
+              "date_differs",
+              "amount_differs",
+              "weak",
+              "several",
+              "none"
+            ],
+            "title": "Grade",
+            "type": "string"
+          },
+          "near_edge": {
+            "description": "So near the period's end that the money may stand in the next statement",
+            "title": "Near Edge",
+            "type": "boolean"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/PaymentOut"
+          },
+          "self_recorded": {
+            "description": "The viewer took it: another checker confirms",
+            "title": "Self Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payment",
+          "grade",
+          "self_recorded",
+          "candidates",
+          "covered",
+          "near_edge"
+        ],
+        "title": "StatementMatchOut",
+        "type": "object"
+      },
+      "StatementOverviewOut": {
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/NameOut"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/StatementCountsOut"
+          },
+          "covered": {
+            "description": "Days the loaded statements speak for",
+            "items": {
+              "$ref": "#/components/schemas/PeriodOut"
+            },
+            "title": "Covered",
+            "type": "array"
+          },
+          "unread_rows": {
+            "description": "Rows of those statements that could not be read",
+            "title": "Unread Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bank",
+          "covered",
+          "unread_rows",
+          "counts"
+        ],
+        "title": "StatementOverviewOut",
+        "type": "object"
+      },
+      "StatementPreviewOut": {
+        "properties": {
+          "damaged_references": {
+            "description": "References Excel shortened: never matched",
+            "title": "Damaged References",
+            "type": "integer"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "incoming_rows": {
+            "title": "Incoming Rows",
+            "type": "integer"
+          },
+          "incoming_total": {
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Incoming Total",
+            "type": "string"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "new_rows": {
+            "description": "Incoming rows no loaded statement has yet",
+            "title": "New Rows",
+            "type": "integer"
+          },
+          "outgoing_rows": {
+            "title": "Outgoing Rows",
+            "type": "integer"
+          },
+          "sample": {
+            "items": {
+              "$ref": "#/components/schemas/StatementSampleOut"
+            },
+            "title": "Sample",
+            "type": "array"
+          },
+          "unread_rows": {
+            "items": {
+              "$ref": "#/components/schemas/StatementUnreadRowOut"
+            },
+            "title": "Unread Rows",
+            "type": "array"
+          },
+          "without_reference": {
+            "description": "Rows with neither reference nor description",
+            "title": "Without Reference",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incoming_rows",
+          "incoming_total",
+          "new_rows",
+          "outgoing_rows",
+          "unread_rows",
+          "without_reference",
+          "damaged_references",
+          "first_day",
+          "last_day",
+          "sample"
+        ],
+        "title": "StatementPreviewOut",
+        "type": "object"
+      },
+      "StatementRemoveIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "StatementRemoveIn",
+        "type": "object"
+      },
+      "StatementSampleOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "booked_on": {
+            "format": "date",
+            "title": "Booked On",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "reference_damaged": {
+            "title": "Reference Damaged",
+            "type": "boolean"
+          },
+          "row_no": {
+            "title": "Row No",
+            "type": "integer"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_no",
+          "booked_on",
+          "amount",
+          "reference",
+          "reference_damaged",
+          "description",
+          "sender"
+        ],
+        "title": "StatementSampleOut",
+        "type": "object"
+      },
+      "StatementUnreadRowOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "NO_DATE",
+              "DATE_UNREADABLE",
+              "DATE_IN_FUTURE",
+              "AMOUNT_UNREADABLE",
+              "BOTH_WAYS",
+              "DIRECTION_UNREADABLE",
+              "FORMULA"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "row_no": {
+            "title": "Row No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row_no",
+          "code"
+        ],
+        "title": "StatementUnreadRowOut",
         "type": "object"
       },
       "StockAdjustmentIn": {
@@ -33216,6 +34229,73 @@
           "qty_base"
         ],
         "title": "TransferReceivedLineIn",
+        "type": "object"
+      },
+      "UnclaimedDepositOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "booked_on": {
+            "format": "date",
+            "title": "Booked On",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payments": {
+            "description": "Payments that may be its: a rejected one with its reference, or one of the same amount near its day",
+            "items": {
+              "$ref": "#/components/schemas/DepositPaymentHintOut"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "reference_damaged": {
+            "title": "Reference Damaged",
+            "type": "boolean"
+          },
+          "row_no": {
+            "title": "Row No",
+            "type": "integer"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "statement_id": {
+            "title": "Statement Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "booked_on",
+          "amount",
+          "reference",
+          "reference_damaged",
+          "description",
+          "sender",
+          "statement_id",
+          "row_no",
+          "payments"
+        ],
+        "title": "UnclaimedDepositOut",
         "type": "object"
       },
       "UnreadCountOut": {
@@ -59018,6 +60098,1218 @@
         "summary": "Merges into or out of this file, newest first",
         "tags": [
           "patients"
+        ]
+      }
+    },
+    "/api/payments/bank-deposits/{deposit_id}/confirm": {
+      "post": {
+        "description": "Needs payments.bank_statements too. 409 BANK_DEPOSIT_USED, BANK_DEPOSIT_NOT_A_MATCH, BANK_DEPOSIT_AMOUNT_DIFFERS, and the refusals of payments_confirm_transfer.",
+        "operationId": "payments_confirm_with_deposit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deposit_id",
+            "required": true,
+            "schema": {
+              "title": "Deposit Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Confirm one pending transfer with the deposit a person chose for it",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements": {
+      "get": {
+        "operationId": "payments_list_bank_statements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bank",
+            "required": true,
+            "schema": {
+              "title": "Bank",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BankStatementOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The statements loaded for a bank, newest first (removed ones are marked)",
+        "tags": [
+          "payments"
+        ]
+      },
+      "post": {
+        "description": "Changes no payment. Rows an earlier statement brought are not added again. 409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED, BANK_STATEMENT_LAYOUT_INVALID, BANK_STATEMENT_COLUMNS_MISSING, BANK_STATEMENT_NO_MOVEMENTS, BANK_STATEMENT_PERIOD_INVALID.",
+        "operationId": "payments_load_bank_statement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Amount",
+                    "type": "string"
+                  },
+                  "bank": {
+                    "title": "Bank",
+                    "type": "string"
+                  },
+                  "credit": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Credit",
+                    "type": "string"
+                  },
+                  "date": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Date",
+                    "type": "string"
+                  },
+                  "date_order": {
+                    "default": "",
+                    "description": "dmy or mdy: how 03/04/2026 is read",
+                    "maxLength": 3,
+                    "title": "Date Order",
+                    "type": "string"
+                  },
+                  "debit": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Debit",
+                    "type": "string"
+                  },
+                  "description": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Description",
+                    "type": "string"
+                  },
+                  "direction": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Direction",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "period_from": {
+                    "description": "First day the statement covers",
+                    "format": "date",
+                    "title": "Period From",
+                    "type": "string"
+                  },
+                  "period_to": {
+                    "description": "Last day the statement covers",
+                    "format": "date",
+                    "title": "Period To",
+                    "type": "string"
+                  },
+                  "reference": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Reference",
+                    "type": "string"
+                  },
+                  "sender": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Sender",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "bank",
+                  "period_from",
+                  "period_to"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankStatementOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Load a statement's incoming rows and save its columns for the bank",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/confirm": {
+      "post": {
+        "description": "Needs payments.bank_statements too. Each payment is confirmed like payments_confirm_transfer, with its own audit entry; a refused one names its code and leaves the others confirmed. Anything but an exact match answers BANK_MATCH_NOT_EXACT.",
+        "operationId": "payments_confirm_bank_selection",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Confirm the exact matches a person ticked, one by one (at most 100)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/inspect": {
+      "post": {
+        "description": "Excel (.xlsx) or CSV, first sheet, at most 5 MB and 5,000 rows. header_row picks another header row than the one found. 409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED.",
+        "operationId": "payments_inspect_bank_statement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "bank": {
+                    "title": "Bank",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "header_row": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Header Row"
+                  }
+                },
+                "required": [
+                  "file",
+                  "bank"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementInspectOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The columns of a statement file and the bank's saved layout (nothing saved)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/matches": {
+      "get": {
+        "operationId": "payments_list_bank_statement_matches",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bank",
+            "required": true,
+            "schema": {
+              "title": "Bank",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ready",
+                "review",
+                "missing",
+                "uncovered"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_StatementMatchOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Claimed transfers against the statements: ready, review, missing or uncovered",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/overview": {
+      "get": {
+        "operationId": "payments_get_bank_statement_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bank",
+            "required": true,
+            "schema": {
+              "title": "Bank",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementOverviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The days a bank's statements cover and the size of each list",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/preview": {
+      "post": {
+        "description": "409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED, BANK_STATEMENT_LAYOUT_INVALID, BANK_STATEMENT_COLUMNS_MISSING.",
+        "operationId": "payments_preview_bank_statement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Amount",
+                    "type": "string"
+                  },
+                  "bank": {
+                    "title": "Bank",
+                    "type": "string"
+                  },
+                  "credit": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Credit",
+                    "type": "string"
+                  },
+                  "date": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Date",
+                    "type": "string"
+                  },
+                  "date_order": {
+                    "default": "",
+                    "description": "dmy or mdy: how 03/04/2026 is read",
+                    "maxLength": 3,
+                    "title": "Date Order",
+                    "type": "string"
+                  },
+                  "debit": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Debit",
+                    "type": "string"
+                  },
+                  "description": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Description",
+                    "type": "string"
+                  },
+                  "direction": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Direction",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "reference": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Reference",
+                    "type": "string"
+                  },
+                  "sender": {
+                    "default": "",
+                    "maxLength": 100,
+                    "title": "Sender",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "bank"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementPreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "What loading a statement would bring, read with these columns (nothing saved)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/unclaimed": {
+      "get": {
+        "operationId": "payments_list_unclaimed_deposits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bank",
+            "required": true,
+            "schema": {
+              "title": "Bank",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UnclaimedDepositOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Deposits no recorded payment names, oldest first",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/bank-statements/{statement_id}/remove": {
+      "post": {
+        "description": "409 BANK_STATEMENT_IN_USE once a payment was confirmed with one of them.",
+        "operationId": "payments_remove_bank_statement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "statement_id",
+            "required": true,
+            "schema": {
+              "title": "Statement Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementRemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankStatementOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Take back a statement loaded by mistake, with the deposits only it brought",
+        "tags": [
+          "payments"
         ]
       }
     },

@@ -12,7 +12,7 @@ writes it; the price list version goes through the catalog service.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
@@ -31,9 +31,12 @@ from apps.catalog.models import (
     PriceListVersion,
 )
 from apps.core.e2e.fixtures import Json, Params, fixture, run_nested
-from apps.core.models import User
+from apps.core.models import Role, User, UserRole
 from apps.payments import services as payments
+from apps.payments import statements
 from apps.payments.models import (
+    Bank,
+    BankStatement,
     CashHandover,
     HandoverDestination,
     Payment,
@@ -213,3 +216,84 @@ def cashier_screens(p: Params) -> Json:
         "closed_shift": closed.pk,
         "transfer": {"id": transfer.pk, "number": transfer.number},
     }
+
+
+#: A bank no other fixture or spec pays with, so the lists hold exactly these rows.
+STATEMENT_BANK = "FIB"
+STATEMENT_COLUMNS = {
+    "date": "Date",
+    "description": "Description",
+    "reference": "Reference",
+    "credit": "Credit",
+    "debit": "Debit",
+}
+
+
+@fixture(
+    "bank_statement_screens",
+    summary=(
+        "Bank FIB with a loaded statement and something in every matching list (exact, weak, "
+        "another amount, missing, not covered, unclaimed), taken by a cashier of its own so the "
+        "e2e admin may confirm them. Built once (idempotent). The layout is invented, not a "
+        "real bank's."
+    ),
+    params=(),
+)
+def bank_statement_screens(p: Params) -> Json:
+    actor = p.actor(SCREENS_ACTOR)
+    # Workers resolve their routes at the same time: one builds, the others read.
+    bank = Bank.objects.select_for_update().get(code=STATEMENT_BANK)
+    if not BankStatement.objects.filter(bank=bank).exists():
+        cashier = User(
+            username="statementcash", full_name_ar="هالة محجوب", full_name_en="Hala Mahjoub"
+        )
+        cashier.set_unusable_password()
+        cashier.save()
+        UserRole.objects.create(user=cashier, role=Role.objects.get(code="cashier"))
+        today = timezone.localdate()
+        day, last = today - timedelta(days=6), today - timedelta(days=2)
+        claims: tuple[tuple[str, str, date], ...] = (
+            ("FT26A4410021", "15000", day),
+            ("FT26A4410022", "8500", day),
+            ("FT26A4410023", "12000", day),
+            ("FT26A4410024", "20000", day),
+            ("FT26A4410025", "9000", day),
+            ("FT26A4410026", "4000", today),
+        )
+        for reference, amount, on in claims:
+            made = run_nested("patient", {"as": "reception"})
+            run_nested(
+                "pay",
+                {
+                    "patient": made["patient"]["id"],
+                    "amount": amount,
+                    "method": "bank_transfer",
+                    "bank": bank.code,
+                    "reference": reference,
+                    "sender_name": "Osman Ali",
+                    "transfer_date": on.isoformat(),
+                    "allocate": "none",
+                    "as": cashier.username,
+                },
+            )
+        rows = [
+            "Date,Description,Reference,Debit,Credit",
+            f"{day:%d/%m/%Y},Mobile transfer from Osman Ali,FT26A4410021,,15000",
+            f"{day:%d/%m/%Y},Mobile transfer from Osman Ali FT26A4410022,,,8500",
+            f"{day:%d/%m/%Y},Transfer without a reference,,,12000",
+            f"{day:%d/%m/%Y},Mobile transfer,FT26A4410024,,2000",
+            f"{day:%d/%m/%Y},Mobile transfer from a sender nobody recorded,FT26A4419999,,7500",
+            f"{day:%d/%m/%Y},Fee,,50,",
+            "Total,,,50,45000",
+        ]
+        statements.load_statement(
+            bank,
+            filename="statement-example.csv",
+            content="\n".join(rows).encode(),
+            columns=STATEMENT_COLUMNS,
+            date_order="dmy",
+            period_from=day - timedelta(days=1),
+            period_to=last,
+            actor=actor,
+        )
+    return {"bank": bank.code}

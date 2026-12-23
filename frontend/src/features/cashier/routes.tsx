@@ -1,6 +1,8 @@
 import { createRoute, type AnyRoute } from "@tanstack/react-router";
 
 import { parseCashierSearch } from "./lib/search";
+import { parseStatementSearch } from "./lib/statement";
+import { BankStatementPage } from "./pages/BankStatementPage";
 import { CashierPage } from "./pages/CashierPage";
 import { CreditNotesPage } from "./pages/CreditNotesPage";
 import { InvoicePrintPage } from "./pages/InvoicePrintPage";
@@ -29,6 +31,12 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
   });
   const review = createRoute({ getParentRoute: () => parent, path: "/cashier/review", component: ReviewPage });
   const transfers = createRoute({ getParentRoute: () => parent, path: "/cashier/transfers", component: TransfersPage });
+  const bankStatement = createRoute({
+    getParentRoute: () => parent,
+    path: "/cashier/bank-statement",
+    component: BankStatementPage,
+    validateSearch: parseStatementSearch,
+  });
   const creditNotes = createRoute({
     getParentRoute: () => parent,
     path: "/cashier/credit-notes",
@@ -63,6 +71,7 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     shiftDetail,
     review,
     transfers,
+    bankStatement,
     creditNotes,
     refunds,
     performFirst,

@@ -8,6 +8,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { AWAITING_REFRESH_MS } from "@/lib/awaiting";
 import { toApiError } from "@/lib/api/errors";
 
+import type { StatementLayout } from "./lib/statement";
 import type {
   AuthorizeIn,
   CreditNoteApproveIn,
@@ -42,6 +43,7 @@ export const cashierKeys = {
   receiptCheck: (code: string) => ["cashier", "receipt-check", code] as const,
   payment: (paymentId: number) => ["cashier", "payment", paymentId] as const,
   receipt: (paymentId: number) => ["cashier", "receipt", paymentId] as const,
+  bankStatement: (bank: string, part: string, page: number) => ["cashier", "bank-statement", bank, part, page] as const,
   transfers: (verification: Verification, page: number) => ["cashier", "transfers", verification, page] as const,
   creditNotes: (status: DocStatus | undefined, page: number) => ["cashier", "credit-notes", status, page] as const,
   refunds: (status: RefundStatus | undefined, page: number) => ["cashier", "refunds", status, page] as const,
@@ -526,6 +528,141 @@ export function useRevokeAuthorization() {
       api.POST("/api/orders/perform-first/{authorization_id}/revoke", {
         params: { path: { authorization_id: authorizationId } },
         body: { note },
+      }),
+    ),
+  );
+}
+
+// --- bank statements (FEATURES 6.10, ADR 0034) ---------------------------------------------------
+
+/** The covered days of a bank and how much each list holds. */
+export function useStatementOverview(bank: string) {
+  return useQuery({
+    queryKey: cashierKeys.bankStatement(bank, "overview", 1),
+    queryFn: () => unwrap(api.GET("/api/payments/bank-statements/overview", { params: { query: { bank } } })),
+    enabled: bank !== "",
+  });
+}
+
+export function useStatementMatches(
+  bank: string,
+  which: "ready" | "review" | "missing" | "uncovered",
+  page: number,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: cashierKeys.bankStatement(bank, which, page),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/payments/bank-statements/matches", {
+          params: { query: { bank, which, page, page_size: PAGE_SIZE } },
+        }),
+      ),
+    enabled: enabled && bank !== "",
+  });
+}
+
+export function useUnclaimedDeposits(bank: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: cashierKeys.bankStatement(bank, "unclaimed", page),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/payments/bank-statements/unclaimed", {
+          params: { query: { bank, page, page_size: PAGE_SIZE } },
+        }),
+      ),
+    enabled: enabled && bank !== "",
+  });
+}
+
+export function useBankStatements(bank: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: cashierKeys.bankStatement(bank, "statements", page),
+    queryFn: () =>
+      unwrap(api.GET("/api/payments/bank-statements", { params: { query: { bank, page, page_size: PAGE_SIZE } } })),
+    enabled: enabled && bank !== "",
+  });
+}
+
+/** Multipart body: openapi-fetch types a binary field as string, so the form is built by hand. */
+function statementForm(file: File, fields: Record<string, string>) {
+  return {
+    body: { file: file as unknown as string, ...fields } as never,
+    bodySerializer: () => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      for (const [name, value] of Object.entries(fields)) form.append(name, value);
+      return form;
+    },
+  };
+}
+
+export function useInspectStatement() {
+  return useMutation({
+    mutationFn: ({ bank, file, headerRow }: { bank: string; file: File; headerRow?: number }) =>
+      unwrap(
+        api.POST(
+          "/api/payments/bank-statements/inspect",
+          statementForm(file, { bank, ...(headerRow ? { header_row: String(headerRow) } : {}) }),
+        ),
+      ),
+  });
+}
+
+export function usePreviewStatement() {
+  return useMutation({
+    mutationFn: ({ bank, file, layout }: { bank: string; file: File; layout: StatementLayout }) =>
+      unwrap(api.POST("/api/payments/bank-statements/preview", statementForm(file, { bank, ...layout }))),
+  });
+}
+
+export function useLoadStatement() {
+  return useCashierMutation(
+    ({
+      bank,
+      file,
+      layout,
+      from,
+      to,
+    }: {
+      bank: string;
+      file: File;
+      layout: StatementLayout;
+      from: string;
+      to: string;
+    }) =>
+      unwrap(
+        api.POST(
+          "/api/payments/bank-statements",
+          statementForm(file, { bank, ...layout, period_from: from, period_to: to }),
+        ),
+      ),
+  );
+}
+
+export function useRemoveStatement() {
+  return useCashierMutation(({ statementId, reason }: { statementId: number; reason: string }) =>
+    unwrap(
+      api.POST("/api/payments/bank-statements/{statement_id}/remove", {
+        params: { path: { statement_id: statementId } },
+        body: { reason },
+      }),
+    ),
+  );
+}
+
+export function useConfirmSelection() {
+  return useCashierMutation(({ items, note }: { items: { payment_id: number; deposit_id: number }[]; note: string }) =>
+    unwrap(api.POST("/api/payments/bank-statements/confirm", { body: { items, note } })),
+  );
+}
+
+export function useConfirmWithDeposit() {
+  return useCashierMutation(({ paymentId, depositId, note }: { paymentId: number; depositId: number; note: string }) =>
+    unwrap(
+      api.POST("/api/payments/bank-deposits/{deposit_id}/confirm", {
+        params: { path: { deposit_id: depositId } },
+        body: { payment_id: paymentId, note },
       }),
     ),
   );

@@ -25,7 +25,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
 - [x] **G3 Confirmed money before performing** (ADR 0033). Policy: service kinds (e.g. drugs) whose lines need
   confirmed money, not a pending transfer. The line stays paid-pending and visible with its
   reason; it is released on confirmation, or by the existing perform-first authorization.
-- [ ] **G4 Bank statement import.** CSV and Excel, column mapping saved per bank, matching by bank,
+- [x] **G4 Bank statement import** (ADR 0034). CSV and Excel, column mapping saved per bank, matching by bank,
   normalized reference, amount and date. The import only proposes; a `payments.confirm_transfer`
   holder confirms. Lists what the statement lacks (possible forged notices) and what it holds
   that no payment claims. Re-importing the same rows is harmless.

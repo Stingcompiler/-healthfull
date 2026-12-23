@@ -40,6 +40,14 @@ function screensOnce(): Promise<Screens> {
   return screens;
 }
 
+let statementBank: Promise<string> | undefined;
+
+/** The bank whose statement and claims fill every matching list. */
+function statementBankOnce(): Promise<string> {
+  statementBank ??= fixture<{ bank: string }>("bank_statement_screens", {}).then((r) => r.bank);
+  return statementBank;
+}
+
 function required<T>(value: T | null, what: string): T {
   if (value === null) throw new Error(`paidVisit() returned no ${what}`);
   return value;
@@ -78,6 +86,13 @@ function firstRow(page: Page, cardTestId: string): Locator {
         '[data-slot="data-table"][data-mode="table"] tbody tr:not(:has([data-slot="skeleton"])):not(:has(td[colspan]))',
     )
     .first();
+}
+
+function statementRoute(name: string, view: string, testId: string): AppRoute {
+  return appRoute(name, "/cashier/bank-statement", {
+    resolve: async () => `/cashier/bank-statement?bank=${await statementBankOnce()}&view=${view}`,
+    ready: (page) => page.getByTestId(testId).first(),
+  });
 }
 
 export const routes: readonly AppRoute[] = [
@@ -120,6 +135,13 @@ export const routes: readonly AppRoute[] = [
     },
     ready: (page) => page.getByTestId("transfer-sender").first(),
   }),
+  // Bank statement matching with something in every list, and the empty upload form.
+  statementRoute("cashier-statement-ready", "ready", "statement-match"),
+  statementRoute("cashier-statement-review", "review", "statement-match"),
+  statementRoute("cashier-statement-missing", "missing", "statement-match"),
+  statementRoute("cashier-statement-unclaimed", "unclaimed", "unclaimed-deposit"),
+  statementRoute("cashier-statement-files", "statements", "statement-file"),
+  statementRoute("cashier-statement-load", "load", "statement-read"),
   appRoute("cashier-credit-notes", "/cashier/credit-notes", {
     resolve: async () => {
       await screensOnce();

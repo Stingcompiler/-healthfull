@@ -7,6 +7,8 @@
 * Formulas are never evaluated: the workbook is opened without cached values and a formula
   cell becomes :data:`domain.sheet.FORMULA`, which the row parsers refuse.
 * Only the first sheet is read, at most ``MAX_ROWS`` data rows.
+* A broken workbook (bad XML inside a sound zip, a missing part, a truncated stream) answers
+  ``IMPORT_FILE_INVALID`` like any other unreadable file, never a server error.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 import csv
 import io
 import zipfile
+import zlib
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -42,6 +45,24 @@ MAX_ROWS = 2000
 XLSX_SUFFIXES = (".xlsx", ".xlsm")
 CSV_SUFFIXES = (".csv",)
 _ZIP_MAGIC = b"PK\x03\x04"
+#: What openpyxl and the zip reader raise on a damaged workbook (an XML ``ParseError`` is a
+#: ``SyntaxError``; an encrypted part is a ``RuntimeError``).
+_DAMAGED = (
+    zipfile.BadZipFile,
+    zlib.error,
+    AttributeError,
+    EOFError,
+    KeyError,
+    IndexError,
+    NotImplementedError,
+    OSError,
+    RuntimeError,
+    SyntaxError,
+    TypeError,
+    ValueError,
+)
+#: What a spreadsheet may separate CSV columns with (";" with an Arabic or French locale).
+_DELIMITERS = (",", ";", "\t", "|")
 
 
 def check_size(content: bytes, limit: int | None = None) -> None:
@@ -72,7 +93,7 @@ def _check_zip(content: bytes) -> None:
         )
 
 
-def _xlsx_rows(content: bytes) -> Iterator[list[Any]]:
+def _xlsx_rows(content: bytes, max_columns: int | None = None) -> Iterator[list[Any]]:
     from openpyxl import load_workbook
     from openpyxl.utils.exceptions import InvalidFileException
 
@@ -80,22 +101,35 @@ def _xlsx_rows(content: bytes) -> Iterator[list[Any]]:
     try:
         # data_only=False: formulas come back as formulas (never their cached results).
         book = load_workbook(io.BytesIO(content), read_only=True, data_only=False)
-    except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError, ValueError) as exc:
+    except (InvalidFileException, *_DAMAGED) as exc:
         raise _invalid() from exc
     try:
         if not book.worksheets:
             raise _invalid()
-        for cells in book.worksheets[0].iter_rows():
+        for cells in book.worksheets[0].iter_rows(max_col=max_columns):
             yield [
                 sheet.FORMULA if getattr(c, "data_type", None) == "f" else c.value for c in cells
             ]
-    except (KeyError, OSError, ValueError, zipfile.BadZipFile) as exc:
+    except _DAMAGED as exc:
         raise _invalid() from exc
     finally:
         book.close()
 
 
-def _csv_rows(content: bytes) -> Iterator[list[Any]]:
+def _delimiter(text: str) -> str:
+    """The separator that splits the first lines into the most columns (a comma on a tie)."""
+    lines = text[:20_000].splitlines()[:40]
+
+    def columns(delimiter: str) -> int:
+        try:
+            return sum(len(row) - 1 for row in csv.reader(lines, delimiter=delimiter) if row)
+        except csv.Error:
+            return 0
+
+    return max(_DELIMITERS, key=columns)
+
+
+def _csv_rows(content: bytes, any_delimiter: bool = False) -> Iterator[list[Any]]:
     if b"\x00" in content:
         raise _invalid("The file is not readable text")
     for encoding in ("utf-8-sig", "cp1256"):
@@ -104,20 +138,31 @@ def _csv_rows(content: bytes) -> Iterator[list[Any]]:
         except UnicodeDecodeError:
             continue
         try:
-            yield from (list(r) for r in csv.reader(io.StringIO(text)))
+            delimiter = _delimiter(text) if any_delimiter else ","
+            yield from (list(r) for r in csv.reader(io.StringIO(text), delimiter=delimiter))
         except csv.Error as exc:
             raise _invalid("The file is not readable text") from exc
         return
     raise _invalid("The file is not readable text")  # pragma: no cover - cp1256 reads any byte
 
 
-def read_sheet(filename: str, content: bytes) -> Iterator[tuple[int, list[Any]]]:
-    """``(sheet row number, cells)`` of the first sheet, 1-based like Excel."""
+def read_sheet(
+    filename: str,
+    content: bytes,
+    *,
+    max_columns: int | None = None,
+    any_delimiter: bool = False,
+) -> Iterator[tuple[int, list[Any]]]:
+    """``(sheet row number, cells)`` of the first sheet, 1-based like Excel.
+
+    For files the center did not make (bank statements): ``max_columns`` cuts a row with
+    thousands of cells, ``any_delimiter`` recognises CSV separated by ``;``, tab or ``|``.
+    """
     suffix = Path(filename).suffix.lower()
     if suffix in XLSX_SUFFIXES:
-        rows: Iterator[list[Any]] = _xlsx_rows(content)
+        rows: Iterator[list[Any]] = _xlsx_rows(content, max_columns)
     elif suffix in CSV_SUFFIXES:
-        rows = _csv_rows(content)
+        rows = (r[:max_columns] for r in _csv_rows(content, any_delimiter))
     else:
         raise DomainError(
             "IMPORT_FILE_INVALID", "Upload an Excel (.xlsx) or CSV file", filename=filename[:80]

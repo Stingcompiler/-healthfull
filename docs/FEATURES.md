@@ -118,7 +118,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 6.7 | Refund document: opened only from a cancelled paid line or credit note, supervisor approval, paid from the current shift | V1 |
 | 6.8 | Rejected transfer after shift close: reversal entry in the current shift, invoice returns to outstanding, alert to manager | V1 |
 | 6.9 | Receipt printing (thermal and A4) with QR of receipt number for verification | V1 |
-| 6.10 | Bank statement import (Excel/CSV) with auto-matching of references to pending transfers | P2 |
+| 6.10 | Bank statement import (Excel/CSV) with auto-matching of references to pending transfers: columns mapped per bank, graded matches a person confirms, transfers the statement lacks and deposits nobody claimed (ADR 0034) | P2 |
 | 6.11 | Direct bank API confirmation | Later (no public API verified) |
 | 6.12 | Confirmed money before performing: a policy lists the service kinds that do not start, or leave the pharmacy, on a transfer nobody confirmed; the desks say why the line waits, confirming releases it, perform-first is the only exception (ADR 0033) | V1 |
 

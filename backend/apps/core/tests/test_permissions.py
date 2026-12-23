@@ -99,12 +99,18 @@ def test_every_app_registers_permissions_and_admin_holds_all() -> None:
         (
             "cashier",
             {"billing.approve_invoice", "payments.take_payment", "payments.close_shift"},
-            {"payments.confirm_transfer", "payments.approve_refund", "lab.approve_results"},
+            {
+                "payments.confirm_transfer",
+                "payments.bank_statements",
+                "payments.approve_refund",
+                "lab.approve_results",
+            },
         ),
         (
             "cashier_supervisor",
             {
                 "payments.confirm_transfer",
+                "payments.bank_statements",
                 "payments.approve_refund",
                 "billing.approve_credit_note",
                 "billing.override_discount_limit",
@@ -127,13 +133,18 @@ def test_every_app_registers_permissions_and_admin_holds_all() -> None:
         ),
         (
             "accountant",
-            {"claims.manage", "payments.confirm_transfer", "reports.view_finance"},
+            {
+                "claims.manage",
+                "payments.confirm_transfer",
+                "payments.bank_statements",
+                "reports.view_finance",
+            },
             {"pharmacy.dispense"},
         ),
         (
             "manager",
             {"reports.view_dashboard", "payments.review_shift", "core.manage_settings"},
-            {"payments.take_payment"},
+            {"payments.take_payment", "payments.bank_statements"},
         ),
         (
             "receptionist",
