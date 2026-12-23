@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   Clock3,
   FileMinus,
+  FileSpreadsheet,
   Landmark,
   ScanLine,
   ShieldCheck,
@@ -21,6 +22,7 @@ type CashierPath =
   | "/cashier"
   | "/cashier/shift"
   | "/cashier/transfers"
+  | "/cashier/bank-statement"
   | "/cashier/credit-notes"
   | "/cashier/refunds"
   | "/cashier/perform-first"
@@ -29,7 +31,16 @@ type CashierPath =
 
 interface CashierLink {
   to: CashierPath;
-  key: "workspace" | "shift" | "transfers" | "creditNotes" | "refunds" | "performFirst" | "review" | "receiptCheck";
+  key:
+    | "workspace"
+    | "shift"
+    | "transfers"
+    | "bankStatement"
+    | "creditNotes"
+    | "refunds"
+    | "performFirst"
+    | "review"
+    | "receiptCheck";
   icon: LucideIcon;
   permission: string | readonly string[];
 }
@@ -39,6 +50,12 @@ const CASHIER_LINKS: readonly CashierLink[] = [
   { to: "/cashier", key: "workspace", icon: Wallet, permission: ["billing.view", "payments.view"] },
   { to: "/cashier/shift", key: "shift", icon: Clock3, permission: "payments.open_shift" },
   { to: "/cashier/transfers", key: "transfers", icon: Landmark, permission: "payments.confirm_transfer" },
+  {
+    to: "/cashier/bank-statement",
+    key: "bankStatement",
+    icon: FileSpreadsheet,
+    permission: "payments.bank_statements",
+  },
   { to: "/cashier/credit-notes", key: "creditNotes", icon: FileMinus, permission: "billing.view" },
   { to: "/cashier/refunds", key: "refunds", icon: Undo2, permission: "payments.view" },
   {

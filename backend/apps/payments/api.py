@@ -11,8 +11,9 @@ from decimal import Decimal
 from typing import Any
 
 from django.http import HttpRequest
-from ninja import Query, Router, Status
+from ninja import File, Form, Query, Router, Status
 from ninja.errors import AuthenticationError
+from ninja.files import UploadedFile
 
 from api.pagination import PageParams
 from api.permissions import require_perm
@@ -20,7 +21,7 @@ from api.ping import add_ping
 from api.schemas import ERROR_RESPONSES, ErrorOut, Page
 from apps.billing.schemas import BillingUserRefOut, NameOut
 from apps.core.models import User
-from apps.payments import banks, desk, queries
+from apps.payments import banks, desk, queries, statement_queries, statements
 from apps.payments.approvals import ApproverLogin
 from apps.payments.schemas import (
     AllocateIn,
@@ -28,11 +29,14 @@ from apps.payments.schemas import (
     BankIn,
     BankOut,
     BankPatch,
+    BankStatementOut,
     CurrentShiftOut,
     DecisionIn,
+    DepositConfirmIn,
     HandoverCancelIn,
     HandoverIn,
     HandoverOut,
+    MatchListCode,
     OpenShiftRefOut,
     PaymentIn,
     PaymentOut,
@@ -43,13 +47,23 @@ from apps.payments.schemas import (
     RefundStatusCode,
     RejectIn,
     RejectionOut,
+    SelectionConfirmIn,
+    SelectionOut,
     ShiftCloseIn,
     ShiftListItemOut,
     ShiftOpenIn,
     ShiftReportOut,
     ShiftReviewIn,
+    StatementColumnsIn,
+    StatementInspectOut,
+    StatementLoadIn,
+    StatementMatchOut,
+    StatementOverviewOut,
+    StatementPreviewOut,
+    StatementRemoveIn,
     TransferConfirmIn,
     TransferOut,
+    UnclaimedDepositOut,
     VerificationCode,
 )
 from domain.money import money
@@ -441,6 +455,210 @@ def reject_transfer(request: HttpRequest, payment_id: int, payload: RejectIn) ->
     return desk.reject_transfer(
         payment_id, actor=_user(request), reason=payload.reason, note=payload.note
     )
+
+
+# --- bank statements (FEATURES 6.10, ADR 0034) ------------------------------------------------
+
+_FILE_ERRORS = (
+    "409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, "
+    "BANK_REQUIRED"
+)
+_LAYOUT_ERRORS = f"{_FILE_ERRORS}, BANK_STATEMENT_LAYOUT_INVALID, BANK_STATEMENT_COLUMNS_MISSING"
+
+
+def _upload(file: UploadedFile) -> dict[str, Any]:
+    """Name and bytes, at most one byte past the limit (the service refuses it)."""
+    return {
+        "filename": file.name or "statement",
+        "content": file.read(statements.MAX_FILE_BYTES + 1),
+    }
+
+
+@payments_router.post(
+    "/bank-statements/inspect",
+    response={200: StatementInspectOut, **_READ},
+    operation_id="payments_inspect_bank_statement",
+    summary="The columns of a statement file and the bank's saved layout (nothing saved)",
+    description=(
+        "Excel (.xlsx) or CSV, first sheet, at most 5 MB and 5,000 rows. header_row picks "
+        f"another header row than the one found. {_FILE_ERRORS}."
+    ),
+)
+@require_perm("payments.bank_statements")
+def inspect_bank_statement(
+    request: HttpRequest,
+    file: File[UploadedFile],
+    bank: Form[str],
+    header_row: Form[int | None] = None,
+) -> Any:
+    return statements.inspect(
+        statement_queries.bank_by_code(bank),
+        actor=_user(request),
+        header_row=header_row,
+        **_upload(file),
+    )
+
+
+@payments_router.post(
+    "/bank-statements/preview",
+    response={200: StatementPreviewOut, **_READ},
+    operation_id="payments_preview_bank_statement",
+    summary="What loading a statement would bring, read with these columns (nothing saved)",
+    description=f"{_LAYOUT_ERRORS}.",
+)
+@require_perm("payments.bank_statements")
+def preview_bank_statement(
+    request: HttpRequest,
+    file: File[UploadedFile],
+    bank: Form[str],
+    layout: Form[StatementColumnsIn],
+) -> Any:
+    return statements.preview(
+        statement_queries.bank_by_code(bank),
+        columns=layout.chosen(),
+        date_order=layout.date_order,
+        actor=_user(request),
+        **_upload(file),
+    )
+
+
+@payments_router.post(
+    "/bank-statements",
+    response={201: BankStatementOut, **_READ},
+    operation_id="payments_load_bank_statement",
+    summary="Load a statement's incoming rows and save its columns for the bank",
+    description=(
+        "Changes no payment. Rows an earlier statement brought are not added again. "
+        f"{_LAYOUT_ERRORS}, BANK_STATEMENT_NO_MOVEMENTS, BANK_STATEMENT_PERIOD_INVALID."
+    ),
+)
+@require_perm("payments.bank_statements")
+def load_bank_statement(
+    request: HttpRequest,
+    file: File[UploadedFile],
+    bank: Form[str],
+    layout: Form[StatementLoadIn],
+) -> Any:
+    loaded = statements.load_statement(
+        statement_queries.bank_by_code(bank),
+        columns=layout.chosen(),
+        date_order=layout.date_order,
+        period_from=layout.period_from,
+        period_to=layout.period_to,
+        actor=_user(request),
+        **_upload(file),
+    )
+    return Status(201, statement_queries.statement_json(loaded.pk))
+
+
+@payments_router.get(
+    "/bank-statements",
+    response={200: Page[BankStatementOut], **_READ},
+    operation_id="payments_list_bank_statements",
+    summary="The statements loaded for a bank, newest first (removed ones are marked)",
+)
+@require_perm("payments.bank_statements")
+def list_bank_statements(request: HttpRequest, bank: str, params: Query[PageParams]) -> Any:
+    return statement_queries.statements_of(
+        statement_queries.bank_by_code(bank), page=params.page, page_size=params.page_size
+    )
+
+
+@payments_router.get(
+    "/bank-statements/overview",
+    response={200: StatementOverviewOut, **_READ},
+    operation_id="payments_get_bank_statement_overview",
+    summary="The days a bank's statements cover and the size of each list",
+)
+@require_perm("payments.bank_statements")
+def bank_statement_overview(request: HttpRequest, bank: str) -> Any:
+    return statement_queries.overview(statement_queries.bank_by_code(bank))
+
+
+@payments_router.get(
+    "/bank-statements/matches",
+    response={200: Page[StatementMatchOut], **_READ},
+    operation_id="payments_list_bank_statement_matches",
+    summary="Claimed transfers against the statements: ready, review, missing or uncovered",
+)
+@require_perm("payments.bank_statements")
+def list_bank_statement_matches(
+    request: HttpRequest, bank: str, which: MatchListCode, params: Query[PageParams]
+) -> Any:
+    return statement_queries.matches(
+        statement_queries.bank_by_code(bank),
+        which,
+        viewer=_user(request),
+        page=params.page,
+        page_size=params.page_size,
+    )
+
+
+@payments_router.get(
+    "/bank-statements/unclaimed",
+    response={200: Page[UnclaimedDepositOut], **_READ},
+    operation_id="payments_list_unclaimed_deposits",
+    summary="Deposits no recorded payment names, oldest first",
+)
+@require_perm("payments.bank_statements")
+def list_unclaimed_deposits(request: HttpRequest, bank: str, params: Query[PageParams]) -> Any:
+    return statement_queries.unclaimed(
+        statement_queries.bank_by_code(bank), page=params.page, page_size=params.page_size
+    )
+
+
+@payments_router.post(
+    "/bank-statements/confirm",
+    response={200: SelectionOut, **_READ},
+    operation_id="payments_confirm_bank_selection",
+    summary="Confirm the exact matches a person ticked, one by one (at most 100)",
+    description=(
+        "Needs payments.bank_statements too. Each payment is confirmed like "
+        "payments_confirm_transfer, with its own audit entry; a refused one names its code and "
+        "leaves the others confirmed. Anything but an exact match answers BANK_MATCH_NOT_EXACT."
+    ),
+)
+@require_perm("payments.confirm_transfer")
+def confirm_bank_selection(request: HttpRequest, payload: SelectionConfirmIn) -> Any:
+    results = statements.confirm_selection(
+        [(i.payment_id, i.deposit_id) for i in payload.items],
+        actor=_user(request),
+        note=payload.note,
+    )
+    return {"confirmed": sum(1 for r in results if r.code is None), "results": results}
+
+
+@payments_router.post(
+    "/bank-statements/{int:statement_id}/remove",
+    response={200: BankStatementOut, **_READ},
+    operation_id="payments_remove_bank_statement",
+    summary="Take back a statement loaded by mistake, with the deposits only it brought",
+    description="409 BANK_STATEMENT_IN_USE once a payment was confirmed with one of them.",
+)
+@require_perm("payments.bank_statements")
+def remove_bank_statement(
+    request: HttpRequest, statement_id: int, payload: StatementRemoveIn
+) -> Any:
+    statements.remove_statement(statement_id, actor=_user(request), reason=payload.reason)
+    return statement_queries.statement_json(statement_id)
+
+
+@payments_router.post(
+    "/bank-deposits/{int:deposit_id}/confirm",
+    response={200: PaymentOut, **_READ},
+    operation_id="payments_confirm_with_deposit",
+    summary="Confirm one pending transfer with the deposit a person chose for it",
+    description=(
+        "Needs payments.bank_statements too. 409 BANK_DEPOSIT_USED, BANK_DEPOSIT_NOT_A_MATCH, "
+        "BANK_DEPOSIT_AMOUNT_DIFFERS, and the refusals of payments_confirm_transfer."
+    ),
+)
+@require_perm("payments.confirm_transfer")
+def confirm_with_deposit(request: HttpRequest, deposit_id: int, payload: DepositConfirmIn) -> Any:
+    confirmed = statements.confirm_with_deposit(
+        payload.payment_id, deposit_id, actor=_user(request), note=payload.note
+    )
+    return queries.payment_detail(confirmed.pk)
 
 
 # --- refunds ---------------------------------------------------------------------------------

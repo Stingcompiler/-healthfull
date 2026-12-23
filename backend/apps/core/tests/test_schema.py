@@ -36,6 +36,7 @@ APPEND_ONLY = {
     ("patients", "PatientMerge"),
     ("payments", "ShiftReview"),
     ("payments", "Allocation"),
+    ("payments", "BankMatch"),
     ("ledger", "JournalEntry"),
     ("ledger", "JournalLine"),
     ("pharmacy", "StockMove"),
@@ -56,6 +57,10 @@ UNTRACKED = {
     ("core", "LoginThrottle"),
     ("pharmacy", "StockBalance"),  # projection of StockMove, written only by its trigger
     ("imports", "ImportRow"),  # bulk staging rows of a tracked ImportJob
+    # Rows of a tracked BankStatement; they never change, and their history would be one more
+    # copy of other people's names (ADR 0034).
+    ("payments", "BankDeposit"),
+    ("payments", "BankStatementRow"),
     # Patient portal (ADR 0016): abuse counters like LoginThrottle; session rows are the sign-in
     # record themselves (touched on use), with sign-in and sign-out in append-only PortalEvent.
     ("portal", "PortalThrottle"),
@@ -108,6 +113,11 @@ PROTECTION_TRIGGERS = [
     ("payments_refund", "refund_forward"),
     ("orders_performauthorization", "authorization_guard"),
     ("claims_claimline", "claim_line_guard"),
+    # ... one bank deposit confirms one payment, for good (ADR 0034) ...
+    ("payments_bankdeposit", "deposit_readonly"),
+    ("payments_bankmatch", "append_only"),
+    ("payments_bankmatch", "bank_match_guard"),
+    ("payments_bankstatement", "statement_no_delete"),
     # ... stock leaves only for paid or authorized, still billed units (invariants 1 and 5)
     ("pharmacy_dispenseline", "dispense_line_eligible"),
     # ... frozen prices keep their version (invariant 6) ...
@@ -117,6 +127,7 @@ PROTECTION_TRIGGERS = [
     ("billing_invoice", "truncate_guard"),
     ("payments_payment", "truncate_guard"),
     ("payments_allocation", "truncate_guard"),
+    ("payments_bankmatch", "truncate_guard"),
     ("ledger_journalline", "truncate_guard"),
     ("pharmacy_stockmove", "truncate_guard"),
     ("orders_serviceline", "truncate_guard"),
@@ -164,7 +175,14 @@ def test_protection_triggers_are_installed() -> None:
 
 #: Phase 0 models edited elsewhere: role links and overrides as inlines of User and Role,
 #: login throttles only through login bookkeeping and the audited unlock action (ADR 0005).
-ADMIN_EXEMPT = {"core.UserRole", "core.RolePermission", "core.LoginThrottle"}
+#: Bank statement rows hold other people's names: only behind payments.bank_statements (ADR 0034).
+ADMIN_EXEMPT = {
+    "core.UserRole",
+    "core.RolePermission",
+    "core.LoginThrottle",
+    "payments.BankDeposit",
+    "payments.BankStatementRow",
+}
 
 
 def test_every_model_is_registered_in_admin() -> None:

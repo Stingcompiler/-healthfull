@@ -4043,6 +4043,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payments/bank-deposits/{deposit_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm one pending transfer with the deposit a person chose for it
+         * @description Needs payments.bank_statements too. 409 BANK_DEPOSIT_USED, BANK_DEPOSIT_NOT_A_MATCH, BANK_DEPOSIT_AMOUNT_DIFFERS, and the refusals of payments_confirm_transfer.
+         */
+        post: operations["payments_confirm_with_deposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The statements loaded for a bank, newest first (removed ones are marked) */
+        get: operations["payments_list_bank_statements"];
+        put?: never;
+        /**
+         * Load a statement's incoming rows and save its columns for the bank
+         * @description Changes no payment. Rows an earlier statement brought are not added again. 409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED, BANK_STATEMENT_LAYOUT_INVALID, BANK_STATEMENT_COLUMNS_MISSING, BANK_STATEMENT_NO_MOVEMENTS, BANK_STATEMENT_PERIOD_INVALID.
+         */
+        post: operations["payments_load_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the exact matches a person ticked, one by one (at most 100)
+         * @description Needs payments.bank_statements too. Each payment is confirmed like payments_confirm_transfer, with its own audit entry; a refused one names its code and leaves the others confirmed. Anything but an exact match answers BANK_MATCH_NOT_EXACT.
+         */
+        post: operations["payments_confirm_bank_selection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The columns of a statement file and the bank's saved layout (nothing saved)
+         * @description Excel (.xlsx) or CSV, first sheet, at most 5 MB and 5,000 rows. header_row picks another header row than the one found. 409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED.
+         */
+        post: operations["payments_inspect_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claimed transfers against the statements: ready, review, missing or uncovered */
+        get: operations["payments_list_bank_statement_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The days a bank's statements cover and the size of each list */
+        get: operations["payments_get_bank_statement_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What loading a statement would bring, read with these columns (nothing saved)
+         * @description 409 IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, BANK_REQUIRED, BANK_STATEMENT_LAYOUT_INVALID, BANK_STATEMENT_COLUMNS_MISSING.
+         */
+        post: operations["payments_preview_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/unclaimed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deposits no recorded payment names, oldest first */
+        get: operations["payments_list_unclaimed_deposits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/bank-statements/{statement_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a statement loaded by mistake, with the deposits only it brought
+         * @description 409 BANK_STATEMENT_IN_USE once a payment was confirmed with one of them.
+         */
+        post: operations["payments_remove_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/banks": {
         parameters: {
             query?: never;
@@ -8022,6 +8194,48 @@ export interface components {
             /** Sort Order */
             sort_order?: number | null;
         };
+        /** BankStatementOut */
+        BankStatementOut: {
+            bank: components["schemas"]["NameOut"];
+            /**
+             * Confirmed Payments
+             * @description Payments confirmed with its deposits
+             */
+            confirmed_payments: number;
+            /** Id */
+            id: number;
+            /** Incoming Rows */
+            incoming_rows: number;
+            /**
+             * Loaded At
+             * Format: date-time
+             */
+            loaded_at: string;
+            loaded_by: components["schemas"]["BillingUserRefOut"];
+            /** New Rows */
+            new_rows: number;
+            /** Original Filename */
+            original_filename: string;
+            /** Outgoing Rows */
+            outgoing_rows: number;
+            /**
+             * Period From
+             * Format: date
+             */
+            period_from: string;
+            /**
+             * Period To
+             * Format: date
+             */
+            period_to: string;
+            /** Remove Reason */
+            remove_reason: string;
+            /** Removed At */
+            removed_at: string | null;
+            removed_by: components["schemas"]["BillingUserRefOut"] | null;
+            /** Unread Rows */
+            unread_rows: components["schemas"]["StatementUnreadRowOut"][];
+        };
         /**
          * BatchStockOut
          * @description One batch of an item in one store.
@@ -10454,6 +10668,30 @@ export interface components {
             name_ar: string;
             /** Name En */
             name_en: string;
+        };
+        /** DepositConfirmIn */
+        DepositConfirmIn: {
+            /** Note */
+            note: string;
+            /** Payment Id */
+            payment_id: number;
+        };
+        /** DepositPaymentHintOut */
+        DepositPaymentHintOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "reference" | "amount";
+            /** Number */
+            number: string;
+            /** Payment Id */
+            payment_id: number;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "pending" | "confirmed" | "rejected";
         };
         /** DiagnosisIn */
         DiagnosisIn: {
@@ -13282,6 +13520,39 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** MatchCandidateOut */
+        MatchCandidateOut: {
+            /**
+             * Amount
+             * @example 15000.00
+             */
+            amount: string;
+            /** Amount Matches */
+            amount_matches: boolean;
+            /**
+             * Booked On
+             * Format: date
+             */
+            booked_on: string;
+            /** Days Apart */
+            days_apart: number;
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /** Reference */
+            reference: string;
+            /** Reference Damaged */
+            reference_damaged: boolean;
+            /** Reference Matches */
+            reference_matches: boolean;
+            /** Row No */
+            row_no: number;
+            /** Sender */
+            sender: string;
+            /** Statement Id */
+            statement_id: number;
+        };
         /** MatrixChangeIn */
         MatrixChangeIn: {
             /** Allowed */
@@ -14232,6 +14503,20 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[BankStatementOut] */
+        Page_BankStatementOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["BankStatementOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[ClaimPayerPaymentOut] */
         Page_ClaimPayerPaymentOut_: {
             /**
@@ -14442,6 +14727,20 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[StatementMatchOut] */
+        Page_StatementMatchOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["StatementMatchOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[StockAdjustmentOut] */
         Page_StockAdjustmentOut_: {
             /**
@@ -14507,6 +14806,20 @@ export interface components {
             count: number;
             /** Items */
             items: components["schemas"]["TransferOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[UnclaimedDepositOut] */
+        Page_UnclaimedDepositOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["UnclaimedDepositOut"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -15243,6 +15556,19 @@ export interface components {
             lines: components["schemas"]["AuthorizableLineOut"][];
             patient: components["schemas"]["BillingPatientSummaryOut"];
             visit: components["schemas"]["VisitRefOut"];
+        };
+        /** PeriodOut */
+        PeriodOut: {
+            /**
+             * Period From
+             * Format: date
+             */
+            period_from: string;
+            /**
+             * Period To
+             * Format: date
+             */
+            period_to: string;
         };
         /** PermissionMatrixIn */
         PermissionMatrixIn: {
@@ -18413,6 +18739,37 @@ export interface components {
              */
             weekday: number;
         };
+        /** SelectionConfirmIn */
+        SelectionConfirmIn: {
+            /** Items */
+            items: components["schemas"]["SelectionPairIn"][];
+            /** Note */
+            note: string;
+        };
+        /** SelectionOut */
+        SelectionOut: {
+            /** Confirmed */
+            confirmed: number;
+            /** Results */
+            results: components["schemas"]["SelectionResultOut"][];
+        };
+        /** SelectionPairIn */
+        SelectionPairIn: {
+            /** Deposit Id */
+            deposit_id: number;
+            /** Payment Id */
+            payment_id: number;
+        };
+        /** SelectionResultOut */
+        SelectionResultOut: {
+            /**
+             * Code
+             * @description None when confirmed, else why it was refused
+             */
+            code: string | null;
+            /** Payment Id */
+            payment_id: number;
+        };
         /** SequenceOut */
         SequenceOut: {
             /** Code */
@@ -18880,6 +19237,292 @@ export interface components {
             name_en: string;
             /** Show On Site */
             show_on_site: boolean;
+        };
+        /**
+         * StatementColumnsIn
+         * @description Column name per role (empty: not in the file). credit and debit, or amount.
+         */
+        StatementColumnsIn: {
+            /**
+             * Amount
+             * @default
+             */
+            amount: string;
+            /**
+             * Credit
+             * @default
+             */
+            credit: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Date Order
+             * @description dmy or mdy: how 03/04/2026 is read
+             * @default
+             */
+            date_order: string;
+            /**
+             * Debit
+             * @default
+             */
+            debit: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Direction
+             * @default
+             */
+            direction: string;
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+        };
+        /** StatementCountsOut */
+        StatementCountsOut: {
+            /** Missing */
+            missing: number;
+            /** Ready */
+            ready: number;
+            /** Review */
+            review: number;
+            /** Unclaimed */
+            unclaimed: number;
+            /** Uncovered */
+            uncovered: number;
+        };
+        /** StatementFileColumnOut */
+        StatementFileColumnOut: {
+            /**
+             * Date Order
+             * @description The day/month order the column's values prove, if they prove one
+             */
+            date_order: ("dmy" | "mdy") | null;
+            /** Name */
+            name: string;
+            /** Samples */
+            samples: string[];
+        };
+        /** StatementFileRowOut */
+        StatementFileRowOut: {
+            /** Row No */
+            row_no: number;
+            /** Text */
+            text: string;
+        };
+        /** StatementInspectOut */
+        StatementInspectOut: {
+            /** Columns */
+            columns: components["schemas"]["StatementFileColumnOut"][];
+            /** Header Row */
+            header_row: number;
+            layout: components["schemas"]["StatementLayoutOut"];
+            /**
+             * Rows
+             * @description The first rows, to pick the header
+             */
+            rows: components["schemas"]["StatementFileRowOut"][];
+        };
+        /** StatementLayoutOut */
+        StatementLayoutOut: {
+            /**
+             * Columns
+             * @description Role to column name
+             */
+            columns: {
+                [key: string]: string;
+            };
+            /** Date Order */
+            date_order: ("dmy" | "mdy") | null;
+            /**
+             * Saved
+             * @description Used before for this bank; else only a guess
+             */
+            saved: boolean;
+        };
+        /** StatementLoadIn */
+        StatementLoadIn: {
+            /**
+             * Amount
+             * @default
+             */
+            amount: string;
+            /**
+             * Credit
+             * @default
+             */
+            credit: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Date Order
+             * @description dmy or mdy: how 03/04/2026 is read
+             * @default
+             */
+            date_order: string;
+            /**
+             * Debit
+             * @default
+             */
+            debit: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Direction
+             * @default
+             */
+            direction: string;
+            /**
+             * Period From
+             * Format: date
+             * @description First day the statement covers
+             */
+            period_from: string;
+            /**
+             * Period To
+             * Format: date
+             * @description Last day the statement covers
+             */
+            period_to: string;
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+        };
+        /** StatementMatchOut */
+        StatementMatchOut: {
+            /** Candidates */
+            candidates: components["schemas"]["MatchCandidateOut"][];
+            /** @description The covered period its day falls in; None: no statement covers it */
+            covered: components["schemas"]["PeriodOut"] | null;
+            /**
+             * Grade
+             * @enum {string}
+             */
+            grade: "exact" | "date_differs" | "amount_differs" | "weak" | "several" | "none";
+            /**
+             * Near Edge
+             * @description So near the period's end that the money may stand in the next statement
+             */
+            near_edge: boolean;
+            payment: components["schemas"]["PaymentOut"];
+            /**
+             * Self Recorded
+             * @description The viewer took it: another checker confirms
+             */
+            self_recorded: boolean;
+        };
+        /** StatementOverviewOut */
+        StatementOverviewOut: {
+            bank: components["schemas"]["NameOut"];
+            counts: components["schemas"]["StatementCountsOut"];
+            /**
+             * Covered
+             * @description Days the loaded statements speak for
+             */
+            covered: components["schemas"]["PeriodOut"][];
+            /**
+             * Unread Rows
+             * @description Rows of those statements that could not be read
+             */
+            unread_rows: number;
+        };
+        /** StatementPreviewOut */
+        StatementPreviewOut: {
+            /**
+             * Damaged References
+             * @description References Excel shortened: never matched
+             */
+            damaged_references: number;
+            /** First Day */
+            first_day: string | null;
+            /** Incoming Rows */
+            incoming_rows: number;
+            /**
+             * Incoming Total
+             * @example 15000.00
+             */
+            incoming_total: string;
+            /** Last Day */
+            last_day: string | null;
+            /**
+             * New Rows
+             * @description Incoming rows no loaded statement has yet
+             */
+            new_rows: number;
+            /** Outgoing Rows */
+            outgoing_rows: number;
+            /** Sample */
+            sample: components["schemas"]["StatementSampleOut"][];
+            /** Unread Rows */
+            unread_rows: components["schemas"]["StatementUnreadRowOut"][];
+            /**
+             * Without Reference
+             * @description Rows with neither reference nor description
+             */
+            without_reference: number;
+        };
+        /** StatementRemoveIn */
+        StatementRemoveIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** StatementSampleOut */
+        StatementSampleOut: {
+            /**
+             * Amount
+             * @example 15000.00
+             */
+            amount: string;
+            /**
+             * Booked On
+             * Format: date
+             */
+            booked_on: string;
+            /** Description */
+            description: string;
+            /** Reference */
+            reference: string;
+            /** Reference Damaged */
+            reference_damaged: boolean;
+            /** Row No */
+            row_no: number;
+            /** Sender */
+            sender: string;
+        };
+        /** StatementUnreadRowOut */
+        StatementUnreadRowOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "NO_DATE" | "DATE_UNREADABLE" | "DATE_IN_FUTURE" | "AMOUNT_UNREADABLE" | "BOTH_WAYS" | "DIRECTION_UNREADABLE" | "FORMULA";
+            /** Row No */
+            row_no: number;
         };
         /** StockAdjustmentIn */
         StockAdjustmentIn: {
@@ -19963,6 +20606,38 @@ export interface components {
             line_id: number;
             /** Qty Base */
             qty_base: number;
+        };
+        /** UnclaimedDepositOut */
+        UnclaimedDepositOut: {
+            /**
+             * Amount
+             * @example 15000.00
+             */
+            amount: string;
+            /**
+             * Booked On
+             * Format: date
+             */
+            booked_on: string;
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /**
+             * Payments
+             * @description Payments that may be its: a rejected one with its reference, or one of the same amount near its day
+             */
+            payments: components["schemas"]["DepositPaymentHintOut"][];
+            /** Reference */
+            reference: string;
+            /** Reference Damaged */
+            reference_damaged: boolean;
+            /** Row No */
+            row_no: number;
+            /** Sender */
+            sender: string;
+            /** Statement Id */
+            statement_id: number;
         };
         /** UnreadCountOut */
         UnreadCountOut: {
@@ -37430,6 +38105,832 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_confirm_with_deposit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deposit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepositConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_list_bank_statements: {
+        parameters: {
+            query: {
+                bank: string;
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BankStatementOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_load_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Amount
+                     * @default
+                     */
+                    amount?: string;
+                    /** Bank */
+                    bank: string;
+                    /**
+                     * Credit
+                     * @default
+                     */
+                    credit?: string;
+                    /**
+                     * Date
+                     * @default
+                     */
+                    date?: string;
+                    /**
+                     * Date Order
+                     * @description dmy or mdy: how 03/04/2026 is read
+                     * @default
+                     */
+                    date_order?: string;
+                    /**
+                     * Debit
+                     * @default
+                     */
+                    debit?: string;
+                    /**
+                     * Description
+                     * @default
+                     */
+                    description?: string;
+                    /**
+                     * Direction
+                     * @default
+                     */
+                    direction?: string;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Period From
+                     * Format: date
+                     * @description First day the statement covers
+                     */
+                    period_from: string;
+                    /**
+                     * Period To
+                     * Format: date
+                     * @description Last day the statement covers
+                     */
+                    period_to: string;
+                    /**
+                     * Reference
+                     * @default
+                     */
+                    reference?: string;
+                    /**
+                     * Sender
+                     * @default
+                     */
+                    sender?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankStatementOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_confirm_bank_selection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_inspect_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Bank */
+                    bank: string;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /** Header Row */
+                    header_row?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementInspectOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_list_bank_statement_matches: {
+        parameters: {
+            query: {
+                bank: string;
+                which: "ready" | "review" | "missing" | "uncovered";
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_StatementMatchOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_get_bank_statement_overview: {
+        parameters: {
+            query: {
+                bank: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementOverviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_preview_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Amount
+                     * @default
+                     */
+                    amount?: string;
+                    /** Bank */
+                    bank: string;
+                    /**
+                     * Credit
+                     * @default
+                     */
+                    credit?: string;
+                    /**
+                     * Date
+                     * @default
+                     */
+                    date?: string;
+                    /**
+                     * Date Order
+                     * @description dmy or mdy: how 03/04/2026 is read
+                     * @default
+                     */
+                    date_order?: string;
+                    /**
+                     * Debit
+                     * @default
+                     */
+                    debit?: string;
+                    /**
+                     * Description
+                     * @default
+                     */
+                    description?: string;
+                    /**
+                     * Direction
+                     * @default
+                     */
+                    direction?: string;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Reference
+                     * @default
+                     */
+                    reference?: string;
+                    /**
+                     * Sender
+                     * @default
+                     */
+                    sender?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPreviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_list_unclaimed_deposits: {
+        parameters: {
+            query: {
+                bank: string;
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_UnclaimedDepositOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_remove_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementRemoveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankStatementOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -17,6 +17,9 @@ Database backstops:
 * ``(bank, normalized reference)`` is unique for bank/QR/card payments, except rows a
   supervisor explicitly overrode as a known duplicate (FEATURES 6.2).
 * Allocations are append-only; a reversal is a new negative row (ARCHITECTURE 4.9).
+* A bank statement's deposit confirms at most one payment, and a payment is confirmed with at
+  most one deposit: ``BankMatch`` is unique on both sides and append-only, and a trigger
+  refuses another bank, another amount or a payment that is not confirmed (ADR 0034).
 """
 
 from __future__ import annotations
@@ -815,3 +818,211 @@ class CashHandover(models.Model):
 
     def __str__(self) -> str:
         return self.number
+
+
+# --- bank statements (FEATURES 6.10, ADR 0034) ----------------------------------------------
+
+
+@track_history()
+class BankStatementLayout(models.Model):
+    """How one bank's statement file is read: which column holds what. Chosen by a person on
+    the first import and used again for the next file of that bank."""
+
+    bank = models.OneToOneField(Bank, on_delete=models.PROTECT, related_name="statement_layout")
+    columns = models.JSONField(help_text="Role (domain.bank_statement.ROLES) to column name.")
+    date_order = models.CharField(
+        max_length=3, choices=[("dmy", "Day first"), ("mdy", "Month first")]
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "bank statement layout"
+
+    def __str__(self) -> str:
+        return f"statement layout of {self.bank_id}"
+
+
+@track_history()
+class BankStatement(models.Model):
+    """One loaded statement file: its period and counts. The file itself is not kept (it holds
+    other people's names and the account's outgoing money); only its fingerprint is.
+
+    Removing a statement (loaded for the wrong bank, or read with the wrong columns) deletes
+    the deposits only it brought and keeps this row with who removed it and why.
+    """
+
+    bank = models.ForeignKey(Bank, on_delete=models.PROTECT, related_name="statements")
+    original_filename = models.CharField(max_length=255)
+    file_sha256 = models.CharField(max_length=64)
+    period_from = models.DateField()
+    period_to = models.DateField()
+    incoming_rows = models.PositiveIntegerField()
+    new_rows = models.PositiveIntegerField(help_text="Incoming rows no earlier statement had.")
+    outgoing_rows = models.PositiveIntegerField(help_text="Counted only; never stored.")
+    unread_rows = models.JSONField(
+        default=list, blank=True, help_text='``[{"row_no": 7, "code": "NO_DATE"}]``, no content.'
+    )
+    loaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    loaded_at = models.DateTimeField()
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_at = models.DateTimeField(null=True, blank=True)
+    remove_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "bank statement"
+        ordering: ClassVar[list[str]] = ["-loaded_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=Q(period_from__lte=F("period_to")),
+                name="payments_statement_period_ordered",
+            ),
+            models.CheckConstraint(
+                condition=Q(removed_at__isnull=True, removed_by__isnull=True)
+                | (Q(removed_at__isnull=False, removed_by__isnull=False) & ~Q(remove_reason="")),
+                name="payments_statement_removal_documented",
+            ),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            protect_when(
+                "statement_no_delete",
+                code="BANK_STATEMENT_PERMANENT",
+                message="a loaded statement is removed, never deleted",
+                operation=pgtrigger.Delete,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bank_id} {self.period_from} {self.period_to}"
+
+
+class BankDeposit(models.Model):
+    """One incoming row of a bank's statements, once however many files repeat it.
+
+    Holds other people's names and references: read only behind ``payments.bank_statements``,
+    never logged, and not history-tracked (that would copy the names into the audit trail).
+    ``occurrence`` numbers rows that look exactly alike, so genuine twins are both kept while
+    the unique constraint refuses the same row loaded twice.
+    """
+
+    bank = models.ForeignKey(Bank, on_delete=models.PROTECT, related_name="deposits")
+    booked_on = models.DateField()
+    amount = money_field()
+    reference = models.CharField(max_length=100, blank=True)
+    reference_norm = models.CharField(
+        max_length=200,
+        blank=True,
+        editable=False,
+        help_text="Empty when the file had lost digits of the reference.",
+    )
+    description = models.CharField(max_length=500, blank=True)
+    sender = models.CharField(max_length=200, blank=True)
+    detail_hash = models.CharField(max_length=64, editable=False)
+    occurrence = models.PositiveIntegerField()
+
+    class Meta:
+        verbose_name = "bank deposit"
+        ordering: ClassVar[list[str]] = ["booked_on", "id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="payments_deposit_positive"),
+            models.UniqueConstraint(
+                fields=[
+                    "bank",
+                    "booked_on",
+                    "amount",
+                    "reference_norm",
+                    "detail_hash",
+                    "occurrence",
+                ],
+                name="payments_deposit_once",
+            ),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            protect_when(
+                "deposit_readonly",
+                code="BANK_DEPOSIT_READONLY",
+                message="a statement row never changes",
+                operation=pgtrigger.Update,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"deposit {self.pk}"
+
+
+class BankStatementRow(models.Model):
+    """Where a deposit stands in a loaded statement (a deposit may stand in several)."""
+
+    statement = models.ForeignKey(BankStatement, on_delete=models.PROTECT, related_name="rows")
+    deposit = models.ForeignKey(BankDeposit, on_delete=models.PROTECT, related_name="rows")
+    row_no = models.PositiveIntegerField(help_text="Row number in the sheet, like Excel's.")
+
+    class Meta:
+        verbose_name = "bank statement row"
+        ordering: ClassVar[list[str]] = ["statement", "row_no"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["statement", "row_no"], name="payments_statementrow_row_unique"
+            ),
+            models.UniqueConstraint(
+                fields=["statement", "deposit"], name="payments_statementrow_deposit_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.statement_id}:{self.row_no}"
+
+
+class MatchGrade(models.TextChoices):
+    EXACT = "exact", "Reference, amount and day agree"
+    DATE_DIFFERS = "date_differs", "Reference and amount agree, the day is far"
+    WEAK = "weak", "Amount and day only"
+    SEVERAL = "several", "Chosen among several"
+
+
+class BankMatch(models.Model):
+    """The deposit a transfer was confirmed with. Written in the same transaction as the
+    confirmation, and kept if the payment is rejected later: the row stays used."""
+
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="bank_match")
+    deposit = models.OneToOneField(BankDeposit, on_delete=models.PROTECT, related_name="match")
+    grade = models.CharField(max_length=20, choices=MatchGrade.choices)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "bank match"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            choice_check("grade", MatchGrade, "payments_bankmatch_grade_valid"),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            append_only(),
+            pgtrigger.Trigger(
+                name="bank_match_guard",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                func="""
+                    PERFORM 1 FROM payments_payment p
+                      JOIN payments_bankdeposit d ON d.id = NEW.deposit_id
+                     WHERE p.id = NEW.payment_id AND p.bank_id = d.bank_id
+                       AND p.amount = d.amount AND p.verification = 'confirmed';
+                    IF NOT FOUND THEN
+                        RAISE EXCEPTION 'BANK_MATCH_INVALID: payment % and deposit %',
+                            NEW.payment_id, NEW.deposit_id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"payment {self.payment_id} with deposit {self.deposit_id}"

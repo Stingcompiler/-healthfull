@@ -55,3 +55,15 @@ export type DocStatus = Invoice["status"];
 export const PAYMENT_METHODS: readonly PaymentMethod[] = ["cash", "bank_transfer", "qr", "card", "patient_credit"];
 /** Methods that carry a bank and a reference and start pending (ARCHITECTURE 4.6). */
 export const REFERENCE_METHODS: readonly PaymentMethod[] = ["bank_transfer", "qr", "card"];
+
+export type StatementInspect = S["StatementInspectOut"];
+export type StatementPreview = S["StatementPreviewOut"];
+export type StatementUnreadRow = S["StatementUnreadRowOut"];
+export type BankStatement = S["BankStatementOut"];
+export type StatementOverview = S["StatementOverviewOut"];
+export type StatementMatch = S["StatementMatchOut"];
+export type UnclaimedDeposit = S["UnclaimedDepositOut"];
+export type MatchCandidate = S["MatchCandidateOut"];
+/** A row of a statement: what candidates and unclaimed deposits share. */
+export type BankDeposit = Pick<MatchCandidate, keyof MatchCandidate & keyof UnclaimedDeposit>;
+export type SelectionResult = S["SelectionOut"];

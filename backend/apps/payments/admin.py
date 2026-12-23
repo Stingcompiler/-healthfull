@@ -6,6 +6,9 @@ from apps.core.admin_base import ReadOnlyAdmin
 from apps.payments.models import (
     Allocation,
     Bank,
+    BankMatch,
+    BankStatement,
+    BankStatementLayout,
     CashHandover,
     Payment,
     Refund,
@@ -90,3 +93,24 @@ class CashHandoverAdmin(ReadOnlyAdmin[CashHandover]):
     list_display = ("number", "shift", "destination", "to_shift", "amount", "handed_at")
     list_filter = ("destination",)
     search_fields = ("number",)
+
+
+@admin.register(BankStatementLayout)
+class BankStatementLayoutAdmin(ReadOnlyAdmin[BankStatementLayout]):
+    """Read-only: the columns are saved by loading a statement."""
+
+    list_display = ("bank", "date_order", "updated_by", "updated_at")
+
+
+@admin.register(BankStatement)
+class BankStatementAdmin(ReadOnlyAdmin[BankStatement]):
+    """Read-only. Its rows are not in the admin: they hold other people's names."""
+
+    list_display = ("bank", "period_from", "period_to", "incoming_rows", "loaded_by", "loaded_at")
+    list_filter = ("bank",)
+
+
+@admin.register(BankMatch)
+class BankMatchAdmin(ReadOnlyAdmin[BankMatch]):
+    list_display = ("payment", "grade", "created_by", "created_at")
+    list_filter = ("grade",)

@@ -449,6 +449,11 @@ def payment_json(p: Payment) -> dict[str, Any]:
     }
 
 
+def payments_by_id(ids: Iterable[int]) -> QuerySet[Payment]:
+    """Payments ready for :func:`payment_json`."""
+    return _payments().filter(pk__in=list(ids))
+
+
 def payment_detail(payment_id: int) -> dict[str, Any]:
     return payment_json(_payments().get(pk=payment_id))
 
