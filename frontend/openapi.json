@@ -1024,6 +1024,31 @@
         "title": "AppointmentPatch",
         "type": "object"
       },
+      "ApproveIn": {
+        "properties": {
+          "seen_total": {
+            "anyOf": [
+              {
+                "examples": [
+                  "15000",
+                  "2500.50"
+                ],
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[^.\\u066B]*(?:[.\\u066B]\\S{0,2})?\\s*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft's patient_total as shown to the cashier",
+            "title": "Seen Total"
+          }
+        },
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "ApproverIn": {
         "description": "A supervisor's credentials typed into the cashier's approval dialog (ADR 0009).",
         "properties": {
@@ -2187,11 +2212,16 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "start_now": {
+            "title": "Start Now",
+            "type": "boolean"
           }
         },
         "required": [
           "base_version",
           "effective_from",
+          "start_now",
           "percent",
           "changed_count",
           "rows"
@@ -2266,10 +2296,30 @@
       },
       "BulkUpdateIn": {
         "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "bulk-update: the previewed base_version.id, required with start_now; another version in effect by then answers 409 PRICE_BASE_CHANGED",
+            "title": "Base Version Id"
+          },
           "effective_from": {
-            "format": "date",
-            "title": "Effective From",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A day from tomorrow on (today only for a list's first version)",
+            "title": "Effective From"
           },
           "kinds": {
             "anyOf": [
@@ -2321,6 +2371,13 @@
             "title": "Percent",
             "type": "string"
           },
+          "reason": {
+            "default": "",
+            "description": "Why the prices change now",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
           "service_ids": {
             "anyOf": [
               {
@@ -2336,6 +2393,12 @@
             ],
             "title": "Service Ids"
           },
+          "start_now": {
+            "default": false,
+            "description": "Take effect at once, at the server's time; needs a reason",
+            "title": "Start Now",
+            "type": "boolean"
+          },
           "step": {
             "default": "0.01",
             "description": "Round new prices to a multiple of this",
@@ -2350,8 +2413,7 @@
           }
         },
         "required": [
-          "percent",
-          "effective_from"
+          "percent"
         ],
         "title": "BulkUpdateIn",
         "type": "object"
@@ -11103,7 +11165,7 @@
           },
           "options": {
             "additionalProperties": true,
-            "description": "items: store; prices: price_list and effective_from",
+            "description": "items: store; prices: price_list and effective_from, or start_now and reason",
             "title": "Options",
             "type": "object"
           },
@@ -11128,7 +11190,7 @@
           },
           "summary": {
             "additionalProperties": true,
-            "description": "After confirm: skipped, include_duplicates; items: receipts (goods receipt numbers of the opening stock); prices: version_id, price_list, effective_from",
+            "description": "After confirm: skipped, include_duplicates; items: receipts (goods receipt numbers of the opening stock); prices: version_id, price_list, effective_from, starts_at",
             "title": "Summary",
             "type": "object"
           },
@@ -24558,7 +24620,7 @@
             "type": "boolean"
           },
           "can_start_today": {
-            "description": "A new version may start today (nothing is effective yet)",
+            "description": "A new version may be dated today (nothing is effective yet)",
             "title": "Can Start Today",
             "type": "boolean"
           },
@@ -32888,21 +32950,38 @@
             "title": "Copy From Id"
           },
           "effective_from": {
-            "description": "Tomorrow at the earliest (today for a first)",
-            "format": "date",
-            "title": "Effective From",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A day from tomorrow on (today only for a list's first version)",
+            "title": "Effective From"
           },
           "note": {
             "default": "",
             "maxLength": 300,
             "title": "Note",
             "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "description": "Why the prices change now",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "start_now": {
+            "default": false,
+            "description": "Take effect at once, at the server's time; needs a reason",
+            "title": "Start Now",
+            "type": "boolean"
           }
         },
-        "required": [
-          "effective_from"
-        ],
         "title": "VersionIn",
         "type": "object"
       },
@@ -32982,6 +33061,18 @@
             ],
             "title": "Based On Id"
           },
+          "based_on_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Starts At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -33004,6 +33095,7 @@
             "type": "boolean"
           },
           "effective_from": {
+            "description": "The day of starts_at at the center",
             "format": "date",
             "title": "Effective From",
             "type": "string"
@@ -33036,6 +33128,34 @@
             "title": "Price List Id",
             "type": "integer"
           },
+          "start_reason": {
+            "description": "Why it was started at once, else empty",
+            "title": "Start Reason",
+            "type": "string"
+          },
+          "started_at_once": {
+            "description": "Put into effect at a chosen moment instead of with a day",
+            "title": "Started At Once",
+            "type": "boolean"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who started it at once",
+            "title": "Started By"
+          },
+          "starts_at": {
+            "description": "The moment the prices take effect",
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "past",
@@ -33050,17 +33170,37 @@
           "id",
           "price_list_id",
           "effective_from",
+          "starts_at",
+          "started_at_once",
+          "start_reason",
+          "started_by",
           "status",
           "editable",
           "item_count",
           "based_on_id",
           "based_on_effective_from",
+          "based_on_starts_at",
           "percent_change",
           "note",
           "created_by",
           "created_at"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "VersionStartNowIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "VersionStartNowIn",
         "type": "object"
       },
       "VersionWithdrawIn": {
@@ -35211,6 +35351,7 @@
     },
     "/api/billing/invoices/{invoice_id}/approve": {
       "post": {
+        "description": "`seen_total` is the patient total the cashier sees and tells the patient. 409 INVOICE_TOTAL_CHANGED (details seen, current) when the prices now give another total: the draft is repriced, nothing is approved, and the cashier approves the new total. Without a body the total stored on the draft is used.",
         "operationId": "billing_approve_invoice",
         "parameters": [
           {
@@ -35223,6 +35364,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -35290,7 +35448,7 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Approve a draft: prices freeze from today's list and the invoice is numbered",
+        "summary": "Approve a draft: prices freeze from the list in effect and the invoice is numbered",
         "tags": [
           "billing"
         ]
@@ -38103,7 +38261,7 @@
     },
     "/api/catalog/price-lists/{price_list_id}/bulk-preview": {
       "post": {
-        "description": "Same base version, rounding and date rules as bulk-update. 409 PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, NO_EFFECTIVE_PRICE_LIST, INVALID_PERCENT, INVALID_ROUNDING_STEP.",
+        "description": "Same base version, rounding and date rules as bulk-update. 409 PRICE_VERSION_START_REQUIRED, PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, NO_EFFECTIVE_PRICE_LIST, INVALID_PERCENT, INVALID_ROUNDING_STEP.",
         "operationId": "catalog_preview_bulk_update",
         "parameters": [
           {
@@ -38201,7 +38359,7 @@
     },
     "/api/catalog/price-lists/{price_list_id}/bulk-update": {
       "post": {
-        "description": "The base version never changes. Errors as bulk-preview.",
+        "description": "The base version never changes. Errors as bulk-preview. With start_now also 409 REASON_REQUIRED, and PRICE_BASE_CHANGED unless base_version_id is the version in effect: the same percentage is never applied twice by a repeated request.",
         "operationId": "catalog_apply_bulk_update",
         "parameters": [
           {
@@ -38291,7 +38449,7 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Create a new dated version with prices changed by a percentage",
+        "summary": "Create a new version (dated or now) with prices changed by a percentage",
         "tags": [
           "catalog"
         ]
@@ -38299,7 +38457,7 @@
     },
     "/api/catalog/price-lists/{price_list_id}/versions": {
       "post": {
-        "description": "Editable until it starts. 409 PRICE_VERSION_BACKDATED (before tomorrow, except a list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_LIST_INACTIVE.",
+        "description": "A dated version is editable until it starts. start_now takes effect at once, at the server's time, and is read-only. 409 PRICE_VERSION_START_REQUIRED (neither or both), REASON_REQUIRED (start_now), PRICE_VERSION_BACKDATED (before tomorrow, except a list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_VERSION_EMPTY, PRICE_LIST_INACTIVE.",
         "operationId": "catalog_create_price_version",
         "parameters": [
           {
@@ -38389,7 +38547,7 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Add a dated version, copying the version effective then (or copy_from_id)",
+        "summary": "Add a version (dated or now), copying the one effective then (or copy_from_id)",
         "tags": [
           "catalog"
         ]
@@ -39240,6 +39398,104 @@
           }
         ],
         "summary": "Set or remove prices of a version that has not started yet",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/versions/{version_id}/start-now": {
+      "post": {
+        "description": "Approved invoices keep their prices; later approvals use this version. 409 REASON_REQUIRED, PRICE_VERSION_LOCKED (already effective), PRICE_VERSION_EMPTY, PRICE_LIST_INACTIVE.",
+        "operationId": "catalog_start_price_version_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionStartNowIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put a planned version into effect at once, with a reason (audited)",
         "tags": [
           "catalog"
         ]
@@ -50518,7 +50774,7 @@
         ]
       },
       "post": {
-        "description": "Excel (.xlsx) or CSV, first sheet, header row in Arabic or English, at most 2,000 rows and 5 MB. Formulas are refused (FORMULA_NOT_ALLOWED on the row), never run. items: optional store (default store code of batch rows). prices: price_list (code) and effective_from (a date after today). 409 IMPORT_KIND_UNKNOWN, IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_HEADERS_MISSING, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, IMPORT_OPTION_REQUIRED, IMPORT_OPTION_INVALID, STORE_UNKNOWN, PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED.",
+        "description": "Excel (.xlsx) or CSV, first sheet, header row in Arabic or English, at most 2,000 rows and 5 MB. Formulas are refused (FORMULA_NOT_ALLOWED on the row), never run. items: optional store (default store code of batch rows). prices: price_list (code) and either effective_from (a date after today) or start_now=true with a reason (the prices take effect when the import is confirmed). 409 IMPORT_KIND_UNKNOWN, IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_HEADERS_MISSING, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, IMPORT_OPTION_REQUIRED, IMPORT_OPTION_INVALID, STORE_UNKNOWN, PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED, PRICE_VERSION_START_REQUIRED, REASON_REQUIRED.",
         "operationId": "imports_preview_job",
         "parameters": [],
         "requestBody": {
@@ -50549,6 +50805,16 @@
                     "default": "",
                     "title": "Price List",
                     "type": "string"
+                  },
+                  "reason": {
+                    "default": "",
+                    "title": "Reason",
+                    "type": "string"
+                  },
+                  "start_now": {
+                    "default": false,
+                    "title": "Start Now",
+                    "type": "boolean"
                   },
                   "store": {
                     "default": "",
@@ -51273,7 +51539,7 @@
     },
     "/api/imports/{job_id}/confirm": {
       "post": {
-        "description": "Every kind goes through its module's services (patients registered, items created and opening stock posted as a goods receipt, prices put into the version that has not started). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and for prices the catalog's refusals (PRICE_VERSION_LOCKED, ...).",
+        "description": "Every kind goes through its module's services (patients registered, items created and opening stock posted as a goods receipt, prices put into a version that has not started or that starts now). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and for prices the catalog's refusals (PRICE_VERSION_LOCKED, ...).",
         "operationId": "imports_confirm_job",
         "parameters": [
           {

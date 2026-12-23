@@ -658,6 +658,19 @@ export function useWithdrawVersion() {
   );
 }
 
+export function useStartVersionNow() {
+  return useAdminMutation(
+    ({ versionId, reason }: { versionId: number; reason: string }) =>
+      unwrap(
+        api.POST("/api/catalog/versions/{version_id}/start-now", {
+          params: { path: { version_id: versionId } },
+          body: { reason },
+        }),
+      ),
+    PRICE_KEYS,
+  );
+}
+
 export interface PriceItemFilters {
   q?: string;
   kind?: ServiceKind;

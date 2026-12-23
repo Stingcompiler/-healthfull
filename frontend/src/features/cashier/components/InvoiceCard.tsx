@@ -368,10 +368,21 @@ export function InvoiceCard({
                 description={t("invoice.approveDescription")}
                 confirmLabel={t("invoice.approve")}
                 onConfirm={async () => {
-                  const inv = await approve.mutateAsync(invoice.id);
+                  const inv = await approve.mutateAsync({
+                    invoiceId: invoice.id,
+                    seenTotal: invoice.patient_total,
+                  });
                   onApproved?.(inv);
                 }}
-              />
+              >
+                <p
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-control border border-border px-3 py-2 text-sm"
+                  data-testid="approve-total"
+                >
+                  <span className="text-fg-muted">{t("invoice.approveTotal")}</span>
+                  <MoneyText value={invoice.patient_total} className="text-lg font-semibold text-fg" />
+                </p>
+              </ConfirmDialog>
             </Can>
           </div>
         ) : null}

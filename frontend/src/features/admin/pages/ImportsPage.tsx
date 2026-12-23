@@ -41,6 +41,10 @@ import {
 } from "../ops-api";
 import type { ImportJob, ImportJobRow, ImportKind } from "../ops-types";
 
+/** When imported prices start: with a day, or when the import is confirmed (ADR 0031). */
+const PRICE_STARTS = ["date", "now"] as const;
+type PriceStart = (typeof PRICE_STARTS)[number];
+
 const KINDS: readonly { kind: ImportKind; permission: string | null }[] = [
   { kind: "patients", permission: null },
   { kind: "items", permission: "pharmacy.manage_items" },
@@ -90,7 +94,9 @@ export function ImportsPage() {
   const [kind, setKind] = useState<ImportKind>("patients");
   const [store, setStore] = useState<string>(NO_STORE);
   const [priceList, setPriceList] = useState<string>("");
+  const [start, setStart] = useState<PriceStart>("date");
   const [effectiveFrom, setEffectiveFrom] = useState<string>(tomorrow());
+  const [reason, setReason] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<ImportJob | null>(null);
   const [filter, setFilter] = useState<ImportRowFilter | "all">("problems");
@@ -107,7 +113,7 @@ export function ImportsPage() {
   const jobKind = (job?.kind ?? kind) as ImportKind;
 
   const allowed = (permission: string | null) => permission === null || hasPermission(me, permission);
-  const needsOptions = kind === "prices" && (!priceList || !effectiveFrom);
+  const needsOptions = kind === "prices" && (!priceList || (start === "now" ? !reason.trim() : !effectiveFrom));
 
   const upload = async (e: SyntheticEvent) => {
     e.preventDefault();
@@ -118,7 +124,9 @@ export function ImportsPage() {
         file,
         store: kind === "items" && store !== NO_STORE ? store : undefined,
         priceList: kind === "prices" ? priceList : undefined,
-        effectiveFrom: kind === "prices" ? effectiveFrom : undefined,
+        effectiveFrom: kind === "prices" && start === "date" ? effectiveFrom : undefined,
+        startNow: kind === "prices" && start === "now",
+        reason: kind === "prices" && start === "now" ? reason.trim() : undefined,
       });
       setJob(created);
       setPage(1);
@@ -179,6 +187,7 @@ export function ImportsPage() {
   );
 
   const confirmed = job?.status === "confirmed";
+  const startsNow = job?.options.start_now === true;
   const importable = job ? job.valid_rows + (includeDuplicates ? job.duplicate_rows : 0) : 0;
 
   return (
@@ -260,20 +269,58 @@ export function ImportsPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid min-w-0 gap-1.5">
-                <Label htmlFor="import-effective">{t("imports.effectiveFrom")}</Label>
-                <Input
-                  id="import-effective"
-                  type="date"
-                  dir="ltr"
-                  min={tomorrow()}
-                  value={effectiveFrom}
-                  onChange={(e) => {
-                    setEffectiveFrom(e.target.value);
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label id="import-start-label">{t("imports.start")}</Label>
+                <RadioGroup
+                  value={start}
+                  onValueChange={(value) => {
+                    setStart(value as PriceStart);
+                    preview.reset();
                   }}
-                />
+                  aria-labelledby="import-start-label"
+                  className="flex flex-wrap gap-x-5 gap-y-2"
+                >
+                  {PRICE_STARTS.map((value) => (
+                    <div key={value} className="flex items-center gap-2">
+                      <RadioGroupItem value={value} id={`import-start-${value}`} />
+                      <label htmlFor={`import-start-${value}`} className="text-sm text-fg">
+                        {t(value === "now" ? "imports.startNow" : "imports.startOnDate")}
+                      </label>
+                    </div>
+                  ))}
+                </RadioGroup>
               </div>
-              <p className="text-xs text-muted sm:col-span-2">{t("imports.effectiveHint")}</p>
+              {start === "now" ? (
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="import-reason">{t("imports.startReason")}</Label>
+                  <Input
+                    id="import-reason"
+                    value={reason}
+                    maxLength={300}
+                    required
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="import-effective">{t("imports.effectiveFrom")}</Label>
+                  <Input
+                    id="import-effective"
+                    type="date"
+                    dir="ltr"
+                    min={tomorrow()}
+                    value={effectiveFrom}
+                    onChange={(e) => {
+                      setEffectiveFrom(e.target.value);
+                    }}
+                  />
+                </div>
+              )}
+              <p className="text-xs text-muted sm:col-span-2">
+                {t(start === "now" ? "imports.nowHint" : "imports.effectiveHint")}
+              </p>
             </div>
           ) : null}
 
@@ -429,7 +476,12 @@ export function ImportsPage() {
                 {job.error_rows > 0 ? ` ${t("imports.errorsNotImported")}` : ""}
               </p>
               {jobKind === "items" ? <p className="text-sm text-muted">{t("imports.itemsNote")}</p> : null}
-              {jobKind === "prices" ? (
+              {jobKind === "prices" && startsNow ? (
+                <AlertCard variant="warning" title={t("imports.nowTitle", { list: text(job.options.price_list) })}>
+                  {t("imports.nowText")}
+                </AlertCard>
+              ) : null}
+              {jobKind === "prices" && !startsNow ? (
                 <p className="text-sm text-muted">
                   {t("imports.pricesNote", {
                     list: text(job.options.price_list),
@@ -458,8 +510,12 @@ export function ImportsPage() {
             open={confirming}
             onOpenChange={setConfirming}
             title={t("imports.confirmTitle")}
-            description={t("imports.confirmDescription", { count: importable })}
-            confirmLabel={t("imports.confirm")}
+            description={
+              startsNow
+                ? `${t("imports.confirmNow", { count: importable })} ${t("imports.nowText")}`
+                : t("imports.confirmDescription", { count: importable })
+            }
+            confirmLabel={t(startsNow ? "imports.confirmNowButton" : "imports.confirm")}
             onConfirm={async () => {
               // A refusal stays in the dialog (ConfirmDialog shows the translated error).
               const done = await confirm.mutateAsync({ jobId: job.id, includeDuplicates });

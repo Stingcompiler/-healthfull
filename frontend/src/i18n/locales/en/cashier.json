@@ -133,7 +133,7 @@
     "creditNote": "Credit note",
     "approve": "Approve",
     "approveTitle": "Approve this invoice?",
-    "approveDescription": "Prices freeze from today's price list and the invoice can no longer change. Corrections then need a credit note.",
+    "approveDescription": "Prices freeze from the price list in effect now and the invoice can no longer change. Corrections then need a credit note.",
     "void": "Void draft",
     "voidTitle": "Void this draft?",
     "voidDescription": "Its lines go back to requested and can be invoiced again.",
@@ -146,7 +146,8 @@
       "preapproval": "Pre-approval number",
       "remove": "Take off the draft",
       "cancel": "Cancel service"
-    }
+    },
+    "approveTotal": "The patient pays"
   },
   "discount": {
     "title": "Discount the patient share",

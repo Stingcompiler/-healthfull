@@ -143,7 +143,17 @@
       "batch_exists": "This batch already exists for the item",
       "stock_exists": "The item already has {{onHand}} in stock: importing adds to it",
       "unchanged": "Same as the current price"
-    }
+    },
+    "start": "When the new prices start",
+    "startOnDate": "On a date",
+    "startNow": "Now, when I confirm",
+    "startReason": "Reason for the change",
+    "nowHint": "The prices take effect when you confirm the import, not now. Approved invoices keep their prices. The reason is recorded with your name and the time.",
+    "nowTitle": "Prices of list {{list, bidi}} change as soon as you confirm",
+    "nowText": "Every invoice approved after that uses the new prices. Approved invoices keep theirs.",
+    "confirmNow_one": "Change {{count}} price now?",
+    "confirmNow_other": "Change {{count}} prices now?",
+    "confirmNowButton": "Change the prices now"
   },
   "system": {
     "description": "Server, database, disk space, backups, restore tests and updates.",
