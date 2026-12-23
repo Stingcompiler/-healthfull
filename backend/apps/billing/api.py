@@ -19,6 +19,7 @@ from api.ping import add_ping
 from api.schemas import ERROR_RESPONSES, ErrorOut, Page
 from apps.billing import desk, queries
 from apps.billing.schemas import (
+    ApproveIn,
     BillingReasonOut,
     CreditNoteApproveIn,
     CreditNoteIn,
@@ -254,11 +255,21 @@ def discount_invoice(request: HttpRequest, invoice_id: int, payload: DiscountIn)
     "/invoices/{invoice_id}/approve",
     response={200: InvoiceOut, **_READ},
     operation_id="billing_approve_invoice",
-    summary="Approve a draft: prices freeze from today's list and the invoice is numbered",
+    summary="Approve a draft: prices freeze from the list in effect and the invoice is numbered",
+    description=(
+        "`seen_total` is the patient total the cashier sees and tells the patient. 409 "
+        "INVOICE_TOTAL_CHANGED (details seen, current) when the prices now give another "
+        "total: the draft is repriced, nothing is approved, and the cashier approves the new "
+        "total. Without a body the total stored on the draft is used."
+    ),
 )
 @require_perm("billing.approve_invoice")
-def approve_invoice(request: HttpRequest, invoice_id: int) -> Any:
-    return desk.approve_invoice(invoice_id, actor=_user(request))
+def approve_invoice(request: HttpRequest, invoice_id: int, payload: ApproveIn | None = None) -> Any:
+    return desk.approve_invoice(
+        invoice_id,
+        actor=_user(request),
+        seen_total=_amount(payload.seen_total) if payload is not None else None,
+    )
 
 
 @billing_router.post(

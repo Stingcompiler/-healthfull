@@ -5,6 +5,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { toApiError } from "@/lib/api/errors";
 
 import type {
   AuthorizeIn,
@@ -315,10 +316,28 @@ export function useCreateInvoice() {
   );
 }
 
+/**
+ * `seenTotal` is the patient total on the screen: the server refuses the approval when the
+ * prices now give another one (INVOICE_TOTAL_CHANGED) and reprices the draft. The reads are
+ * refreshed before the refusal is shown, so the new total is on the screen with it.
+ */
 export function useApproveInvoice() {
-  return useCashierMutation((invoiceId: number) =>
-    unwrap(api.POST("/api/billing/invoices/{invoice_id}/approve", { params: { path: { invoice_id: invoiceId } } })),
-  );
+  const queryClient = useQueryClient();
+  return useCashierMutation(async ({ invoiceId, seenTotal }: { invoiceId: number; seenTotal: string }) => {
+    try {
+      return await unwrap(
+        api.POST("/api/billing/invoices/{invoice_id}/approve", {
+          params: { path: { invoice_id: invoiceId } },
+          body: { seen_total: seenTotal },
+        }),
+      );
+    } catch (error) {
+      if (toApiError(error).code === "INVOICE_TOTAL_CHANGED") {
+        await queryClient.invalidateQueries({ queryKey: cashierKeys.all });
+      }
+      throw error;
+    }
+  });
 }
 
 export function useVoidInvoice() {

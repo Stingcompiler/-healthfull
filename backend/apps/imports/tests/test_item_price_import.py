@@ -566,3 +566,74 @@ def test_api_refuses_without_the_permission(make_user, api_client) -> None:
     assert (response.status_code, response.json()["code"]) == (403, "PERMISSION_DENIED")
     assert api_client.get("/api/imports/jobs").status_code == 403
     assert api_client.get("/api/imports/templates/items").status_code == 403
+
+
+# --- prices that start when the import is confirmed (ADR 0031) --------------------------------
+
+
+def _now_job(admin, rows: list[list[Any]], reason: str = "exchange rate") -> ImportJob:
+    return imp.preview(
+        "prices",
+        filename="prices.xlsx",
+        content=xlsx(PRICE_HEADER, rows),
+        actor=admin,
+        options={"price_list": "CASH", "start_now": "true", "reason": reason},
+    )
+
+
+def test_price_import_can_start_at_the_confirmation(admin, priced) -> None:
+    cash, version, a, c = priced
+    job = _now_job(admin, [["CONS-A", 16500]])
+    assert job.options == {"price_list": "CASH", "start_now": True, "reason": "exchange rate"}
+    assert rows_of(job)[2].data["current_price"] == "15000.00"
+    assert catalog.effective_version(cash, timezone.now()) == version  # a preview starts nothing
+    # Another change went in between: the import builds on it instead of undoing it.
+    catalog.derive_version(
+        cash, start_now=True, reason="lab", actor=admin, changes={c.pk: Decimal("13000.00")}
+    )
+    before = timezone.now()
+    done = imp.confirm_job(job, actor=admin)
+    new = catalog.effective_version(cash, timezone.now())
+    assert done.summary["version_id"] == new.pk
+    assert done.summary["starts_at"] == new.starts_at.isoformat()
+    assert new.starts_at > before
+    assert (new.start_reason, new.started_by) == ("exchange rate", admin)
+    assert catalog.version_prices(new) == {a.pk: Decimal("16500.00"), c.pk: Decimal("13000.00")}
+    assert catalog.version_prices(version)[a.pk] == Decimal("15000.00")
+
+
+def test_price_import_now_needs_a_reason_and_no_day(admin, priced) -> None:
+    for extra, code in (
+        ({"reason": " "}, "REASON_REQUIRED"),
+        ({"effective_from": far(2).isoformat(), "reason": "x"}, "PRICE_VERSION_START_REQUIRED"),
+    ):
+        with pytest.raises(DomainError) as refused:
+            imp.preview(
+                "prices",
+                filename="p.xlsx",
+                content=xlsx(PRICE_HEADER, [["CONS-A", 1]]),
+                actor=admin,
+                options={"price_list": "CASH", "start_now": "true", **extra},
+            )
+        assert refused.value.code == code
+
+
+def test_api_price_import_now_keeps_a_long_reason(make_user, api_client, priced) -> None:
+    make_user("boss3", roles=["admin"])
+    assert api_client.login("boss3").status_code == 200
+    reason = "سعر الصرف ارتفع اليوم " * 8
+    made = _post_job(
+        api_client,
+        "p.xlsx",
+        xlsx(PRICE_HEADER, [["CONS-A", 20000]]),
+        kind="prices",
+        price_list="CASH",
+        start_now="true",
+        reason=reason,
+    )
+    assert made.status_code == 201, made.content
+    assert made.json()["options"]["reason"] == reason.strip()
+    done = api_client.post(f"/api/imports/{made.json()['id']}/confirm", {})
+    assert done.status_code == 200, done.content
+    cash, *_ = priced
+    assert catalog.effective_version(cash, timezone.now()).start_reason == reason.strip()

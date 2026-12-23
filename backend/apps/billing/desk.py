@@ -22,6 +22,7 @@ from apps.orders import services as orders
 from apps.orders.models import ServiceLine
 from apps.payments.approvals import ApproverLogin, resolve_approver
 from apps.visits.models import Visit
+from domain.errors import DomainError
 
 __all__ = [
     "approve_credit_note",
@@ -135,9 +136,27 @@ def discount_invoice(
     return queries.invoice_detail(invoice_id)
 
 
-def approve_invoice(invoice_id: int, *, actor: User) -> dict[str, Any]:
-    """Freeze, number and post a draft (invariants 2 and 6)."""
-    billing.approve_invoice(Invoice.objects.get(pk=invoice_id), actor=actor)
+def approve_invoice(
+    invoice_id: int, *, actor: User, seen_total: Decimal | None = None
+) -> dict[str, Any]:
+    """Freeze, number and post a draft (invariants 2 and 6).
+
+    ``seen_total`` is the patient total on the cashier's screen. A client that does not send
+    it (a tab still open from before an update) is held to the total stored on the draft,
+    which is what any screen could have shown. When the total moved, the draft is brought to
+    the new prices before the refusal goes out, so the screen shows what to tell the patient.
+    """
+    invoice = Invoice.objects.get(pk=invoice_id)
+    try:
+        billing.approve_invoice(
+            invoice,
+            actor=actor,
+            seen_total=invoice.patient_total if seen_total is None else seen_total,
+        )
+    except DomainError as exc:
+        if exc.code == "INVOICE_TOTAL_CHANGED":
+            billing.reprice_draft(invoice, actor=actor)
+        raise
     return queries.invoice_detail(invoice_id)
 
 

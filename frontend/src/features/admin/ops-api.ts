@@ -34,6 +34,9 @@ export interface ImportUpload {
   store?: string;
   priceList?: string;
   effectiveFrom?: string;
+  /** Prices take effect when the import is confirmed; needs `reason`. */
+  startNow?: boolean;
+  reason?: string;
 }
 
 /** Upload a sheet: the server reads and checks every row; nothing is imported yet. */
@@ -50,6 +53,8 @@ export function usePreviewImportJob() {
             if (upload.store) form.append("store", upload.store);
             if (upload.priceList) form.append("price_list", upload.priceList);
             if (upload.effectiveFrom) form.append("effective_from", upload.effectiveFrom);
+            if (upload.startNow) form.append("start_now", "true");
+            if (upload.reason) form.append("reason", upload.reason);
             return form;
           },
         }),

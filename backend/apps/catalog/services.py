@@ -1,16 +1,20 @@
-"""Catalog services: dated price list versions, effective prices and coverage lookup.
+"""Catalog services: price list versions, effective prices and coverage lookup.
 
 FEATURES 5.1-5.8, invariant 6. Every rule comes from ``domain.pricing`` and
 ``domain.coverage``; this module loads rows, calls the rule and stores the result.
 
-* A price list version is a complete, dated snapshot of prices. The version that prices a
-  line is the one effective on the invoice approval date (``effective_version``).
-* New versions start tomorrow or later on a free date (no backdating, and no second version
-  for a day that already has one effective: either would change which prices were effective
-  on a day whose invoices are already frozen). Only a list with nothing effective yet may
-  start today.
-* A bulk percentage update creates a NEW dated version from the version effective on that
-  date; the old version is never edited.
+* A price list version is a complete snapshot of prices from ``starts_at`` on. The version
+  that prices a line is the one effective at the invoice's approval moment
+  (``effective_version``).
+* A new version starts with a future day that is still free (``effective_from``), or at once
+  (``start_now`` with a ``reason``; ADR 0031). "Now" is always this server's clock, read after
+  the price list is locked, so it is later than the approval of every invoice the list has
+  priced: no version ever starts in the past. Only a list with nothing effective yet may be
+  dated today.
+* A bulk percentage update creates a NEW version from the one effective at its start; the old
+  version is never edited.
+* Invoice approval holds its price lists for share (``lock_lists_for_pricing``) before it
+  reads the clock, and a new start holds the list for update: one waits for the other.
 * Only versions that have not started yet may have their prices edited.
 * ``resolve_coverage`` picks the most specific active coverage rule of a payer for a service
   (service, then service kind, then the payer default) and reports exclusions.
@@ -21,8 +25,9 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 import pghistory
 from django.db import connection, transaction
@@ -60,10 +65,12 @@ __all__ = [
     "effective_price",
     "effective_prices",
     "effective_version",
+    "lock_lists_for_pricing",
     "lock_versions_for_pricing",
     "price_list_for",
     "resolve_coverage",
     "set_prices",
+    "start_version_now",
     "version_prices",
 ]
 
@@ -115,15 +122,31 @@ def price_list_for(payer: Payer | None) -> PriceList:
 
 def _versions(price_list: PriceList) -> list[pricing.PriceVersion]:
     return [
-        pricing.PriceVersion(v.pk, v.effective_from)
-        for v in PriceListVersion.objects.filter(price_list=price_list).only("id", "effective_from")
+        pricing.PriceVersion(v.pk, v.starts_at)
+        for v in PriceListVersion.objects.filter(price_list=price_list).only("id", "starts_at")
     ]
 
 
-def effective_version(price_list: PriceList, on: date) -> PriceListVersion:
-    """The version of ``price_list`` effective on ``on`` (``NO_EFFECTIVE_PRICE_LIST``)."""
-    chosen = pricing.effective_version(_versions(price_list), on)
+def effective_version(price_list: PriceList, at: datetime) -> PriceListVersion:
+    """The version of ``price_list`` effective at ``at`` (``NO_EFFECTIVE_PRICE_LIST``)."""
+    chosen = pricing.effective_version(_versions(price_list), at)
     return PriceListVersion.objects.get(pk=chosen.version_id)
+
+
+def lock_lists_for_pricing(list_ids: Collection[int]) -> None:
+    """``FOR SHARE`` the price lists an invoice approval prices from (invariant 6, ADR 0031).
+
+    Call it before reading the approval moment. A version that starts at once locks its list
+    ``FOR NO KEY UPDATE`` before reading its own moment (the ``version_guard`` trigger takes
+    the same lock), so either the version commits first and the approval, whose moment is
+    then later, prices from it; or the approval commits first and the version starts later.
+    """
+    ids = sorted(set(list_ids))
+    if ids:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id FROM catalog_pricelist WHERE id = ANY(%s) ORDER BY id FOR SHARE", [ids]
+            )
 
 
 def lock_versions_for_pricing(version_ids: Collection[int]) -> None:
@@ -148,36 +171,40 @@ def version_prices(version: PriceListVersion) -> dict[int, Decimal]:
 
 
 def effective_price(
-    service: Service, *, on: date, payer: Payer | None = None, price_list: PriceList | None = None
+    service: Service,
+    *,
+    at: datetime,
+    payer: Payer | None = None,
+    price_list: PriceList | None = None,
 ) -> EffectivePrice:
-    """Unit price of ``service`` on ``on`` from the payer's list (or ``price_list``).
+    """Unit price of ``service`` at ``at`` from the payer's list (or ``price_list``).
 
     Raises:
         DomainError: ``NO_EFFECTIVE_PRICE_LIST``, ``PRICE_NOT_FOUND``.
     """
-    return effective_prices([service], on=on, payer=payer, price_list=price_list)[service.pk]
+    return effective_prices([service], at=at, payer=payer, price_list=price_list)[service.pk]
 
 
 def effective_prices(
     services: Iterable[Service],
     *,
-    on: date,
+    at: datetime,
     payer: Payer | None = None,
     price_list: PriceList | None = None,
 ) -> dict[int, EffectivePrice]:
     """Batch form of :func:`effective_price`, keyed by service id."""
     plist = price_list or price_list_for(payer)
-    version = effective_version(plist, on)
+    version = effective_version(plist, at)
     wanted = {s.pk for s in services}
     prices: dict[pricing.ItemKey, Decimal] = {}
     for service_id, price in PriceItem.objects.filter(
         version=version, service_id__in=wanted
     ).values_list("service_id", "unit_price"):
         prices[service_id] = price
-    domain_version = pricing.PriceVersion(version.pk, version.effective_from, prices)
+    domain_version = pricing.PriceVersion(version.pk, version.starts_at, prices)
     out: dict[int, EffectivePrice] = {}
     for service_id in sorted(wanted):
-        price = pricing.unit_price([domain_version], service_id, on)
+        price = pricing.unit_price([domain_version], service_id, at)
         out[service_id] = EffectivePrice(plist, version, price)
     return out
 
@@ -189,55 +216,111 @@ def _check_services(service_ids: Collection[int]) -> None:
         raise DomainError("SERVICE_UNKNOWN", "Unknown services in the price list", services=unknown)
 
 
-def _check_new_version(
-    plist: PriceList, effective_from: date, today: date, *, priced: bool = True
-) -> None:
-    """Whether ``plist`` may take a new version from ``effective_from``: the one rule set
-    shared by :func:`create_version` and :func:`preview_bulk_update`.
+def _require_one_start(effective_from: date | None, start_now: bool) -> None:
+    """A version is dated or starts at once. A missing date never means "now": repricing at
+    once is always asked for explicitly."""
+    if start_now == (effective_from is not None):
+        raise DomainError(
+            "PRICE_VERSION_START_REQUIRED", "Give the day the prices start, or start them now"
+        )
+
+
+def _new_start(
+    plist: PriceList,
+    now: datetime,
+    *,
+    effective_from: date | None,
+    start_now: bool,
+    reason: str,
+    priced: bool = True,
+) -> datetime:
+    """When a new version of ``plist`` would start: the one rule set shared by
+    :func:`create_version`, :func:`start_version_now` and :func:`preview_bulk_update`.
 
     Raises:
-        DomainError: ``PRICE_LIST_INACTIVE``, ``PRICE_VERSION_BACKDATED``,
-            ``PRICE_VERSION_DATE_TAKEN``, ``PRICE_VERSION_EMPTY``.
+        DomainError: ``PRICE_LIST_INACTIVE``, ``PRICE_VERSION_START_REQUIRED``,
+            ``REASON_REQUIRED``, ``PRICE_VERSION_BACKDATED``, ``PRICE_VERSION_DATE_TAKEN``,
+            ``PRICE_VERSION_EMPTY``.
     """
     if not plist.active:
         raise DomainError("PRICE_LIST_INACTIVE", "The price list is inactive")
-    pricing.validate_new_version(_versions(plist), effective_from, today, priced=priced)
+    _require_one_start(effective_from, start_now)
+    tz = timezone.get_current_timezone()
+    if effective_from is None:
+        return pricing.start_now(_versions(plist), now, tz, reason=reason, priced=priced)
+    return pricing.start_on(_versions(plist), effective_from, now, tz, priced=priced)
+
+
+def _base_moment(effective_from: date | None, now: datetime) -> datetime:
+    """The moment whose effective version a new version is built from: its own start."""
+    if effective_from is None:
+        return now
+    return pricing.day_start(effective_from, timezone.get_current_timezone())
+
+
+def _start_fields(starts_at: datetime, *, now: bool, reason: str, actor: User) -> dict[str, Any]:
+    """The stored start, with who and why when it is at once (invariant 4)."""
+    return {
+        "starts_at": starts_at,
+        "effective_from": timezone.localdate(starts_at),
+        "start_reason": reason.strip()[:300] if now else "",
+        "started_by": actor if now else None,
+    }
+
+
+def _audit_reason(start_now: bool, reason: str) -> str:
+    return f"price change effective now: {reason.strip()[:300]}" if start_now else ""
 
 
 def create_version(
     price_list: PriceList,
     *,
-    effective_from: date,
     prices: Mapping[int, Decimal],
     actor: User,
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
     note: str = "",
     based_on: PriceListVersion | None = None,
     percent_change: Decimal | None = None,
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> PriceListVersion:
-    """Create a complete dated version of ``price_list`` (FEATURES 5.2).
+    """Create a complete version of ``price_list`` (FEATURES 5.2).
+
+    It starts with the day ``effective_from``, or at once with ``start_now`` and a
+    ``reason``. ``now`` replaces the server's clock in tests and in calls that already hold
+    the list lock; it never comes from a request.
 
     Raises:
-        DomainError: ``PRICE_VERSION_BACKDATED``, ``PRICE_VERSION_DATE_TAKEN``,
-            ``INVALID_PRICE``, ``SERVICE_UNKNOWN``, ``PRICE_LIST_INACTIVE``.
+        DomainError: ``PRICE_VERSION_START_REQUIRED``, ``REASON_REQUIRED``,
+            ``PRICE_VERSION_BACKDATED``, ``PRICE_VERSION_DATE_TAKEN``,
+            ``PRICE_VERSION_EMPTY``, ``INVALID_PRICE``, ``SERVICE_UNKNOWN``,
+            ``PRICE_LIST_INACTIVE``.
     """
     # Validates every price (non-negative, at most 2 decimals) before touching the database.
     # (a comprehension, not dict(): mapping key types are invariant for the type checker)
-    snapshot = pricing.PriceVersion(0, effective_from, {sid: p for sid, p in prices.items()})  # noqa: C416
-    with transaction.atomic(), pghistory.context(user=actor.pk, reason="price list version"):
-        # One writer per list at a time, so two versions can never take the same date.
+    snapshot = pricing.PriceVersion(0, timezone.now(), {sid: p for sid, p in prices.items()})  # noqa: C416
+    audit = _audit_reason(start_now, reason) or "price list version"
+    with transaction.atomic(), pghistory.context(user=actor.pk, reason=audit):
+        # One writer per list at a time, so two versions can never take the same start; and no
+        # approval is pricing from the list, so a start "now" is after every one of them.
         plist = PriceList.objects.select_for_update(no_key=True).get(pk=price_list.pk)
-        _check_new_version(
-            plist, effective_from, today or timezone.localdate(), priced=bool(snapshot.prices)
+        starts_at = _new_start(
+            plist,
+            now or timezone.now(),
+            effective_from=effective_from,
+            start_now=start_now,
+            reason=reason,
+            priced=bool(snapshot.prices),
         )
         _check_services([int(sid) for sid in snapshot.prices])
         version = PriceListVersion.objects.create(
             price_list=plist,
-            effective_from=effective_from,
             based_on=based_on,
             percent_change=percent_change,
             note=note[:300],
             created_by=actor,
+            **_start_fields(starts_at, now=start_now, reason=reason, actor=actor),
         )
         PriceItem.objects.bulk_create(
             [
@@ -251,22 +334,31 @@ def create_version(
 def derive_version(
     price_list: PriceList,
     *,
-    effective_from: date,
     actor: User,
     changes: Mapping[int, Decimal | None],
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
     note: str = "",
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> PriceListVersion:
-    """A new version copying the one effective on ``effective_from`` with ``changes`` applied.
+    """A new version copying the one effective at its start with ``changes`` applied.
 
     ``changes`` maps service id to its new price, or None to drop the service from the list.
     A list without any version yet starts from an empty snapshot. The base is read under the
     price list lock, so two derivations on one list never build on a stale base.
+
+    Raises:
+        DomainError: the errors of :func:`create_version`.
     """
+    _require_one_start(effective_from, start_now)
     with transaction.atomic():
         PriceList.objects.select_for_update(no_key=True).get(pk=price_list.pk)
+        moment = now or timezone.now()
         try:
-            base: PriceListVersion | None = effective_version(price_list, effective_from)
+            base: PriceListVersion | None = effective_version(
+                price_list, _base_moment(effective_from, moment)
+            )
         except DomainError as exc:
             if exc.code != "NO_EFFECTIVE_PRICE_LIST":
                 raise
@@ -280,11 +372,13 @@ def derive_version(
         return create_version(
             price_list,
             effective_from=effective_from,
+            start_now=start_now,
+            reason=reason,
             prices=prices,
             actor=actor,
             note=note,
             based_on=base,
-            today=today,
+            now=moment,
         )
 
 
@@ -292,54 +386,111 @@ def bulk_percentage_update(
     price_list: PriceList,
     *,
     percent: Decimal | int,
-    effective_from: date,
     actor: User,
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
+    base_version_id: int | None = None,
     step: Decimal = CENT,
     mode: pricing.RoundMode = pricing.RoundMode.HALF_UP,
     service_ids: Collection[int] | None = None,
     kinds: Collection[str] | None = None,
     note: str = "",
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> PriceListVersion:
-    """New dated version: prices of the version effective on ``effective_from`` scaled by
-    ``percent`` and rounded to ``step`` (FEATURES 5.2). The base version is untouched.
+    """New version: prices of the version effective at its start scaled by ``percent`` and
+    rounded to ``step`` (FEATURES 5.2). The base version is untouched.
 
     ``service_ids`` and/or ``kinds`` restrict the change; other prices are copied as they are.
+    ``base_version_id`` is the version the user previewed the change on: a percentage applied
+    twice compounds, so another base is refused.
 
     Raises:
-        DomainError: ``NO_EFFECTIVE_PRICE_LIST`` (nothing to base it on), ``INVALID_PERCENT``,
-            ``INVALID_ROUNDING_STEP``, ``PRICE_NOT_FOUND`` (a chosen service is not on the list),
-            and the errors of :func:`create_version`.
+        DomainError: ``NO_EFFECTIVE_PRICE_LIST`` (nothing to base it on),
+            ``PRICE_BASE_CHANGED``, ``INVALID_PERCENT``, ``INVALID_ROUNDING_STEP``,
+            ``PRICE_NOT_FOUND`` (a chosen service is not on the list), and the errors of
+            :func:`create_version`.
     """
     if isinstance(percent, bool) or not isinstance(percent, Decimal | int):
         raise DomainError("INVALID_PERCENT", "Percent must be a number", percent=str(percent))
+    _require_one_start(effective_from, start_now)
     with transaction.atomic():
         # The base is read under the price list lock (concurrent updates never build on a
         # base that an earlier one is about to supersede).
         PriceList.objects.select_for_update(no_key=True).get(pk=price_list.pk)
-        base = effective_version(price_list, effective_from)
+        moment = now or timezone.now()
+        base = effective_version(price_list, _base_moment(effective_from, moment))
+        if base_version_id is not None and base.pk != base_version_id:
+            raise _base_changed()
         base_prices = version_prices(base)
-        only: set[int] | None = None
-        if service_ids is not None:
-            only = set(service_ids)
-        if kinds is not None:
-            by_kind = set(
-                Service.objects.filter(pk__in=base_prices.keys(), kind__in=list(kinds)).values_list(
-                    "pk", flat=True
-                )
-            )
-            only = by_kind if only is None else only & by_kind
-        rule = pricing.RoundingRule(step, mode)
-        new_prices = pricing.bulk_percentage_update(base_prices, percent, rule, only=only)
+        new_prices = pricing.bulk_percentage_update(
+            base_prices,
+            percent,
+            pricing.RoundingRule(step, mode),
+            only=_bulk_scope(base_prices, service_ids, kinds),
+        )
         return create_version(
             price_list,
             effective_from=effective_from,
+            start_now=start_now,
+            reason=reason,
             prices=new_prices,
             actor=actor,
             note=note,
             based_on=base,
             percent_change=Decimal(percent).quantize(CENT),
-            today=today,
+            now=moment,
+        )
+
+
+def _base_changed() -> DomainError:
+    return DomainError(
+        "PRICE_BASE_CHANGED", "The prices changed since the preview; preview the update again"
+    )
+
+
+def start_version_now(
+    version: PriceListVersion | int, *, actor: User, reason: str, now: datetime | None = None
+) -> PriceListVersion:
+    """Put a planned version into effect at once instead of on its day (ADR 0031).
+
+    This is how prices edited one by one take effect today: they are prepared in a version
+    that has not started, then started.
+
+    Raises:
+        DomainError: ``PRICE_VERSION_LOCKED`` (already effective), ``REASON_REQUIRED``,
+            ``PRICE_VERSION_EMPTY``, ``PRICE_LIST_INACTIVE``.
+    """
+    pk = version if isinstance(version, int) else version.pk
+    with (
+        transaction.atomic(),
+        pghistory.context(user=actor.pk, reason=_audit_reason(True, reason)),
+    ):
+        list_id = PriceListVersion.objects.values_list("price_list_id", flat=True).get(pk=pk)
+        plist = PriceList.objects.select_for_update(no_key=True).get(pk=list_id)
+        locked = PriceListVersion.objects.select_for_update().get(pk=pk)
+        moment = now or timezone.now()
+        _require_not_started(locked, moment)
+        starts_at = _new_start(
+            plist,
+            moment,
+            effective_from=None,
+            start_now=True,
+            reason=reason,
+            priced=locked.items.exists(),
+        )
+        for name, value in _start_fields(starts_at, now=True, reason=reason, actor=actor).items():
+            setattr(locked, name, value)
+        locked.save(update_fields=["starts_at", "effective_from", "start_reason", "started_by"])
+    return locked
+
+
+def _require_not_started(version: PriceListVersion, now: datetime) -> None:
+    if version.starts_at <= now:
+        raise DomainError(
+            "PRICE_VERSION_LOCKED",
+            "A version that is already effective cannot change; create a new version",
+            effective_from=version.effective_from.isoformat(),
         )
 
 
@@ -348,26 +499,20 @@ def set_prices(
     prices: Mapping[int, Decimal | None],
     *,
     actor: User,
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> PriceListVersion:
     """Edit prices of a version that has not started yet (None removes a service).
 
     Raises:
-        DomainError: ``PRICE_VERSION_LOCKED`` once the version is effective (today or
-            earlier): its prices may already be frozen on invoices. Create a new version.
+        DomainError: ``PRICE_VERSION_LOCKED`` once the version is effective: its prices may
+            already be frozen on invoices. Create a new version.
     """
-    on = today or timezone.localdate()
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="price edit"):
         locked = PriceListVersion.objects.select_for_update().get(pk=version.pk)
-        if locked.effective_from <= on:
-            raise DomainError(
-                "PRICE_VERSION_LOCKED",
-                "A version that is already effective cannot change; create a new version",
-                effective_from=locked.effective_from.isoformat(),
-            )
+        _require_not_started(locked, now or timezone.now())
         to_set = {sid: p for sid, p in prices.items() if p is not None}
         # Validates every price (non-negative, at most 2 decimals).
-        pricing.PriceVersion(locked.pk, locked.effective_from, {k: v for k, v in to_set.items()})  # noqa: C416
+        pricing.PriceVersion(locked.pk, locked.starts_at, {k: v for k, v in to_set.items()})  # noqa: C416
         _check_services(to_set.keys())
         removed = [sid for sid, p in prices.items() if p is None]
         if removed:
@@ -641,13 +786,18 @@ class VersionRow:
         """Prices change only before the version starts (ADR 0006 (o))."""
         return self.status == VersionStatus.SCHEDULED
 
+    @property
+    def started_at_once(self) -> bool:
+        """Started within a day, by someone, for a reason (ADR 0031)."""
+        return self.version.started_by_id is not None
+
 
 @dataclass(frozen=True, slots=True)
 class PriceListRow:
     price_list: PriceList
     versions: tuple[VersionRow, ...]
     payer_codes: tuple[str, ...]
-    today: date
+    now: datetime
 
     @property
     def current(self) -> VersionRow | None:
@@ -655,25 +805,25 @@ class PriceListRow:
 
     @property
     def can_start_today(self) -> bool:
-        """A new version may start today (nothing is effective yet; ADR 0006)."""
+        """A new version may be dated today (nothing is effective yet; ADR 0006)."""
         return pricing.can_start_today(
-            (pricing.PriceVersion(v.version.pk, v.version.effective_from) for v in self.versions),
-            self.today,
+            (pricing.PriceVersion(v.version.pk, v.version.starts_at) for v in self.versions),
+            self.now,
         )
 
     @property
     def next_scheduled(self) -> VersionRow | None:
         scheduled = [v for v in self.versions if v.status == VersionStatus.SCHEDULED]
-        return min(scheduled, key=lambda v: v.version.effective_from) if scheduled else None
+        return min(scheduled, key=lambda v: v.version.starts_at) if scheduled else None
 
 
-def _timeline(versions: Iterable[PriceListVersion], today: date) -> tuple[VersionRow, ...]:
-    ordered = sorted(versions, key=lambda v: (v.effective_from, v.pk), reverse=True)
-    started = [v for v in ordered if v.effective_from <= today]
+def _timeline(versions: Iterable[PriceListVersion], now: datetime) -> tuple[VersionRow, ...]:
+    ordered = sorted(versions, key=lambda v: (v.starts_at, v.pk), reverse=True)
+    started = [v for v in ordered if v.starts_at <= now]
     current_pk = started[0].pk if started else None
     rows = []
     for v in ordered:
-        if v.effective_from > today:
+        if v.starts_at > now:
             status = VersionStatus.SCHEDULED
         elif v.pk == current_pk:
             status = VersionStatus.CURRENT
@@ -684,16 +834,16 @@ def _timeline(versions: Iterable[PriceListVersion], today: date) -> tuple[Versio
 
 
 def _versions_qs() -> QuerySet[PriceListVersion]:
-    return PriceListVersion.objects.select_related("based_on", "created_by").annotate(
+    return PriceListVersion.objects.select_related("based_on", "created_by", "started_by").annotate(
         item_count=Count("items")
     )
 
 
 def list_price_lists(
-    *, active: bool | None = None, today: date | None = None
+    *, active: bool | None = None, now: datetime | None = None
 ) -> list[PriceListRow]:
     """Every price list with its version timeline (current and next scheduled version)."""
-    on = today or timezone.localdate()
+    moment = now or timezone.now()
     qs = PriceList.objects.prefetch_related(
         Prefetch("versions", queryset=_versions_qs()),
         Prefetch("payers", queryset=Payer.objects.order_by("code")),
@@ -703,22 +853,22 @@ def list_price_lists(
     return [
         PriceListRow(
             price_list=plist,
-            versions=_timeline(plist.versions.all(), on),
+            versions=_timeline(plist.versions.all(), moment),
             payer_codes=tuple(p.code for p in plist.payers.all()),
-            today=on,
+            now=moment,
         )
         for plist in qs
     ]
 
 
-def get_price_list(price_list_id: int, *, today: date | None = None) -> PriceListRow:
-    on = today or timezone.localdate()
+def get_price_list(price_list_id: int, *, now: datetime | None = None) -> PriceListRow:
+    moment = now or timezone.now()
     plist = PriceList.objects.get(pk=price_list_id)
     return PriceListRow(
         price_list=plist,
-        versions=_timeline(_versions_qs().filter(price_list=plist), on),
+        versions=_timeline(_versions_qs().filter(price_list=plist), moment),
         payer_codes=tuple(plist.payers.order_by("code").values_list("code", flat=True)),
-        today=on,
+        now=moment,
     )
 
 
@@ -770,36 +920,47 @@ def add_version(
     actor: User,
     price_list_id: int,
     *,
-    effective_from: date,
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
     copy_from_id: int | None = None,
     note: str = "",
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> PriceListVersion:
-    """A new dated version of the list (FEATURES 5.2), editable until it starts.
+    """A new version of the list (FEATURES 5.2): dated, and editable until it starts, or
+    effective at once with a reason.
 
     It starts as a copy of ``copy_from_id`` (a version of this or another list, e.g. to put
     a new payer list live today with the cash prices) or, by default, of the version
-    effective on ``effective_from`` (empty when the list has none yet).
+    effective at its start (empty when the list has none yet).
 
     Raises:
-        DomainError: ``PRICE_VERSION_BACKDATED``, ``PRICE_VERSION_DATE_TAKEN``,
-            ``PRICE_VERSION_EMPTY`` (a first version starting today without prices),
-            ``PRICE_LIST_INACTIVE``.
+        DomainError: the errors of :func:`create_version`; ``PRICE_VERSION_EMPTY`` is a
+            version in effect at once without prices.
     """
     plist = PriceList.objects.get(pk=price_list_id)
     if copy_from_id is None:
         return derive_version(
-            plist, effective_from=effective_from, actor=actor, changes={}, note=note, today=today
+            plist,
+            effective_from=effective_from,
+            start_now=start_now,
+            reason=reason,
+            actor=actor,
+            changes={},
+            note=note,
+            now=now,
         )
     source = PriceListVersion.objects.get(pk=copy_from_id)
     return create_version(
         plist,
         effective_from=effective_from,
+        start_now=start_now,
+        reason=reason,
         prices=version_prices(source),
         actor=actor,
         note=note,
         based_on=source,
-        today=today,
+        now=now,
     )
 
 
@@ -825,10 +986,10 @@ def version_items(
     return qs.order_by("service__kind", "service__sort_order", "service__code")
 
 
-def get_version(version_id: int, *, today: date | None = None) -> VersionRow:
+def get_version(version_id: int, *, now: datetime | None = None) -> VersionRow:
     version = PriceListVersion.objects.get(pk=version_id)
     timeline = _timeline(
-        _versions_qs().filter(price_list_id=version.price_list_id), today or timezone.localdate()
+        _versions_qs().filter(price_list_id=version.price_list_id), now or timezone.now()
     )
     return next(r for r in timeline if r.version.pk == version_id)
 
@@ -838,7 +999,7 @@ def edit_version_prices(
     version_id: int,
     prices: Mapping[int, Decimal | None],
     *,
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> VersionRow:
     """Set (or with None remove) prices of a version that has not started yet.
 
@@ -846,26 +1007,31 @@ def edit_version_prices(
         DomainError: ``PRICE_VERSION_LOCKED``, ``INVALID_PRICE``, ``SERVICE_UNKNOWN``.
     """
     version = PriceListVersion.objects.get(pk=version_id)
-    set_prices(version, prices, actor=actor, today=today)
-    return get_version(version_id, today=today)
+    set_prices(version, prices, actor=actor, now=now)
+    return get_version(version_id, now=now)
+
+
+def put_version_into_effect(actor: User, version_id: int, *, reason: str) -> VersionRow:
+    """Start a planned version now (:func:`start_version_now`), as the timeline shows it."""
+    start_version_now(version_id, actor=actor, reason=reason)
+    return get_version(version_id)
 
 
 def withdraw_version(
-    actor: User, version_id: int, *, reason: str, today: date | None = None
+    actor: User, version_id: int, *, reason: str, now: datetime | None = None
 ) -> PriceListRow:
     """Remove a version that has not started yet (a mistaken date or bulk update).
 
     The delete is audited with ``reason`` (pghistory keeps the version and its prices).
 
     Raises:
-        DomainError: ``REASON_REQUIRED``, ``PRICE_VERSION_LOCKED`` (effective today or
-            earlier: its prices may be frozen on invoices), ``PRICE_VERSION_IN_USE`` (a later
+        DomainError: ``REASON_REQUIRED``, ``PRICE_VERSION_LOCKED`` (already
+            effective: its prices may be frozen on invoices), ``PRICE_VERSION_IN_USE`` (a later
             version or an invoice line refers to it).
     """
     text = (reason or "").strip()
     if not text:
         raise DomainError("REASON_REQUIRED", "A reason is required to withdraw a price version")
-    on = today or timezone.localdate()
     with (
         transaction.atomic(),
         pghistory.context(user=actor.pk, reason=f"withdraw price version: {text[:400]}"),
@@ -875,12 +1041,7 @@ def withdraw_version(
         )
         PriceList.objects.select_for_update(no_key=True).get(pk=list_id)
         locked = PriceListVersion.objects.select_for_update().get(pk=version_id)
-        if locked.effective_from <= on:
-            raise DomainError(
-                "PRICE_VERSION_LOCKED",
-                "A version that is already effective cannot change; create a new version",
-                effective_from=locked.effective_from.isoformat(),
-            )
+        _require_not_started(locked, now or timezone.now())
         if PriceListVersion.objects.filter(based_on=locked).exists():
             raise DomainError(
                 "PRICE_VERSION_IN_USE", "A later version is based on this one; withdraw it first"
@@ -892,7 +1053,7 @@ def withdraw_version(
             raise DomainError(
                 "PRICE_VERSION_IN_USE", "Other records refer to this price list version"
             ) from None
-    return get_price_list(list_id, today=on)
+    return get_price_list(list_id, now=now)
 
 
 @dataclass(frozen=True, slots=True)
@@ -910,6 +1071,7 @@ class BulkPreviewRow:
 class BulkPreview:
     base: VersionRow
     effective_from: date
+    start_now: bool
     percent: Decimal
     rows: tuple[BulkPreviewRow, ...]
 
@@ -922,27 +1084,36 @@ def preview_bulk_update(
     price_list_id: int,
     *,
     percent: Decimal,
-    effective_from: date,
+    effective_from: date | None = None,
+    start_now: bool = False,
     step: Decimal = CENT,
     mode: pricing.RoundMode = pricing.RoundMode.HALF_UP,
     service_ids: Collection[int] | None = None,
     kinds: Collection[str] | None = None,
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> BulkPreview:
     """Before and after prices of a bulk percentage update, without saving anything.
 
     Uses the same base version, rounding and date rules as :func:`bulk_percentage_update`,
-    so the preview shows exactly the version that applying it would create.
+    so the preview shows exactly the version that applying it would create. Applying it now
+    sends the preview's ``base`` back, and is refused if another version started meanwhile.
 
     Raises:
-        DomainError: ``PRICE_LIST_INACTIVE``, ``PRICE_VERSION_BACKDATED``,
+        DomainError: ``PRICE_LIST_INACTIVE``, ``PRICE_VERSION_START_REQUIRED``,
+            ``PRICE_VERSION_BACKDATED``,
             ``PRICE_VERSION_DATE_TAKEN``, ``NO_EFFECTIVE_PRICE_LIST``, ``INVALID_PERCENT``,
             ``INVALID_ROUNDING_STEP``, ``PRICE_NOT_FOUND``.
     """
-    on = today or timezone.localdate()
+    moment = now or timezone.now()
     plist = PriceList.objects.get(pk=price_list_id)
-    _check_new_version(plist, effective_from, on)
-    base = effective_version(plist, effective_from)
+    starts_at = _new_start(
+        plist,
+        moment,
+        effective_from=effective_from,
+        start_now=start_now,
+        reason="preview",  # asked for when the update is applied
+    )
+    base = effective_version(plist, starts_at)
     base_prices = version_prices(base)
     only = _bulk_scope(base_prices, service_ids, kinds)
     new_prices = pricing.bulk_percentage_update(
@@ -958,8 +1129,9 @@ def preview_bulk_update(
         key=lambda r: (r.service.kind, r.service.sort_order, r.service.code),
     )
     return BulkPreview(
-        base=get_version(base.pk, today=on),
-        effective_from=effective_from,
+        base=get_version(base.pk, now=moment),
+        effective_from=timezone.localdate(starts_at),
+        start_now=start_now,
         percent=Decimal(percent).quantize(CENT),
         rows=tuple(rows),
     )
@@ -986,28 +1158,41 @@ def apply_bulk_update(
     price_list_id: int,
     *,
     percent: Decimal,
-    effective_from: date,
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
+    base_version_id: int | None = None,
     step: Decimal = CENT,
     mode: pricing.RoundMode = pricing.RoundMode.HALF_UP,
     service_ids: Collection[int] | None = None,
     kinds: Collection[str] | None = None,
     note: str = "",
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> VersionRow:
-    """Create the new dated version a preview showed (:func:`bulk_percentage_update`)."""
+    """Create the new version a preview showed (:func:`bulk_percentage_update`).
+
+    A change effective now must name the version it was previewed on: sent twice (a double
+    click, a retry after a lost answer, two managers), the second would raise the raised
+    prices again. A dated change is protected by its date (``PRICE_VERSION_DATE_TAKEN``).
+    """
+    if start_now and base_version_id is None:
+        raise _base_changed()
     version = bulk_percentage_update(
         PriceList.objects.get(pk=price_list_id),
         percent=percent,
         effective_from=effective_from,
+        start_now=start_now,
+        reason=reason,
+        base_version_id=base_version_id,
         actor=actor,
         step=step,
         mode=mode,
         service_ids=service_ids,
         kinds=kinds,
         note=note,
-        today=today,
+        now=now,
     )
-    return get_version(version.pk, today=today)
+    return get_version(version.pk, now=now)
 
 
 # --- Payers, coverage rules and exclusions (FEATURES 5.5-5.8, 11.1) ------------------------
@@ -1065,8 +1250,8 @@ _PAYER_FIELDS = {
 }
 
 
-def _check_list_effective(plist: PriceList, today: date) -> None:
-    """An active payer prices from a list with a version in effect today, or every invoice
+def _check_list_effective(plist: PriceList, now: datetime) -> None:
+    """An active payer prices from a list with a version in effect now, or every invoice
     for its patients would fail with ``NO_EFFECTIVE_PRICE_LIST`` (ADR 0006).
 
     Raises:
@@ -1074,12 +1259,12 @@ def _check_list_effective(plist: PriceList, today: date) -> None:
             ``details.starts`` when a version is scheduled).
     """
     versions = _versions(plist)
-    if any(v.effective_from <= today for v in versions):
+    if any(v.starts_at <= now for v in versions):
         return
-    upcoming = min((v.effective_from for v in versions), default=None)
+    upcoming = min((v.starts_at for v in versions), default=None)
     details: dict[str, object] = {"price_list": plist.code}
     if upcoming is not None:
-        details["starts"] = upcoming.isoformat()
+        details["starts"] = timezone.localdate(upcoming).isoformat()
     raise DomainError(
         "PRICE_LIST_NOT_EFFECTIVE",
         "The price list has no version in effect today; add one before assigning it",
@@ -1103,7 +1288,7 @@ def _apply_payer_fields(payer: Payer, fields: Mapping[str, object]) -> None:
         and payer.active
         and payer.price_list is not None
     ):
-        _check_list_effective(payer.price_list, timezone.localdate())
+        _check_list_effective(payer.price_list, timezone.now())
     if payer.kind not in PayerKind.values:
         raise DomainError("PAYER_KIND_UNKNOWN", "Unknown payer kind", kind=payer.kind)
     if payer.claim_period not in ClaimPeriod.values:

@@ -258,9 +258,9 @@
   "PRICE_LIST_INACTIVE": "This price list is inactive.",
   "SERVICE_UNKNOWN": "Some services in the price list are not in the service catalog.",
   "PRICE_VERSION_LOCKED": "This price list version has been in effect since {{effective_from, bidi}} and cannot be changed. Create a new version.",
-  "PRICE_VERSION_BACKDATED": "A new price list version can start tomorrow at the earliest.",
+  "PRICE_VERSION_BACKDATED": "Prices never change in the past. Start the version tomorrow or later, or start it now.",
   "PRICE_VERSION_DATE_TAKEN": "Another version of this price list already starts on {{effective_from, bidi}}. Choose another date.",
-  "PRICE_VERSION_EMPTY": "A version that starts today needs prices. Copy the prices of another list, or start it tomorrow.",
+  "PRICE_VERSION_EMPTY": "A version that takes effect now or today needs prices. Copy the prices of another list, or start it tomorrow.",
   "PRICE_LIST_NOT_EFFECTIVE": "This price list has no version in effect today, so its payer's invoices could not be priced. Add a version that starts today first.",
   "PRICE_VERSION_IN_USE": "Another version is based on this one. Withdraw the later version first.",
   "INVALID_PRICE": "The price is not valid. Enter an amount of zero or more with at most two decimal places.",
@@ -496,5 +496,8 @@
   "IDEMPOTENCY_KEY_REQUIRED": "The request is missing its retry key. Reload the page and try again.",
   "IDEMPOTENCY_MISMATCH": "This request was already sent with different details. Reload the page and try again.",
   "GUEST_INVALID_CREDENTIALS": "The booking reference or PIN is not right.",
-  "NOT_A_GUEST_BOOKING": "Only a current guest booking has a reference and PIN."
+  "NOT_A_GUEST_BOOKING": "Only a current guest booking has a reference and PIN.",
+  "INVOICE_TOTAL_CHANGED": "The total changed since this invoice was shown: the patient was to pay {{seen, bidi}} and now pays {{current, bidi}}. Tell the patient the new total, then approve again.",
+  "PRICE_BASE_CHANGED": "The prices changed after you previewed this update. Preview it again before applying it.",
+  "PRICE_VERSION_START_REQUIRED": "Choose when the prices start: on a date, or now."
 }

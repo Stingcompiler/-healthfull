@@ -173,7 +173,7 @@ def test_price_list_versions_and_item_editing(client: ApiClient, today: Any) -> 
     assert v1["based_on_id"] == cash.pk
     # Payers on the list are priced today.
     assert cat.version_prices(
-        cat.effective_version(PriceList.objects.get(pk=plist["id"]), today)
+        cat.effective_version(PriceList.objects.get(pk=plist["id"]), timezone.now())
     ) == {s1.pk: Decimal("90.00")}
     _error(
         _put(
@@ -271,7 +271,6 @@ def _seed_list(admin: User, today: Any, prices: dict[Any, str]) -> PriceList:
         effective_from=today,
         prices={s.pk: Decimal(p) for s, p in prices.items()},
         actor=admin,
-        today=today,
     )
     return plist
 
@@ -281,7 +280,7 @@ def test_bulk_preview_matches_apply_and_creates_new_dated_version(
 ) -> None:
     lab, drug = b.service(kind="lab"), b.service(kind="drug")
     plist = _seed_list(admin, today, {lab: "15000.00", drug: "333.00"})
-    base = cat.effective_version(plist, today)
+    base = cat.effective_version(plist, timezone.now())
     start = today + timedelta(days=7)
     body = {"percent": "10", "effective_from": start.isoformat()}
 
@@ -436,7 +435,7 @@ def test_withdraw_a_scheduled_version_only(
 ) -> None:
     lab = b.service(kind="lab")
     plist = _seed_list(admin, today, {lab: "100.00"})
-    current = cat.effective_version(plist, today)
+    current = cat.effective_version(plist, timezone.now())
     url = f"/api/catalog/price-lists/{plist.pk}/bulk-update"
     mistake = client.post(
         url, {"percent": "100", "effective_from": (today + timedelta(days=1)).isoformat()}
@@ -455,7 +454,7 @@ def test_withdraw_a_scheduled_version_only(
     )
     # A later version based on it blocks the withdrawal until that one goes first.
     later = cat.derive_version(
-        plist, effective_from=today + timedelta(days=9), actor=admin, changes={}, today=today
+        plist, effective_from=today + timedelta(days=9), actor=admin, changes={}
     )
     assert later.based_on_id == mistake["id"]
     _error(
@@ -484,7 +483,7 @@ def test_withdraw_a_scheduled_version_only(
         409,
         "PRICE_VERSION_LOCKED",
     )
-    assert cat.effective_version(plist, today).pk == current.pk
+    assert cat.effective_version(plist, timezone.now()).pk == current.pk
 
 
 def test_payer_needs_a_price_list_in_effect(client: ApiClient, today: Any) -> None:
@@ -674,7 +673,7 @@ def test_effective_version_prices_are_read_only(admin: User, today: Any) -> None
 
     version = b.price_version()  # effective since 2020
     with pytest.raises(DomainError) as exc:
-        cat.edit_version_prices(admin, version.pk, {b.service().pk: Decimal("1.00")}, today=today)
+        cat.edit_version_prices(admin, version.pk, {b.service().pk: Decimal("1.00")})
     assert exc.value.code == "PRICE_VERSION_LOCKED"
 
 
@@ -709,6 +708,12 @@ def test_catalog_api_surface_is_pinned() -> None:
             set_prices,
         ),
         ("GET", "/versions/{version_id}", "catalog_get_price_version", prices),
+        (
+            "POST",
+            "/versions/{version_id}/start-now",
+            "catalog_start_price_version_now",
+            "catalog.manage_prices",
+        ),
         (
             "POST",
             "/versions/{version_id}/withdraw",

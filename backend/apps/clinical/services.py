@@ -1529,7 +1529,7 @@ def reassign_patient(source: Patient, target: Patient, *, actor: User) -> int:
 
 @dataclass(frozen=True, slots=True)
 class EstimatedCost:
-    """What the patient would pay for an order today (FEATURES 3.8): an estimate only."""
+    """What the patient would pay for an order now (FEATURES 3.8): an estimate only."""
 
     service_id: int
     quantity: int
@@ -1539,7 +1539,7 @@ class EstimatedCost:
 def estimated_cost(
     visit: Visit, items: Sequence[tuple[Service, int]], *, actor: User
 ) -> list[EstimatedCost]:
-    """The patient's estimated share of ``items`` at today's prices and the visit's coverage.
+    """The patient's estimated share of ``items`` at the current prices and the visit's coverage.
 
     Shown to a doctor only when the center enables it (``Policy.show_estimated_cost``) and
     the doctor holds ``clinical.view_estimated_cost`` (FEATURES 3.8); doctors otherwise
@@ -1553,9 +1553,8 @@ def estimated_cost(
     if not Policy.load().show_estimated_cost:
         raise DomainError("ESTIMATED_COST_DISABLED", "The center does not show estimated costs")
     require_permission(actor, "clinical.view_estimated_cost")
-    on = timezone.localdate()
     payer = visit.payer
-    prices = catalog.effective_prices([svc for svc, _ in items], on=on, payer=payer)
+    prices = catalog.effective_prices([svc for svc, _ in items], at=timezone.now(), payer=payer)
     out = []
     for svc, quantity in items:
         if isinstance(quantity, bool) or int(quantity) < 1:

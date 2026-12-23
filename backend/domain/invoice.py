@@ -1,8 +1,8 @@
 """Invoices, credit notes and the patient position of an invoice (ARCHITECTURE 4.5, 4.6).
 
 * Lines come only from the visit's unbilled service lines; there are no free-amount lines.
-* At approval each line freezes the unit price of the price-list version effective that day
-  (invariant 6), the quantity, gross, discount, payer and the payer/patient split
+* At approval each line freezes the unit price of the price-list version effective at that
+  moment (invariant 6), the quantity, gross, discount, payer and the payer/patient split
   (:mod:`domain.coverage`). An approved invoice never changes (invariant 2).
 * Corrections are credit note lines linked to the original line. A credit line credits a
   number of units of one invoice line. Partial credits use cumulative rounding so that each
@@ -18,6 +18,7 @@
   money does not drift onto the invoice's other lines.
 
 Error codes: ``INVOICE_NOT_DRAFT``, ``INVOICE_FROZEN``, ``INVOICE_EMPTY``,
+``INVOICE_TOTAL_CHANGED``,
 ``DUPLICATE_LINE``, ``INVALID_QUANTITY``, ``COVERAGE_WITHOUT_PAYER``,
 ``INVALID_INVOICE_LINE``, ``UNKNOWN_INVOICE_LINE``, ``CREDIT_EXCEEDS_LINE``,
 ``REBILL_EXCEEDS_PAYER_SHARE``, ``ALLOCATION_NEGATIVE``, plus those of
@@ -29,7 +30,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime
 from decimal import Decimal, localcontext
 from enum import StrEnum
 
@@ -59,6 +60,7 @@ __all__ = [
     "invoice_totals",
     "payer_totals",
     "require_editable",
+    "require_seen_total",
     "void",
 ]
 
@@ -157,8 +159,10 @@ class InvoiceLineDraft:
             )
 
 
-def build_invoice_lines(lines: Sequence[BillableLine], on: date) -> tuple[InvoiceLineDraft, ...]:
-    """Freeze billable service lines into invoice lines priced as of ``on``.
+def build_invoice_lines(
+    lines: Sequence[BillableLine], at: datetime
+) -> tuple[InvoiceLineDraft, ...]:
+    """Freeze billable service lines into invoice lines priced as of the moment ``at``.
 
     Positions are 1-based in the given order (the order money is applied in).
     """
@@ -182,8 +186,8 @@ def build_invoice_lines(lines: Sequence[BillableLine], on: date) -> tuple[Invoic
                 service_line_id=line.service_line_id,
             )
         ref = check_preapproval(line.coverage, line.preapproval_ref, excluded=line.excluded)
-        version = effective_version(line.price_versions, on)
-        price = unit_price(line.price_versions, line.item, on)
+        version = effective_version(line.price_versions, at)
+        price = unit_price(line.price_versions, line.item, at)
         split = split_line(price * quantity, line.discount, line.coverage, excluded=line.excluded)
         # Validates the service-line edge (unbilled, not cancelled) before anything is frozen.
         invoice_service_line(line.status, patient_due=split.patient_share)
@@ -223,6 +227,25 @@ def invoice_totals(lines: Iterable[InvoiceLineDraft | CreditLineDraft]) -> Invoi
         payer += ln.payer_share
         patient += ln.patient_share
     return InvoiceTotals(gross=gross, discount=discount, payer_share=payer, patient_share=patient)
+
+
+def require_seen_total(seen: Decimal, current: Decimal) -> None:
+    """The patient total being approved is the one the cashier saw and told the patient.
+
+    Approval prices the lines again (invariant 6), so a price change between the draft and its
+    approval can move the total. The patient is never charged a total nobody told them: the
+    approval is refused and the cashier approves the new total knowingly (ADR 0031).
+
+    Raises:
+        DomainError: ``INVOICE_TOTAL_CHANGED`` (``seen``, ``current``).
+    """
+    if seen != current:
+        raise DomainError(
+            "INVOICE_TOTAL_CHANGED",
+            "Prices changed since the draft was shown; check the new total",
+            seen=str(q(seen)),
+            current=str(q(current)),
+        )
 
 
 def payer_totals(lines: Iterable[InvoiceLineDraft | CreditLineDraft]) -> dict[int, Decimal]:

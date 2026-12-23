@@ -115,9 +115,9 @@ def list_rows(request: HttpRequest, job_id: int, params: Query[RowParams]) -> di
     summary="Import the valid rows (and, if asked, the possible duplicates)",
     description=(
         "Every kind goes through its module's services (patients registered, items created "
-        "and opening stock posted as a goods receipt, prices put into the version that has "
-        "not started). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and for prices the "
-        "catalog's refusals (PRICE_VERSION_LOCKED, ...)."
+        "and opening stock posted as a goods receipt, prices put into a version that has "
+        "not started or that starts now). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and "
+        "for prices the catalog's refusals (PRICE_VERSION_LOCKED, ...)."
     ),
 )
 @require_perm("imports.run")
@@ -175,10 +175,12 @@ def get_template(
         "Excel (.xlsx) or CSV, first sheet, header row in Arabic or English, at most 2,000 "
         "rows and 5 MB. Formulas are refused (FORMULA_NOT_ALLOWED on the row), never run. "
         "items: optional store (default store code of batch rows). prices: price_list (code) "
-        "and effective_from (a date after today). 409 IMPORT_KIND_UNKNOWN, "
+        "and either effective_from (a date after today) or start_now=true with a reason (the "
+        "prices take effect when the import is confirmed). 409 IMPORT_KIND_UNKNOWN, "
         "IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_HEADERS_MISSING, IMPORT_NO_ROWS, "
         "IMPORT_TOO_MANY_ROWS, IMPORT_OPTION_REQUIRED, IMPORT_OPTION_INVALID, STORE_UNKNOWN, "
-        "PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED."
+        "PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED, "
+        "PRICE_VERSION_START_REQUIRED, REASON_REQUIRED."
     ),
 )
 @require_perm("imports.run")
@@ -189,14 +191,22 @@ def preview_job(
     store: Form[str] = "",
     price_list: Form[str] = "",
     effective_from: Form[str] = "",
+    start_now: Form[bool] = False,
+    reason: Form[str] = "",
 ) -> Status[ImportJob]:
-    options = {"store": store, "price_list": price_list, "effective_from": effective_from}
+    options = {
+        "store": store[:40],
+        "price_list": price_list[:40],
+        "effective_from": effective_from[:40],
+        "start_now": "true" if start_now else "",
+        "reason": reason[:300],
+    }
     job = services.preview(
         kind,
         filename=file.name or "import",
         content=_upload(file),
         actor=_actor(request),
-        options={k: v[:40] for k, v in options.items() if v},
+        options={k: v for k, v in options.items() if v},
     )
     return Status(201, job)
 

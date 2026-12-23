@@ -1,4 +1,4 @@
-"""Catalog admin. Price list versions that are effective (today or earlier) are read-only:
+"""Catalog admin. Price list versions that are effective are read-only:
 prices change only through a new dated version (``apps.catalog.services``, invariant 6).
 """
 
@@ -45,7 +45,7 @@ class PriceListAdmin(admin.ModelAdmin[PriceList]):
 
 
 def _effective(version: PriceListVersion | None) -> bool:
-    return version is not None and version.effective_from <= timezone.localdate()
+    return version is not None and version.starts_at <= timezone.now()
 
 
 class PriceItemInline(admin.TabularInline[PriceItem, PriceListVersion]):
@@ -67,10 +67,12 @@ class PriceItemInline(admin.TabularInline[PriceItem, PriceListVersion]):
 class PriceListVersionAdmin(admin.ModelAdmin[PriceListVersion]):
     """Versions are created by the catalog services; effective ones are read-only here."""
 
-    list_display = ("price_list", "effective_from", "percent_change", "created_by", "created_at")
+    list_display = ("price_list", "starts_at", "percent_change", "created_by", "created_at")
     list_filter = ("price_list",)
     date_hierarchy = "effective_from"
     raw_id_fields = ("based_on", "created_by")
+    #: The start follows effective_from (the guard trigger); only the services start one now.
+    readonly_fields = ("starts_at", "start_reason", "started_by")
     inlines = (PriceItemInline,)
 
     def has_add_permission(self, request: HttpRequest) -> bool:

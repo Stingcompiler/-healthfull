@@ -961,9 +961,8 @@ def sale_customers(q: str) -> list[dict[str, Any]]:
     ]
 
 
-def sale_services(q: str | None, *, today: date | None = None) -> list[dict[str, Any]]:
-    """Drugs and consumables for sale with today's cash price and on-hand (FEATURES 5.12)."""
-    on = today or timezone.localdate()
+def sale_services(q: str | None) -> list[dict[str, Any]]:
+    """Drugs and consumables for sale with the current cash price and on-hand (FEATURES 5.12)."""
     qs = Service.objects.filter(kind__in=ps.DISPENSABLE_KINDS, active=True).order_by("code")
     term = (q or "").strip()
     if term:
@@ -978,9 +977,9 @@ def sale_services(q: str | None, *, today: date | None = None) -> list[dict[str,
         ).distinct()
     services: Sequence[Service] = list(qs[:PICKER_LIMIT])
     try:
-        version = catalog.effective_version(catalog.default_price_list(), on)
+        version = catalog.effective_version(catalog.default_price_list(), timezone.now())
         prices = catalog.version_prices(version)
-    except DomainError:  # no cash list effective today: nothing has a price
+    except DomainError:  # no cash list in effect: nothing has a price
         prices = {}
     stock_items = {it.service_id: it for it in Item.objects.filter(service__in=services)}
     totals = dict(

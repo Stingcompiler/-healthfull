@@ -291,14 +291,14 @@ def test_approval_freezes_numbers_posts_and_moves_lines(doctor, cashier) -> None
         InvoiceLine.objects.filter(invoice=inv).update(unit_price=D("1.00"))
 
 
-def test_price_is_frozen_from_the_version_effective_on_approval_day(doctor, cashier) -> None:
+def test_price_is_frozen_from_the_version_effective_at_approval(doctor, cashier) -> None:
     """Invariant 6: a draft made before a price change is approved at the new price."""
     svc = fin.priced("lab", "100.00")
     today = timezone.localdate()
     fin.set_price(svc, "999.00", on=today + timedelta(days=1))  # not effective yet
     visit = fin.visit()
     fin.order(visit, doctor, svc)
-    draft = billing.create_draft_invoice(visit, cashier, on=today - timedelta(days=1))
+    draft = billing.create_draft_invoice(visit, cashier, at=timezone.now() - timedelta(days=1))
     fin.set_price(svc, "130.00", on=today)  # effective from today
     assert draft.lines.get().unit_price == D("100.00")
     inv = billing.approve_invoice(draft, actor=cashier)

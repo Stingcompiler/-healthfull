@@ -23,6 +23,7 @@ from django.db import models
 from django.db.models import F, Q
 
 from apps.core.db import (
+    CENTER_TIME_ZONE,
     append_only,
     choice_check,
     cost_field,
@@ -33,11 +34,6 @@ from apps.core.db import (
     track_history,
     truncate_guard,
 )
-
-#: The center's time zone as a literal, so the expiry trigger's SQL (and its migration) never
-#: depends on the settings of the machine that generates it. A test keeps it equal to
-#: ``settings.TIME_ZONE``.
-CENTER_TIME_ZONE = "Africa/Khartoum"
 
 
 @track_history()

@@ -4,8 +4,10 @@ Every rule comes from ``domain.invoice``, ``domain.coverage`` and ``domain.prici
 module loads rows, locks them, calls the rule, stores the result and posts the ledger.
 
 * A draft invoice is built only from the visit's unbilled, open service lines (no free
-  amounts). Draft lines show the prices of today; they are priced again, then frozen, at
-  approval from the price list version effective on the approval date (invariant 6).
+  amounts). Draft lines show the prices of the moment they were priced; they are priced
+  again, then frozen, at approval from the price list version effective at that moment
+  (invariant 6). An approval whose patient total is not the one the cashier saw is refused
+  (``INVOICE_TOTAL_CHANGED``, ADR 0031).
 * Coverage per line: the line's payer, its most specific coverage rule, exclusions, and the
   patient's percent override (``apps.catalog.services.resolve_coverage``). Payer share is
   computed; ``patient_share = gross - discount - payer_share``.
@@ -23,7 +25,8 @@ module loads rows, locks them, calls the rule, stores the result and posts the l
   (``CLAIM_LINE_LOCKED``): it is resolved through the claim.
 
 Locks: every operation takes the patient row first (``apps.orders.services.lock_patient``),
-then the invoice, then credit notes and service lines.
+then the invoice, then credit notes and service lines; an approval then holds its price
+lists and their versions for share.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ import importlib
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from types import ModuleType
 from typing import Any
@@ -44,7 +47,7 @@ from django.utils import timezone
 
 from apps.billing.models import CreditNote, CreditNoteLine, DocumentStatus, Invoice, InvoiceLine
 from apps.catalog import services as catalog
-from apps.catalog.models import ServiceKind
+from apps.catalog.models import PriceList, ServiceKind
 from apps.claims.models import ClaimLine, ClaimStatus, Resolution
 from apps.core.models import Policy, ReasonCode, User
 from apps.core.services import next_number, require_permission, resolve_reason
@@ -80,6 +83,7 @@ __all__ = [
     "open_invoices",
     "refresh_settlement",
     "remove_draft_line",
+    "reprice_draft",
     "set_preapproval_ref",
     "unbilled_lines",
     "void_draft",
@@ -134,10 +138,11 @@ def _require_draft(invoice: Invoice) -> None:
 
 @dataclass(slots=True)
 class _Pricer:
-    """Prices and coverage of draft lines as of one date (one price list read per list)."""
+    """Prices and coverage of draft lines at one moment (one price list read per list)."""
 
     visit: Visit
-    on: date
+    at: datetime
+    lists: Mapping[int, PriceList]
     versions: dict[int, list[pricing.PriceVersion]]
     approving: bool = False
 
@@ -150,10 +155,10 @@ class _Pricer:
         records it on the draft); approval enforces it (FEATURES 5.8).
         """
         payer = sl.payer
-        plist = catalog.price_list_for(payer)
+        plist = self.lists[sl.pk]
         versions = self.versions.get(plist.pk)
         if versions is None:
-            version = catalog.effective_version(plist, self.on)
+            version = catalog.effective_version(plist, self.at)
             if self.approving:
                 # A concurrent price edit waits for this approval (and is then refused by
                 # the version guard), or commits first and is priced here (invariant 6).
@@ -161,14 +166,16 @@ class _Pricer:
             prices: dict[pricing.ItemKey, Decimal] = {}
             for service_id, price in catalog.version_prices(version).items():
                 prices[service_id] = price
-            versions = [pricing.PriceVersion(version.pk, version.effective_from, prices)]
+            versions = [pricing.PriceVersion(version.pk, version.starts_at, prices)]
             self.versions[plist.pk] = versions
         rule: dc.CoverageRule | None = None
         rule_id: int | None = None
         excluded = False
         if payer is not None:
             if self.approving:
-                dc.require_contract(payer.contract_start, payer.contract_end, self.on)
+                dc.require_contract(
+                    payer.contract_start, payer.contract_end, timezone.localdate(self.at)
+                )
             cov = self.visit.coverage
             override = (
                 cov.patient_percent_override
@@ -213,17 +220,31 @@ def _lock_service_lines(ids: Iterable[int]) -> dict[int, ServiceLine]:
     return {sl.pk: sl for sl in rows}
 
 
+def _price_lists(service_lines: Mapping[int, ServiceLine]) -> dict[int, PriceList]:
+    """The price list of each line: its payer's list, or the cash list."""
+    by_payer: dict[int | None, PriceList] = {}
+    for sl in service_lines.values():
+        if sl.payer_id not in by_payer:
+            by_payer[sl.payer_id] = catalog.price_list_for(sl.payer)
+    return {sid: by_payer[sl.payer_id] for sid, sl in service_lines.items()}
+
+
 def _price_lines(
     invoice: Invoice,
     lines: Sequence[InvoiceLine],
     service_lines: Mapping[int, ServiceLine],
-    on: date,
+    at: datetime,
     *,
+    lists: Mapping[int, PriceList] | None = None,
     enforce_preapproval: bool = False,
 ) -> list[di.InvoiceLineDraft]:
-    """Price ``lines`` (in order) as of ``on`` and write the amounts onto them (not saved)."""
+    """Price ``lines`` (in order) as of ``at`` and write the amounts onto them (not saved).
+
+    ``lists`` are the price lists already chosen (and locked) by an approval, by service line.
+    """
     visit = Visit.objects.select_related("coverage").get(pk=invoice.visit_id)
-    pricer = _Pricer(visit, on, {}, approving=enforce_preapproval)
+    chosen = lists if lists is not None else _price_lists(service_lines)
+    pricer = _Pricer(visit, at, chosen, {}, approving=enforce_preapproval)
     billables: list[di.BillableLine] = []
     rule_ids: list[int | None] = []
     refs: list[str] = []
@@ -237,16 +258,16 @@ def _price_lines(
         rule_ids.append(rule_id)
         refs.append(ref)
     if any(il.discount_percent is not None for il in lines):
-        # A percent discount is a share of the patient part on the pricing day: derive the
-        # amount from that day's price and coverage (FEATURES 5.9, invariant 6).
-        bases = di.build_invoice_lines(billables, on)
+        # A percent discount is a share of the patient part at the pricing moment: derive the
+        # amount from that moment's price and coverage (FEATURES 5.9, invariant 6).
+        bases = di.build_invoice_lines(billables, at)
         billables = [
             replace(b, discount=dc.percent_discount(d.gross - d.payer_share, il.discount_percent))
             if il.discount_percent is not None
             else b
             for il, b, d in zip(lines, billables, bases, strict=True)
         ]
-    drafts = di.build_invoice_lines(billables, on)
+    drafts = di.build_invoice_lines(billables, at)
     for il, billable, d, rule_id, ref in zip(lines, billables, drafts, rule_ids, refs, strict=True):
         il.quantity = Decimal(d.quantity)
         il.unit_price = d.unit_price
@@ -291,7 +312,7 @@ _DISCOUNT_FIELDS = ["discount_percent", "discount_reason", "discount_note", "dis
 
 
 def _reprice_draft(
-    invoice: Invoice, on: date | None = None, lines: Sequence[InvoiceLine] | None = None
+    invoice: Invoice, lines: Sequence[InvoiceLine] | None = None
 ) -> list[InvoiceLine]:
     """Price every line of a locked draft again; store lines and header totals.
 
@@ -300,7 +321,7 @@ def _reprice_draft(
     """
     rows = list(lines) if lines is not None else list(invoice.lines.order_by("line_no"))
     service_lines = _lock_service_lines(il.service_line_id for il in rows)
-    drafts = _price_lines(invoice, rows, service_lines, on or timezone.localdate()) if rows else []
+    drafts = _price_lines(invoice, rows, service_lines, timezone.now()) if rows else []
     for il in rows:
         il.save(update_fields=[*_PRICED_FIELDS, *_DISCOUNT_FIELDS])
     _set_totals(invoice, di.invoice_totals(drafts))
@@ -335,11 +356,11 @@ def create_draft_invoice(
     actor: User,
     *,
     line_ids: Sequence[int] | None = None,
-    on: date | None = None,
+    at: datetime | None = None,
 ) -> Invoice:
     """A draft invoice from the visit's unbilled lines (all of them when ``line_ids`` is None).
 
-    Lines are priced as of ``on`` (default today) for display; approval prices them again.
+    Lines are priced as of ``at`` (default now) for display; approval prices them again.
 
     Raises:
         DomainError: ``VISIT_CANCELLED``, ``INVOICE_EMPTY``, ``LINE_NOT_ON_VISIT``,
@@ -387,10 +408,10 @@ def create_draft_invoice(
             )
             for n, sid in enumerate(wanted, start=1)
         ]
-        on = on or timezone.localdate()
-        drafts = _price_lines(invoice, lines, service_lines, on)
+        at = at or timezone.now()
+        drafts = _price_lines(invoice, lines, service_lines, at)
         if _follow_up_discount(locked_visit, lines, drafts, service_lines, actor):
-            drafts = _price_lines(invoice, lines, service_lines, on)
+            drafts = _price_lines(invoice, lines, service_lines, at)
         for il in lines:
             il.save()
         _set_totals(invoice, di.invoice_totals(drafts))
@@ -421,7 +442,7 @@ def _follow_up_discount(
             continue
         amount = dc.percent_discount(d.gross - d.payer_share, percent)
         if amount > 0:
-            # Kept as a percent: approval derives the amount from that day's price.
+            # Kept as a percent: approval derives the amount from the price it freezes.
             il.discount = amount
             il.discount_percent = percent
             il.discount_reason = reason
@@ -548,7 +569,7 @@ def _discount_amount(
 
     A percent discount is rounded down (``domain.coverage.percent_discount``) so it never
     exceeds the percent, and the percent is kept: approval re-derives the amount from the
-    price effective that day.
+    price effective at that moment.
     """
     if (amount is None) == (percent is None):
         raise DomainError("DISCOUNT_AMOUNT_OR_PERCENT", "Give either an amount or a percent")
@@ -664,7 +685,7 @@ def apply_invoice_discount(
 
 
 def _patient_before_discount(invoice: Invoice, il: InvoiceLine) -> Decimal:
-    """The line's patient share with no discount, at today's prices and coverage."""
+    """The line's patient share with no discount, at the current prices and coverage."""
     probe = InvoiceLine(
         invoice=invoice,
         line_no=il.line_no,
@@ -673,7 +694,7 @@ def _patient_before_discount(invoice: Invoice, il: InvoiceLine) -> Decimal:
         discount=ZERO,
     )
     service_lines = _lock_service_lines([il.service_line_id])
-    (draft,) = _price_lines(invoice, [probe], service_lines, timezone.localdate())
+    (draft,) = _price_lines(invoice, [probe], service_lines, timezone.now())
     return draft.gross - draft.payer_share
 
 
@@ -719,7 +740,7 @@ def _set_discount(
 def _recheck_discounts(
     lines: Sequence[InvoiceLine], drafts: Sequence[di.InvoiceLineDraft], at: datetime
 ) -> None:
-    """Amount discounts are checked again at approval against the prices of that day.
+    """Amount discounts are checked again at approval against the prices it freezes.
 
     Approval prices every line again (invariant 6). A discount given as an amount stays the
     same amount, so a lower price (or a higher payer share) can turn it into a larger share
@@ -767,34 +788,48 @@ def _revenue_lines(
     ]
 
 
-def approve_invoice(invoice: Invoice, *, actor: User) -> Invoice:
+def approve_invoice(invoice: Invoice, *, actor: User, seen_total: Decimal | None = None) -> Invoice:
     """Freeze, number and post a draft invoice (invariants 2 and 6, FEATURES 5.4, 5.10).
 
-    Every line is priced again from the version effective today, frozen, and its service
-    line moves to invoiced (settled when the patient share is zero).
+    Every line is priced again from the version effective at this moment, frozen, and its
+    service line moves to invoiced (settled when the patient share is zero). ``approved_at``
+    is that moment: it is read once the price lists are locked, so no version can start
+    between the pricing and the approval (ADR 0031).
+
+    ``seen_total`` is the patient total the cashier approves. The desk always passes it; it
+    is omitted only by seeds and tests, where nobody told a patient a price.
 
     Raises:
-        DomainError: ``INVOICE_NOT_DRAFT``, ``INVOICE_FROZEN``, ``INVOICE_EMPTY``,
+        DomainError: ``INVOICE_TOTAL_CHANGED`` (the approval would freeze another patient
+            total than ``seen_total``; nothing is changed, see :func:`reprice_draft`),
+            ``INVOICE_NOT_DRAFT``, ``INVOICE_FROZEN``, ``INVOICE_EMPTY``,
             ``LINE_NOT_BILLABLE``, ``LINE_CANCELLED``, ``NO_EFFECTIVE_PRICE_LIST``,
             ``PRICE_NOT_FOUND``, ``PREAPPROVAL_REQUIRED``, ``DISCOUNT_EXCEEDS_PATIENT_SHARE``,
             ``DISCOUNT_LIMIT_EXCEEDED`` (an amount discount is above its approver's limit at
-            the day's prices), ``PAYER_CONTRACT_EXPIRED``.
+            the current prices), ``PAYER_CONTRACT_EXPIRED``.
     """
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="approve invoice"):
         locked = _lock_invoice(invoice)
         new_status = di.approve(di.InvoiceStatus(locked.status))
-        today = timezone.localdate()
-        now = timezone.now()
         lines = list(locked.lines.order_by("line_no"))
         if not lines:
             raise DomainError("INVOICE_EMPTY", "An invoice needs at least one line")
         service_lines = _lock_service_lines(il.service_line_id for il in lines)
-        drafts = _price_lines(locked, lines, service_lines, today, enforce_preapproval=True)
+        lists = _price_lists(service_lines)
+        catalog.lock_lists_for_pricing([plist.pk for plist in lists.values()])
+        now = timezone.now()  # the approval moment: after the lock, see its docstring
+        today = timezone.localdate(now)
+        drafts = _price_lines(
+            locked, lines, service_lines, now, lists=lists, enforce_preapproval=True
+        )
+        totals = di.invoice_totals(drafts)
+        if seen_total is not None:
+            di.require_seen_total(seen_total, totals.patient_share)
         _recheck_discounts(lines, drafts, now)
         for il in lines:
             il.frozen = True
             il.save(update_fields=[*_PRICED_FIELDS, "frozen"])
-        _set_totals(locked, di.invoice_totals(drafts))
+        _set_totals(locked, totals)
         locked.status = str(new_status)
         locked.number = next_number("INV", on=today)
         locked.priced_on = today
@@ -827,6 +862,15 @@ def approve_invoice(invoice: Invoice, *, actor: User) -> Invoice:
             actor=actor,
             shift_id=_acting_shift_id(actor),
         )
+    return locked
+
+
+def reprice_draft(invoice: Invoice, *, actor: User) -> Invoice:
+    """Bring a draft's lines and totals to the current prices, so the cashier sees them."""
+    with transaction.atomic(), pghistory.context(user=actor.pk, reason="prices changed"):
+        locked = _lock_invoice(invoice)
+        _require_draft(locked)
+        _reprice_draft(locked)
     return locked
 
 

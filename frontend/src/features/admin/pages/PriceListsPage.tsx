@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
 import { SelectField, TextField } from "@/components/form";
 import { ChevronNext } from "@/components/icons";
@@ -18,7 +17,7 @@ import { vmsg } from "@/lib/validation";
 import { useCreatePriceList, usePriceLists } from "../api";
 import { AdminPage, QueryState } from "../components/AdminPage";
 import { ActiveBadge, Code, FormDialog } from "../components/FormDialog";
-import { useLocalName } from "../hooks";
+import { useLocalName, useVersionStart } from "../hooks";
 import type { PriceListOut } from "../types";
 
 const schema = z.object({
@@ -79,6 +78,7 @@ export function PriceListsPage() {
 function PriceListCard({ list }: { list: PriceListOut }) {
   const { t } = useTranslation("admin");
   const localName = useLocalName();
+  const startOf = useVersionStart();
   const current = list.versions.find((v) => v.id === list.current_version_id);
   const next = list.versions.find((v) => v.id === list.next_version_id);
   return (
@@ -101,13 +101,13 @@ function PriceListCard({ list }: { list: PriceListOut }) {
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted">{t("prices.currentFrom")}</dt>
-        <dd className="text-end text-fg">{current ? <DateText value={current.effective_from} /> : "—"}</dd>
+        <dd className="text-end text-fg">{current ? <span className="tabular">{startOf(current)}</span> : "—"}</dd>
         <dt className="text-muted">{t("prices.nextFrom")}</dt>
         <dd className="text-end text-fg">
           {next ? (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="size-3.5 text-info" aria-hidden="true" />
-              <DateText value={next.effective_from} />
+              <span className="tabular">{startOf(next)}</span>
             </span>
           ) : (
             "—"

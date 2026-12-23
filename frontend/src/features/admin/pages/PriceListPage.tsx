@@ -1,9 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarPlus, CalendarX2, CircleAlert, Lock, Percent, Plus, Save, Tags, Trash2, Undo2 } from "lucide-react";
+import {
+  CalendarPlus,
+  CalendarX2,
+  CircleAlert,
+  Lock,
+  Percent,
+  Plus,
+  Save,
+  Tags,
+  Trash2,
+  Undo2,
+  Zap,
+} from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -11,8 +23,7 @@ import { z } from "zod";
 import { AlertCard } from "@/components/AlertCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DataTable } from "@/components/DataTable";
-import { DateText } from "@/components/DateText";
-import { CheckboxField, SelectField, TextareaField, TextField } from "@/components/form";
+import { CheckboxField, RadioGroupField, SelectField, TextareaField, TextField } from "@/components/form";
 import { ArrowBack } from "@/components/icons";
 import { MoneyText } from "@/components/MoneyText";
 import { SearchInput } from "@/components/SearchInput";
@@ -43,6 +54,7 @@ import {
   usePriceLists,
   useServices,
   useSetPriceItems,
+  useStartVersionNow,
   useWithdrawVersion,
   type PriceItemFilters,
 } from "../api";
@@ -51,7 +63,7 @@ import { ListEmpty } from "../components/ListEmpty";
 import { FilterBar, FilterSelect } from "../components/Filters";
 import { DateField } from "../components/DateField";
 import { Code, FormDialog } from "../components/FormDialog";
-import { useLocalName } from "../hooks";
+import { useLocalName, useVersionStart } from "../hooks";
 import { centerDate } from "../dates";
 import {
   SERVICE_KINDS,
@@ -135,6 +147,7 @@ export function PriceListPage() {
               <VersionItems
                 key={version.id}
                 version={version}
+                list={data}
                 onDirtyChange={setDirty}
                 onWithdrawn={() => {
                   setSelected(null);
@@ -205,6 +218,7 @@ function VersionTimeline({
 }) {
   const { t } = useTranslation("admin");
   const language = useLanguage();
+  const startOf = useVersionStart();
   return (
     <section className="card-surface p-3" aria-labelledby="timeline-title">
       <h2 id="timeline-title" className="px-1 pb-2 text-sm font-semibold text-fg">
@@ -223,14 +237,14 @@ function VersionTimeline({
               onClick={() => {
                 onSelect(v.id);
               }}
-              data-testid={`version-${v.effective_from}`}
+              data-testid={v.started_at_once ? `version-now-${String(v.id)}` : `version-${v.effective_from}`}
               className={cn(
                 "flex w-full flex-col gap-1 rounded-control border px-3 py-2 text-start focus-ring transition-colors",
                 v.id === selected ? "border-primary bg-primary-soft" : "border-border hover:bg-accent",
               )}
             >
               <span className="flex flex-wrap items-center justify-between gap-2">
-                <DateText value={v.effective_from} className="font-semibold text-fg" />
+                <span className="tabular font-semibold text-fg">{startOf(v)}</span>
                 <StatusBadgeFor version={v} />
               </span>
               <span className="flex flex-wrap gap-x-3 text-xs text-muted">
@@ -241,6 +255,7 @@ function VersionTimeline({
                   </span>
                 ) : null}
               </span>
+              {v.start_reason ? <span className="truncate text-xs text-fg-muted">{v.start_reason}</span> : null}
               {v.note ? <span className="truncate text-xs text-fg-muted">{v.note}</span> : null}
             </button>
           </li>
@@ -254,16 +269,20 @@ function VersionTimeline({
 
 function VersionItems({
   version,
+  list,
   onDirtyChange,
   onWithdrawn,
 }: {
   version: VersionOut;
+  list: PriceListOut;
   onDirtyChange: (dirty: boolean) => void;
   onWithdrawn: () => void;
 }) {
   const { t, i18n } = useTranslation(["admin", "errors"]);
   const language = useLanguage();
+  const startOf = useVersionStart();
   const [withdrawing, setWithdrawing] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [filters, setFilters] = useState<PriceItemFilters>({});
   const [searchText, setSearchText] = useState("");
   const items = usePriceItems(version.id, filters);
@@ -373,26 +392,45 @@ function VersionItems({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="items-title" className="flex flex-wrap items-center gap-2 font-semibold text-fg">
-            {t("prices.versionFrom", { date: formatDate(version.effective_from, language) })}
+            {t("prices.versionFrom", { date: startOf(version) })}
             <StatusBadgeFor version={version} />
           </h2>
-          {version.based_on_effective_from ? (
+          {version.started_at_once ? (
+            <p className="text-xs text-muted" data-testid="version-started-now">
+              {t("prices.startedNow", { user: version.started_by, reason: version.start_reason })}
+            </p>
+          ) : null}
+          {version.based_on_starts_at ? (
             <p className="text-xs text-muted">
-              {t("prices.basedOn", { date: formatDate(version.based_on_effective_from, language) })}
+              {t("prices.basedOn", { date: basedOnStart(version, list, startOf, language) })}
             </p>
           ) : null}
         </div>
         {editable ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setWithdrawing(true);
-            }}
-          >
-            <CalendarX2 />
-            {t("prices.withdraw")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              // Unsaved prices would be left out of what takes effect: save or discard them first.
+              disabled={dirty}
+              onClick={() => {
+                setStarting(true);
+              }}
+              data-testid="start-version-now"
+            >
+              <Zap />
+              {t("prices.startNow")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setWithdrawing(true);
+              }}
+            >
+              <CalendarX2 />
+              {t("prices.withdraw")}
+            </Button>
+          </div>
         ) : null}
       </div>
       {!editable ? (
@@ -489,6 +527,15 @@ function VersionItems({
             </Button>
           </div>
         </div>
+      ) : null}
+      {starting ? (
+        <StartNowDialog
+          version={version}
+          list={list}
+          onClose={() => {
+            setStarting(false);
+          }}
+        />
       ) : null}
       {withdrawing ? (
         <WithdrawVersionDialog
@@ -683,6 +730,81 @@ function WithdrawVersionDialog({ version, onClose }: { version: VersionOut; onCl
   );
 }
 
+const startNowSchema = z.object({ reason: z.string().trim().min(1, vmsg("validation.required")).max(300) });
+type StartNowValues = z.infer<typeof startNowSchema>;
+
+/** Put a planned version into effect at once (ADR 0031): what it does is said before it is done. */
+function StartNowDialog({ version, list, onClose }: { version: VersionOut; list: PriceListOut; onClose: () => void }) {
+  const { t } = useTranslation("admin");
+  const startOf = useVersionStart();
+  const start = useStartVersionNow();
+  const form = useForm<StartNowValues>({ resolver: zodResolver(startNowSchema), defaultValues: { reason: "" } });
+  // Prepared from another version than the one in effect: what changed since then is lost.
+  const stale = list.current_version_id !== null && version.based_on_id !== list.current_version_id;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("prices.startNowTitle", { date: startOf(version) })}
+      form={form}
+      error={start.error}
+      submitLabel={t("prices.startNowConfirm")}
+      onSubmit={async (values) => {
+        await start.mutateAsync({ versionId: version.id, reason: values.reason });
+        toast.success(t("prices.startedToast"));
+        onClose();
+      }}
+    >
+      <AlertCard variant="warning" title={t("prices.nowTitle")}>
+        {t("prices.nowText")}
+      </AlertCard>
+      {stale ? (
+        <AlertCard variant="danger" title={t("prices.staleBaseTitle")}>
+          {t("prices.staleBase")}
+        </AlertCard>
+      ) : null}
+      <LaterVersionNotice list={list} except={version.id} />
+      <TextareaField
+        control={form.control}
+        name="reason"
+        label={t("prices.nowReason")}
+        description={t("prices.nowReasonHint")}
+        rows={2}
+        maxLength={300}
+        required
+      />
+    </FormDialog>
+  );
+}
+
+/** A version planned before this change still replaces it on its day: say so. */
+function LaterVersionNotice({ list, except }: { list: PriceListOut; except?: number }) {
+  const { t } = useTranslation("admin");
+  const startOf = useVersionStart();
+  const later = list.versions
+    .filter((v) => v.status === "scheduled" && v.id !== except)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  if (!later) return null;
+  return (
+    <AlertCard variant="info" title={t("prices.laterTitle", { date: startOf(later) })}>
+      {t("prices.laterText")}
+    </AlertCard>
+  );
+}
+
+function basedOnStart(
+  version: VersionOut,
+  list: PriceListOut,
+  startOf: (v: VersionOut) => string,
+  language: ReturnType<typeof useLanguage>,
+): string {
+  // Usually a version of the same list, with its time when it started at once.
+  const base = list.versions.find((v) => v.id === version.based_on_id);
+  return base ? startOf(base) : formatDate(version.based_on_effective_from ?? version.effective_from, language);
+}
+
 // --- New version --------------------------------------------------------------------------
 
 const NO_COPY = "__empty__";
@@ -731,7 +853,12 @@ function NewVersionDialog({ list, onClose }: { list: PriceListOut; onClose: (cre
       form={form}
       error={create.error}
       onSubmit={async ({ copy_from, ...values }) => {
-        const body = { ...values, copy_from_id: copy_from === NO_COPY ? null : Number(copy_from) };
+        const body = {
+          ...values,
+          start_now: false,
+          reason: "",
+          copy_from_id: copy_from === NO_COPY ? null : Number(copy_from),
+        };
         const version = await create.mutateAsync({ priceListId: list.id, body });
         toast.success(t("prices.versionCreated"));
         onClose(version.id);
@@ -768,24 +895,38 @@ function NewVersionDialog({ list, onClose }: { list: PriceListOut; onClose: (cre
 
 const STEPS = ["0.01", "1", "5", "10", "50", "100", "500", "1000"] as const;
 
-const bulkSchema = z.object({
-  percent: z
-    .string()
-    .trim()
-    .regex(/^-?\d{1,3}(\.\d{1,2})?$/, vmsg("admin:prices.percentRule")),
-  effective_from: z.string().regex(DATE, vmsg("validation.invalid")),
-  step: z.enum(STEPS),
-  mode: z.enum(["half_up", "up", "down"]),
-  kinds: z.record(z.string(), z.boolean()),
-  note: z.string().max(300),
-});
+const bulkSchema = z
+  .object({
+    percent: z
+      .string()
+      .trim()
+      .regex(/^-?\d{1,3}(\.\d{1,2})?$/, vmsg("admin:prices.percentRule")),
+    start: z.enum(["date", "now"]),
+    effective_from: z.string(),
+    reason: z.string().trim().max(300),
+    step: z.enum(STEPS),
+    mode: z.enum(["half_up", "up", "down"]),
+    kinds: z.record(z.string(), z.boolean()),
+    note: z.string().max(300),
+  })
+  .refine((v) => v.start === "now" || DATE.test(v.effective_from), {
+    path: ["effective_from"],
+    message: vmsg("validation.invalid"),
+  })
+  .refine((v) => v.start === "date" || v.reason !== "", {
+    path: ["reason"],
+    message: vmsg("validation.required"),
+  });
 type BulkValues = z.infer<typeof bulkSchema>;
 
 function toBulkBody(values: BulkValues): BulkUpdateIn {
   const kinds = SERVICE_KINDS.filter((k) => values.kinds[k]);
+  const now = values.start === "now";
   return {
     percent: values.percent,
-    effective_from: values.effective_from,
+    effective_from: now ? null : values.effective_from,
+    start_now: now,
+    reason: now ? values.reason : "",
     step: values.step,
     mode: values.mode,
     kinds: kinds.length > 0 && kinds.length < SERVICE_KINDS.length ? kinds : null,
@@ -804,7 +945,9 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
     resolver: zodResolver(bulkSchema),
     defaultValues: {
       percent: "10",
+      start: "date",
       effective_from: centerDate(1),
+      reason: "",
       step: "0.01",
       mode: "half_up",
       kinds: Object.fromEntries(SERVICE_KINDS.map((k) => [k, false])),
@@ -812,7 +955,10 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
     },
   });
 
+  const start = useWatch({ control: form.control, name: "start" });
+
   if (shown) {
+    const now = shown.result.start_now;
     return (
       <Dialog
         open
@@ -824,7 +970,7 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
           <DialogHeader>
             <DialogTitle>{t("admin:prices.previewTitle")}</DialogTitle>
             <DialogDescription>
-              {t("admin:prices.previewSummary", {
+              {t(now ? "admin:prices.previewSummaryNow" : "admin:prices.previewSummary", {
                 count: shown.result.changed_count,
                 percent: formatPercent(shown.result.percent, language, { signed: true }),
                 date: formatDate(shown.result.effective_from, language),
@@ -836,6 +982,12 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
               {translateError(apply.error)}
             </AlertCard>
           ) : null}
+          {now ? (
+            <AlertCard variant="warning" title={t("admin:prices.nowTitle")}>
+              {t("admin:prices.nowText")}
+            </AlertCard>
+          ) : null}
+          {now ? <LaterVersionNotice list={list} /> : null}
           <BulkPreviewTable preview={shown.result} />
           <DialogFooter>
             <Button
@@ -851,17 +1003,18 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
               data-testid="bulk-apply"
               onClick={() => {
                 apply.mutate(
-                  { priceListId: list.id, body: shown.body },
+                  // The percentage goes on the version previewed, once: never twice on a retry.
+                  { priceListId: list.id, body: { ...shown.body, base_version_id: shown.result.base_version.id } },
                   {
                     onSuccess: (version) => {
-                      toast.success(t("admin:prices.versionCreated"));
+                      toast.success(t(now ? "admin:prices.startedToast" : "admin:prices.versionCreated"));
                       onClose(version.id);
                     },
                   },
                 );
               }}
             >
-              {t("admin:prices.applyBulk")}
+              {t(now ? "admin:prices.applyBulkNow" : "admin:prices.applyBulk")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -887,24 +1040,45 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
         setShown({ body, result });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
+      <TextField
+        control={form.control}
+        name="percent"
+        label={t("admin:prices.percent")}
+        description={t("admin:prices.percentHint")}
+        inputMode="decimal"
+        dir="ltr"
+        required
+      />
+      <RadioGroupField
+        control={form.control}
+        name="start"
+        label={t("admin:prices.startLabel")}
+        options={[
+          { value: "date", label: t("admin:prices.startOnDate") },
+          { value: "now", label: t("admin:prices.startAtOnce") },
+        ]}
+        required
+      />
+      {start === "now" ? (
+        <TextareaField
           control={form.control}
-          name="percent"
-          label={t("admin:prices.percent")}
-          description={t("admin:prices.percentHint")}
-          inputMode="decimal"
-          dir="ltr"
+          name="reason"
+          label={t("admin:prices.nowReason")}
+          description={t("admin:prices.nowReasonHint")}
+          rows={2}
+          maxLength={300}
           required
         />
+      ) : (
         <DateField
           control={form.control}
           name="effective_from"
           label={t("admin:prices.effectiveFrom")}
           min={centerDate(1)}
+          className="sm:max-w-xs"
           required
         />
-      </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
           control={form.control}

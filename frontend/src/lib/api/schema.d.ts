@@ -206,7 +206,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a draft: prices freeze from today's list and the invoice is numbered */
+        /**
+         * Approve a draft: prices freeze from the list in effect and the invoice is numbered
+         * @description `seen_total` is the patient total the cashier sees and tells the patient. 409 INVOICE_TOTAL_CHANGED (details seen, current) when the prices now give another total: the draft is repriced, nothing is approved, and the cashier approves the new total. Without a body the total stored on the draft is used.
+         */
         post: operations["billing_approve_invoice"];
         delete?: never;
         options?: never;
@@ -699,7 +702,7 @@ export interface paths {
         put?: never;
         /**
          * Before and after prices of a bulk percentage update (saves nothing)
-         * @description Same base version, rounding and date rules as bulk-update. 409 PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, NO_EFFECTIVE_PRICE_LIST, INVALID_PERCENT, INVALID_ROUNDING_STEP.
+         * @description Same base version, rounding and date rules as bulk-update. 409 PRICE_VERSION_START_REQUIRED, PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, NO_EFFECTIVE_PRICE_LIST, INVALID_PERCENT, INVALID_ROUNDING_STEP.
          */
         post: operations["catalog_preview_bulk_update"];
         delete?: never;
@@ -718,8 +721,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a new dated version with prices changed by a percentage
-         * @description The base version never changes. Errors as bulk-preview.
+         * Create a new version (dated or now) with prices changed by a percentage
+         * @description The base version never changes. Errors as bulk-preview. With start_now also 409 REASON_REQUIRED, and PRICE_BASE_CHANGED unless base_version_id is the version in effect: the same percentage is never applied twice by a repeated request.
          */
         post: operations["catalog_apply_bulk_update"];
         delete?: never;
@@ -738,8 +741,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a dated version, copying the version effective then (or copy_from_id)
-         * @description Editable until it starts. 409 PRICE_VERSION_BACKDATED (before tomorrow, except a list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_LIST_INACTIVE.
+         * Add a version (dated or now), copying the one effective then (or copy_from_id)
+         * @description A dated version is editable until it starts. start_now takes effect at once, at the server's time, and is read-only. 409 PRICE_VERSION_START_REQUIRED (neither or both), REASON_REQUIRED (start_now), PRICE_VERSION_BACKDATED (before tomorrow, except a list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_VERSION_EMPTY, PRICE_LIST_INACTIVE.
          */
         post: operations["catalog_create_price_version"];
         delete?: never;
@@ -839,6 +842,26 @@ export interface paths {
          */
         put: operations["catalog_set_price_items"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/versions/{version_id}/start-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a planned version into effect at once, with a reason (audited)
+         * @description Approved invoices keep their prices; later approvals use this version. 409 REASON_REQUIRED, PRICE_VERSION_LOCKED (already effective), PRICE_VERSION_EMPTY, PRICE_LIST_INACTIVE.
+         */
+        post: operations["catalog_start_price_version_now"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2733,7 +2756,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a sheet of a kind: validate every row and flag duplicates (nothing saved)
-         * @description Excel (.xlsx) or CSV, first sheet, header row in Arabic or English, at most 2,000 rows and 5 MB. Formulas are refused (FORMULA_NOT_ALLOWED on the row), never run. items: optional store (default store code of batch rows). prices: price_list (code) and effective_from (a date after today). 409 IMPORT_KIND_UNKNOWN, IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_HEADERS_MISSING, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, IMPORT_OPTION_REQUIRED, IMPORT_OPTION_INVALID, STORE_UNKNOWN, PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED.
+         * @description Excel (.xlsx) or CSV, first sheet, header row in Arabic or English, at most 2,000 rows and 5 MB. Formulas are refused (FORMULA_NOT_ALLOWED on the row), never run. items: optional store (default store code of batch rows). prices: price_list (code) and either effective_from (a date after today) or start_now=true with a reason (the prices take effect when the import is confirmed). 409 IMPORT_KIND_UNKNOWN, IMPORT_FILE_INVALID, IMPORT_FILE_TOO_LARGE, IMPORT_HEADERS_MISSING, IMPORT_NO_ROWS, IMPORT_TOO_MANY_ROWS, IMPORT_OPTION_REQUIRED, IMPORT_OPTION_INVALID, STORE_UNKNOWN, PRICE_LIST_UNKNOWN, PRICE_LIST_INACTIVE, PRICE_VERSION_BACKDATED, PRICE_VERSION_START_REQUIRED, REASON_REQUIRED.
          */
         post: operations["imports_preview_job"];
         delete?: never;
@@ -2884,7 +2907,7 @@ export interface paths {
         put?: never;
         /**
          * Import the valid rows (and, if asked, the possible duplicates)
-         * @description Every kind goes through its module's services (patients registered, items created and opening stock posted as a goods receipt, prices put into the version that has not started). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and for prices the catalog's refusals (PRICE_VERSION_LOCKED, ...).
+         * @description Every kind goes through its module's services (patients registered, items created and opening stock posted as a goods receipt, prices put into a version that has not started or that starts now). 409 IMPORT_JOB_CLOSED, IMPORT_NOTHING_TO_IMPORT, and for prices the catalog's refusals (PRICE_VERSION_LOCKED, ...).
          */
         post: operations["imports_confirm_job"];
         delete?: never;
@@ -7485,6 +7508,14 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Seen Total
+             * @description The draft's patient_total as shown to the cashier
+             */
+            seen_total?: string | null;
+        };
         /**
          * ApproverIn
          * @description A supervisor's credentials typed into the cashier's approval dialog (ADR 0009).
@@ -7949,6 +7980,8 @@ export interface components {
             percent: string;
             /** Rows */
             rows: components["schemas"]["BulkPreviewRowOut"][];
+            /** Start Now */
+            start_now: boolean;
         };
         /**
          * BulkPreviewRowOut
@@ -7984,10 +8017,15 @@ export interface components {
         /** BulkUpdateIn */
         BulkUpdateIn: {
             /**
-             * Effective From
-             * Format: date
+             * Base Version Id
+             * @description bulk-update: the previewed base_version.id, required with start_now; another version in effect by then answers 409 PRICE_BASE_CHANGED
              */
-            effective_from: string;
+            base_version_id?: number | null;
+            /**
+             * Effective From
+             * @description A day from tomorrow on (today only for a list's first version)
+             */
+            effective_from?: string | null;
             /**
              * Kinds
              * @description Only these kinds change
@@ -8011,8 +8049,20 @@ export interface components {
              * @example -5.5
              */
             percent: string;
+            /**
+             * Reason
+             * @description Why the prices change now
+             * @default
+             */
+            reason: string;
             /** Service Ids */
             service_ids?: number[] | null;
+            /**
+             * Start Now
+             * @description Take effect at once, at the server's time; needs a reason
+             * @default false
+             */
+            start_now: boolean;
             /**
              * Step
              * @description Round new prices to a multiple of this
@@ -11480,7 +11530,7 @@ export interface components {
             kind: string;
             /**
              * Options
-             * @description items: store; prices: price_list and effective_from
+             * @description items: store; prices: price_list and effective_from, or start_now and reason
              */
             options: {
                 [key: string]: unknown;
@@ -11496,7 +11546,7 @@ export interface components {
             status: "uploaded" | "validated" | "confirmed" | "failed" | "cancelled";
             /**
              * Summary
-             * @description After confirm: skipped, include_duplicates; items: receipts (goods receipt numbers of the opening stock); prices: version_id, price_list, effective_from
+             * @description After confirm: skipped, include_duplicates; items: receipts (goods receipt numbers of the opening stock); prices: version_id, price_list, effective_from, starts_at
              */
             summary: {
                 [key: string]: unknown;
@@ -16563,7 +16613,7 @@ export interface components {
             active: boolean;
             /**
              * Can Start Today
-             * @description A new version may start today (nothing is effective yet)
+             * @description A new version may be dated today (nothing is effective yet)
              */
             can_start_today: boolean;
             /** Code */
@@ -19640,15 +19690,26 @@ export interface components {
             copy_from_id?: number | null;
             /**
              * Effective From
-             * Format: date
-             * @description Tomorrow at the earliest (today for a first)
+             * @description A day from tomorrow on (today only for a list's first version)
              */
-            effective_from: string;
+            effective_from?: string | null;
             /**
              * Note
              * @default
              */
             note: string;
+            /**
+             * Reason
+             * @description Why the prices change now
+             * @default
+             */
+            reason: string;
+            /**
+             * Start Now
+             * @description Take effect at once, at the server's time; needs a reason
+             * @default false
+             */
+            start_now: boolean;
         };
         /** VersionItemParams */
         VersionItemParams: {
@@ -19676,6 +19737,8 @@ export interface components {
             based_on_effective_from: string | null;
             /** Based On Id */
             based_on_id: number | null;
+            /** Based On Starts At */
+            based_on_starts_at: string | null;
             /**
              * Created At
              * Format: date-time
@@ -19691,6 +19754,7 @@ export interface components {
             /**
              * Effective From
              * Format: date
+             * @description The day of starts_at at the center
              */
             effective_from: string;
             /** Id */
@@ -19707,10 +19771,36 @@ export interface components {
             /** Price List Id */
             price_list_id: number;
             /**
+             * Start Reason
+             * @description Why it was started at once, else empty
+             */
+            start_reason: string;
+            /**
+             * Started At Once
+             * @description Put into effect at a chosen moment instead of with a day
+             */
+            started_at_once: boolean;
+            /**
+             * Started By
+             * @description Who started it at once
+             */
+            started_by: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             * @description The moment the prices take effect
+             */
+            starts_at: string;
+            /**
              * Status
              * @enum {string}
              */
             status: "past" | "current" | "scheduled";
+        };
+        /** VersionStartNowIn */
+        VersionStartNowIn: {
+            /** Reason */
+            reason: string;
         };
         /** VersionWithdrawIn */
         VersionWithdrawIn: {
@@ -20753,7 +20843,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"] | null;
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -23520,6 +23614,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PriceChangesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    catalog_start_price_version_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionStartNowIn"];
             };
         };
         responses: {
@@ -31705,6 +31870,16 @@ export interface operations {
                      * @default
                      */
                     price_list?: string;
+                    /**
+                     * Reason
+                     * @default
+                     */
+                    reason?: string;
+                    /**
+                     * Start Now
+                     * @default false
+                     */
+                    start_now?: boolean;
                     /**
                      * Store
                      * @default

@@ -42,6 +42,11 @@ pytestmark = pytest.mark.django_db
 TODAY = timezone.localdate()
 
 
+def expiry(days: int) -> date:
+    """An expiry date ``days`` from today: a fixed one would expire while the suite lives."""
+    return TODAY + timedelta(days=days)
+
+
 # --- fixtures and helpers -------------------------------------------------------------------
 
 
@@ -167,7 +172,7 @@ def test_goods_receipt_creates_batches_and_stock(pharmacist, supplier, store, it
         grn,
         item=item,
         batch_no="LOT2",
-        expiry_date=date(2027, 6, 1),
+        expiry_date=expiry(237),
         quantity=15,
         unit_cost=Decimal("1.20"),
         actor=pharmacist,
@@ -249,12 +254,12 @@ def test_goods_receipt_validation(pharmacist, supplier, store, item) -> None:
 
 
 def test_fefo_dispense_skips_expired_and_empty_batches(pharmacist, store, item) -> None:
-    late = stock(item, store, 5, date(2027, 1, 1))
-    soon = stock(item, store, 5, date(2026, 12, 1))
+    late = stock(item, store, 5, expiry(86))
+    soon = stock(item, store, 5, expiry(55))
     expired = stock(item, store, 100, TODAY - timedelta(days=1))
-    empty = stock(item, store, 0, date(2026, 11, 1))
+    empty = stock(item, store, 0, expiry(25))
     other_store = b.store()
-    stock(item, other_store, 50, date(2026, 10, 30))
+    stock(item, other_store, 50, expiry(20))
     visit = b.visit()
     line = paid_line(visit, item, 20)
 
@@ -341,7 +346,7 @@ def test_dispense_follows_fefo_and_never_goes_negative(pharmacist, batches, want
 
 
 def test_dispense_in_pack_units(pharmacist, store, item) -> None:
-    batch = stock(item, store, 40, date(2027, 1, 1))
+    batch = stock(item, store, 40, expiry(86))
     visit = b.visit()
     line = paid_line(visit, item, 30)
     ps.dispense(
@@ -369,8 +374,8 @@ def test_dispense_in_pack_units(pharmacist, store, item) -> None:
 
 
 def test_split_across_batches_in_pack_units_records_base_units(pharmacist, store, item) -> None:
-    first = stock(item, store, 15, date(2026, 12, 1))
-    stock(item, store, 50, date(2027, 6, 1))
+    first = stock(item, store, 15, expiry(55))
+    stock(item, store, 50, expiry(237))
     visit = b.visit()
     line = paid_line(visit, item, 30)
     ps.dispense(
@@ -389,8 +394,8 @@ def test_split_across_batches_in_pack_units_records_base_units(pharmacist, store
 
 
 def test_batch_override_needs_reason_and_permission(pharmacist, store, item, make_user) -> None:
-    soon = stock(item, store, 10, date(2026, 12, 1))
-    late = stock(item, store, 10, date(2027, 6, 1))
+    soon = stock(item, store, 10, expiry(55))
+    late = stock(item, store, 10, expiry(237))
     expired = stock(item, store, 10, TODAY - timedelta(days=3))
     visit = b.visit()
     line = paid_line(visit, item, 30)
@@ -477,7 +482,7 @@ def test_batch_override_needs_reason_and_permission(pharmacist, store, item, mak
 
 
 def test_only_paid_or_authorized_lines_are_dispensed(pharmacist, store, item) -> None:
-    stock(item, store, 100, date(2027, 1, 1))
+    stock(item, store, 100, expiry(86))
     visit = b.visit()
     unpaid = paid_line(visit, item, 5, billing_status="unbilled")
     invoiced = paid_line(visit, item, 5, billing_status="invoiced")
@@ -516,7 +521,7 @@ def test_only_paid_or_authorized_lines_are_dispensed(pharmacist, store, item) ->
 
 
 def test_dispense_refusals(pharmacist, store, item) -> None:
-    stock(item, store, 100, date(2027, 1, 1))
+    stock(item, store, 100, expiry(86))
     visit = b.visit()
     line = paid_line(visit, item, 10)
     lab_line = b.billed_line(visit, b.service("lab"))
@@ -547,9 +552,9 @@ def test_dispense_refusals(pharmacist, store, item) -> None:
 
 
 def test_failed_dispense_writes_nothing(pharmacist, store, item) -> None:
-    batch = stock(item, store, 6, date(2027, 1, 1))
+    batch = stock(item, store, 6, expiry(86))
     other = b.item()
-    stock(other, store, 1, date(2027, 1, 1))
+    stock(other, store, 1, expiry(86))
     visit = b.visit()
     first = paid_line(visit, item, 10)
     second = paid_line(visit, other, 10)
@@ -564,7 +569,7 @@ def test_failed_dispense_writes_nothing(pharmacist, store, item) -> None:
 
 
 def test_two_lines_of_one_item_share_the_stock(pharmacist, store, item) -> None:
-    stock(item, store, 10, date(2027, 1, 1))
+    stock(item, store, 10, expiry(86))
     visit = b.visit()
     a, c = paid_line(visit, item, 8), paid_line(visit, item, 8)
     with pytest.raises(DomainError) as exc:
@@ -575,7 +580,7 @@ def test_two_lines_of_one_item_share_the_stock(pharmacist, store, item) -> None:
 
 
 def test_dispense_worklist(pharmacist, store, item) -> None:
-    stock(item, store, 100, date(2027, 1, 1))
+    stock(item, store, 100, expiry(86))
     visit = b.visit()
     paid = paid_line(visit, item, 10)
     paid_line(visit, item, 10, billing_status="unbilled")
@@ -587,7 +592,7 @@ def test_dispense_worklist(pharmacist, store, item) -> None:
 
 
 def test_full_dispense_performs_the_line(pharmacist, store, item) -> None:
-    stock(item, store, 50, date(2027, 1, 1))
+    stock(item, store, 50, expiry(86))
     visit = b.visit()
     line = paid_line(visit, item, 10)
     ps.dispense(visit=visit, store=store, actor=pharmacist, requests=[req(line, 4)], today=TODAY)
@@ -604,7 +609,7 @@ def test_partial_dispense_closed_with_the_remainder_credited(
 ) -> None:
     from apps.billing.models import CreditNoteLine
 
-    stock(item, store, 4, date(2027, 1, 1))
+    stock(item, store, 4, expiry(86))
     line = engine.settled_line(item.service, 10, pharmacist)
     ps.dispense(
         visit=line.visit,
@@ -626,7 +631,7 @@ def test_partial_dispense_closed_with_the_remainder_credited(
 
 
 def test_dispense_of_an_engine_settled_line_performs_it(pharmacist, store, item) -> None:
-    stock(item, store, 30, date(2027, 1, 1))
+    stock(item, store, 30, expiry(86))
     line = engine.settled_line(item.service, 10, pharmacist)
     ps.dispense(
         visit=line.visit, store=store, actor=pharmacist, requests=[req(line, 10)], today=TODAY
@@ -641,7 +646,7 @@ def test_out_of_stock_remainder_of_a_paid_line_is_refundable(make_user, pharmaci
     from apps.payments.models import Refund
 
     cashier = make_user(roles=["cashier"])
-    stock(item, store, 4, date(2027, 1, 1))
+    stock(item, store, 4, expiry(86))
     line = engine.cash_paid_line(item.service, 10, cashier, unit_price="10.00")
     ps.dispense(
         visit=line.visit,
@@ -660,7 +665,7 @@ def test_out_of_stock_remainder_of_a_paid_line_is_refundable(make_user, pharmaci
 
 
 def test_adjustment_needs_supervisor_approval(pharmacist, manager, store, item) -> None:
-    batch = stock(item, store, 10, date(2027, 1, 1))
+    batch = stock(item, store, 10, expiry(86))
     with pytest.raises(DomainError) as exc:
         ps.request_adjustment(
             store=store, reason_code="OTHER", lines=[(batch.pk, -2, "")], actor=pharmacist
@@ -691,7 +696,7 @@ def test_adjustment_needs_supervisor_approval(pharmacist, manager, store, item) 
 def test_adjustment_never_below_zero_and_no_self_approval(
     pharmacist, manager, store, item, make_user
 ) -> None:
-    batch = stock(item, store, 3, date(2027, 1, 1))
+    batch = stock(item, store, 3, expiry(86))
     # Refused when requested: more than the batch holds.
     with pytest.raises(DomainError) as exc:
         ps.request_adjustment(
@@ -739,9 +744,9 @@ def test_adjustment_never_below_zero_and_no_self_approval(
 
 
 def test_count_session_posts_variances(pharmacist, manager, store, item) -> None:
-    a = stock(item, store, 10, date(2027, 1, 1))
-    c = stock(item, store, 4, date(2027, 2, 1))
-    stock(item, store, 0, date(2027, 3, 1))  # no stock: not in the snapshot
+    a = stock(item, store, 10, expiry(86))
+    c = stock(item, store, 4, expiry(117))
+    stock(item, store, 0, expiry(145))  # no stock: not in the snapshot
     count = ps.start_count(store, actor=pharmacist)
     assert sorted((ln.batch_id, int(ln.book_qty)) for ln in count.lines.all()) == [
         (a.pk, 10),
@@ -756,7 +761,7 @@ def test_count_session_posts_variances(pharmacist, manager, store, item) -> None
     assert exc.value.code == "COUNT_INCOMPLETE"
     ps.record_count(count, batch=c, counted_qty=5, actor=pharmacist)
     found = Batch.objects.create(
-        item=item, batch_no="FOUND", expiry_date=date(2027, 4, 1), unit_cost=Decimal("3.0000")
+        item=item, batch_no="FOUND", expiry_date=expiry(176), unit_cost=Decimal("3.0000")
     )
     ps.record_count(count, batch=found, counted_qty=2, actor=pharmacist)
     report = {v.line.batch_id: (v.variance, v.value) for v in ps.count_variances(count)}
@@ -780,7 +785,7 @@ def test_count_session_posts_variances(pharmacist, manager, store, item) -> None
 
 
 def test_count_refuses_stock_that_moved_after_counting(pharmacist, manager, store, item) -> None:
-    batch = stock(item, store, 10, date(2027, 1, 1))
+    batch = stock(item, store, 10, expiry(86))
     count = ps.start_count(store, actor=pharmacist)
     # A dispense before the batch is counted: the book follows it (no false variance).
     visit = b.visit()
@@ -807,7 +812,7 @@ def test_count_refuses_stock_that_moved_after_counting(pharmacist, manager, stor
 
 def test_transfer_between_stores(pharmacist, store, item) -> None:
     main = b.store("MAIN")
-    batch = stock(item, main, 20, date(2027, 1, 1))
+    batch = stock(item, main, 20, expiry(86))
     with pytest.raises(DomainError) as exc:
         ps.create_transfer(from_store=main, to_store=main, lines=[(batch.pk, 1)], actor=pharmacist)
     assert exc.value.code == "TRANSFER_SAME_STORE"
@@ -904,7 +909,7 @@ def test_low_stock_notifies_pharmacists(pharmacist, store, make_user) -> None:
 
     other = make_user(roles=["pharmacist"])
     it = b.item(min_stock=Decimal(5))
-    stock(it, store, 8, date(2027, 1, 1))
+    stock(it, store, 8, expiry(86))
     visit = b.visit()
     line = paid_line(visit, it, 10)
     ps.dispense(visit=visit, store=store, actor=pharmacist, requests=[req(line, 2)])
@@ -987,7 +992,7 @@ def test_concurrent_dispense_never_goes_negative(make_user) -> None:
     st.allows_dispense = True
     st.save()
     it = b.item()
-    batch = stock(it, st, 10, date(2027, 1, 1))
+    batch = stock(it, st, 10, expiry(86))
     lines = [paid_line(b.visit(), it, 20) for _ in range(6)]
 
     def work(line):
@@ -1010,7 +1015,7 @@ def test_concurrent_dispense_of_one_line_never_exceeds_it(make_user) -> None:
     st.allows_dispense = True
     st.save()
     it = b.item()
-    stock(it, st, 100, date(2027, 1, 1))
+    stock(it, st, 100, expiry(86))
     line = paid_line(b.visit(), it, 10)
 
     def work():
@@ -1025,7 +1030,7 @@ def test_concurrent_dispense_of_one_line_never_exceeds_it(make_user) -> None:
 
 
 def test_database_refuses_negative_stock_even_without_services(store, item) -> None:
-    batch = stock(item, store, 3, date(2027, 1, 1))
+    batch = stock(item, store, 3, expiry(86))
     b.db_rejects(
         lambda: b.stock_move(batch, store, "-4", kind="dispense"),
         "pharmacy_balance_never_negative",

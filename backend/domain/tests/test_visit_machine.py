@@ -83,9 +83,9 @@ PAYER = 7
 DEPARTMENT = 3
 DRUG_ITEM = 1
 STORE = 1
-D0 = date(2026, 10, 1)
 T0 = datetime(2026, 10, 1, 8, 0, tzinfo=UTC)
 TODAY = date(2026, 10, 7)
+PRICES_FROM = datetime(2026, 10, 1, tzinfo=UTC)
 KINDS = {"CONS": "consultation", "CBC": "lab", "INJ": "procedure", "AMOX": "drug"}
 CASH_PRICES: dict[ItemKey, Decimal] = {
     "CONS": Decimal("5000.00"),
@@ -94,12 +94,16 @@ CASH_PRICES: dict[ItemKey, Decimal] = {
     "AMOX": Decimal("120.50"),
 }
 CASH_LIST = (
-    PriceVersion(1, D0, CASH_PRICES),
+    PriceVersion(1, PRICES_FROM, CASH_PRICES),
     PriceVersion(
-        2, D0 + timedelta(days=10), {k: q(v * Decimal("1.1")) for k, v in CASH_PRICES.items()}
+        2,
+        PRICES_FROM + timedelta(days=10),
+        {k: q(v * Decimal("1.1")) for k, v in CASH_PRICES.items()},
     ),
 )
-PAYER_LIST = (PriceVersion(3, D0, {k: q(v * Decimal("1.2")) for k, v in CASH_PRICES.items()}),)
+PAYER_LIST = (
+    PriceVersion(3, PRICES_FROM, {k: q(v * Decimal("1.2")) for k, v in CASH_PRICES.items()}),
+)
 RULES = (
     CoverageRule.percentage(Decimal(70)),
     CoverageRule.fixed_copay(Decimal("1000.00")),
@@ -447,13 +451,13 @@ class VisitMachine(RuleBasedStateMachine):
         discounts: Sequence[Decimal] = (),
         approver: str = "manager",
     ) -> int | None:
-        on = D0 + timedelta(days=day)
+        at = PRICES_FROM + timedelta(days=day)
         billables = []
         for i, line_id in enumerate(line_ids):
             line = self.lines[line_id]
             rule_ = RULES[line.rule_index] if line.covered else None
             versions = PAYER_LIST if line.covered else CASH_LIST
-            gross = unit_price(versions, line.item, on) * line.quantity
+            gross = unit_price(versions, line.item, at) * line.quantity
             before = gross - payer_share_for(gross, rule_)
             discount = q(before * discounts[i]) if i < len(discounts) else ZERO
             approval = self._ok() if discount else None
@@ -477,12 +481,12 @@ class VisitMachine(RuleBasedStateMachine):
                     discount=discount,
                 )
             )
-        drafts = build_invoice_lines(billables, on)
+        drafts = build_invoice_lines(billables, at)
         inv_id = self._id()
         revenue = []
         for d in drafts:
-            # Invariant 6: the frozen price is the one effective on the approval day.
-            assert d.unit_price == unit_price(billables[d.position - 1].price_versions, d.item, on)
+            # Invariant 6: the frozen price is the one effective at the approval moment.
+            assert d.unit_price == unit_price(billables[d.position - 1].price_versions, d.item, at)
             revenue.append(
                 lg.RevenueLine(
                     d.gross,

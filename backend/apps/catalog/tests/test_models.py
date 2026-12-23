@@ -41,7 +41,7 @@ def test_only_one_default_price_list() -> None:
 def test_versions_are_dated_and_prices_non_negative() -> None:
     version = b.price_version(effective_from=date(2026, 3, 1))
     with (
-        pytest.raises(IntegrityError, match="catalog_pricelistversion_unique"),
+        pytest.raises(IntegrityError, match="catalog_pricelistversion_start_unique"),
         transaction.atomic(),
     ):
         PriceListVersion.objects.create(

@@ -245,9 +245,7 @@ def _version(
 ) -> None:
     if PriceListVersion.objects.filter(price_list=plist).exists():
         return
-    catalog_services.create_version(
-        plist, effective_from=on, prices=prices, actor=actor, note=note, today=on
-    )
+    catalog_services.create_version(plist, effective_from=on, prices=prices, actor=actor, note=note)
     cat.count("price_versions")
 
 

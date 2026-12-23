@@ -988,14 +988,13 @@ def _seed_versions(
             prices=prices,
             actor=actor,
             note="Opening prices (e2e seed)",
-            today=today,
         )
         summary.created_versions += 1
         return
     try:
-        current = catalog_services.effective_version(price_list, today)
+        current = catalog_services.effective_version(price_list, timezone.now())
     except DomainError:
-        summary.notes.append(f"price list {price_list.code}: no version is effective today")
+        summary.notes.append(f"price list {price_list.code}: no version is effective")
         return
     missing = sorted(set(prices) - set(catalog_services.version_prices(current)))
     if missing:
@@ -1020,7 +1019,6 @@ def _seed_price_lists(
             effective_from=_first_of_next_month(today),
             actor=actor,
             note="Scheduled price increase (e2e seed)",
-            today=today,
         )
         summary.created_versions += 1
     lists = {CASH_LIST: cash}

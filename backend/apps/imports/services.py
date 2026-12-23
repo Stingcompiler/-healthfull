@@ -429,14 +429,15 @@ def preview(
     """Validate a sheet of ``kind`` and store the preview. Imports nothing.
 
     ``options``: ``items`` takes ``store`` (default store code of batch rows); ``prices``
-    takes ``price_list`` (code) and ``effective_from`` (ISO date after today).
+    takes ``price_list`` (code) and either ``effective_from`` (ISO date after today) or
+    ``start_now`` ("true") with a ``reason``.
 
     Raises:
         PermissionRequired: the actor lacks ``imports.run`` or the kind's permissions.
         DomainError: ``IMPORT_KIND_UNKNOWN``, the file errors of ``apps.imports.reader`` and
             the option errors of the kind (``STORE_UNKNOWN``, ``IMPORT_OPTION_REQUIRED``,
             ``IMPORT_OPTION_INVALID``, ``PRICE_LIST_UNKNOWN``, ``PRICE_LIST_INACTIVE``,
-            ``PRICE_VERSION_BACKDATED``).
+            ``PRICE_VERSION_BACKDATED``, ``PRICE_VERSION_START_REQUIRED``, ``REASON_REQUIRED``).
     """
     _check_kind(kind, actor)
     if kind == ImportKind.PATIENTS:

@@ -71,14 +71,15 @@ def cashier_payer(p: Params) -> Json:
         },
     )
     if not PriceListVersion.objects.filter(price_list=plist).exists():
-        cash = catalog_services.effective_version(PriceList.objects.get(code=CASH_LIST), today)
+        cash = catalog_services.effective_version(
+            PriceList.objects.get(code=CASH_LIST), timezone.now()
+        )
         catalog_services.create_version(
             plist,
             effective_from=today,
             prices=catalog_services.version_prices(cash),
             actor=actor,
             note="Cash prices (cashier e2e)",
-            today=today,
         )
     payer, _ = Payer.objects.update_or_create(
         code=CODE,

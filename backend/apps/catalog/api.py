@@ -54,6 +54,7 @@ from apps.catalog.schemas import (
     VersionIn,
     VersionItemParams,
     VersionOut,
+    VersionStartNowIn,
     VersionWithdrawIn,
 )
 from apps.core.models import User
@@ -232,10 +233,13 @@ def update_price_list(request: HttpRequest, price_list_id: int, payload: PriceLi
     "/price-lists/{price_list_id}/versions",
     response={201: VersionOut, **_WRITE},
     operation_id="catalog_create_price_version",
-    summary="Add a dated version, copying the version effective then (or copy_from_id)",
+    summary="Add a version (dated or now), copying the one effective then (or copy_from_id)",
     description=(
-        "Editable until it starts. 409 PRICE_VERSION_BACKDATED (before tomorrow, except a "
-        "list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_LIST_INACTIVE."
+        "A dated version is editable until it starts. start_now takes effect at once, at the "
+        "server's time, and is read-only. 409 PRICE_VERSION_START_REQUIRED (neither or both), "
+        "REASON_REQUIRED (start_now), PRICE_VERSION_BACKDATED (before tomorrow, except a "
+        "list's first version today), PRICE_VERSION_DATE_TAKEN, PRICE_VERSION_EMPTY, "
+        "PRICE_LIST_INACTIVE."
     ),
 )
 @require_perm("catalog.manage_prices")
@@ -255,6 +259,24 @@ def create_price_version(
 @require_perm("catalog.view_prices")
 def get_price_version(request: HttpRequest, version_id: int) -> Any:
     return services.get_version(version_id)
+
+
+@catalog_router.post(
+    "/versions/{version_id}/start-now",
+    response={200: VersionOut, **_WRITE},
+    operation_id="catalog_start_price_version_now",
+    summary="Put a planned version into effect at once, with a reason (audited)",
+    description=(
+        "Approved invoices keep their prices; later approvals use this version. 409 "
+        "REASON_REQUIRED, PRICE_VERSION_LOCKED (already effective), PRICE_VERSION_EMPTY, "
+        "PRICE_LIST_INACTIVE."
+    ),
+)
+@require_perm("catalog.manage_prices")
+def start_price_version_now(
+    request: HttpRequest, version_id: int, payload: VersionStartNowIn
+) -> Any:
+    return services.put_version_into_effect(_actor(request), version_id, reason=payload.reason)
 
 
 @catalog_router.post(
@@ -308,6 +330,7 @@ def _bulk_args(payload: BulkUpdateIn) -> dict[str, Any]:
     return {
         "percent": money(payload.percent),
         "effective_from": payload.effective_from,
+        "start_now": payload.start_now,
         "step": money(payload.step),
         "mode": RoundMode(payload.mode),
         "kinds": payload.kinds,
@@ -322,8 +345,8 @@ def _bulk_args(payload: BulkUpdateIn) -> dict[str, Any]:
     summary="Before and after prices of a bulk percentage update (saves nothing)",
     description=(
         "Same base version, rounding and date rules as bulk-update. 409 "
-        "PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, NO_EFFECTIVE_PRICE_LIST, "
-        "INVALID_PERCENT, INVALID_ROUNDING_STEP."
+        "PRICE_VERSION_START_REQUIRED, PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, "
+        "NO_EFFECTIVE_PRICE_LIST, INVALID_PERCENT, INVALID_ROUNDING_STEP."
     ),
 )
 @require_perm("catalog.manage_prices")
@@ -335,15 +358,24 @@ def preview_bulk_update(request: HttpRequest, price_list_id: int, payload: BulkU
     "/price-lists/{price_list_id}/bulk-update",
     response={201: VersionOut, **_WRITE},
     operation_id="catalog_apply_bulk_update",
-    summary="Create a new dated version with prices changed by a percentage",
-    description="The base version never changes. Errors as bulk-preview.",
+    summary="Create a new version (dated or now) with prices changed by a percentage",
+    description=(
+        "The base version never changes. Errors as bulk-preview. With start_now also 409 "
+        "REASON_REQUIRED, and PRICE_BASE_CHANGED unless base_version_id is the version in "
+        "effect: the same percentage is never applied twice by a repeated request."
+    ),
 )
 @require_perm("catalog.manage_prices")
 def apply_bulk_update(
     request: HttpRequest, price_list_id: int, payload: BulkUpdateIn
 ) -> Status[Any]:
     row = services.apply_bulk_update(
-        _actor(request), price_list_id, note=payload.note, **_bulk_args(payload)
+        _actor(request),
+        price_list_id,
+        note=payload.note,
+        reason=payload.reason,
+        base_version_id=payload.base_version_id,
+        **_bulk_args(payload),
     )
     return Status(201, row)
 
