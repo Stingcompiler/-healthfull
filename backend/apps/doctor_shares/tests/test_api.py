@@ -301,6 +301,16 @@ def test_the_report_adds_up_approved_statements_only(c: Center, manager: Any) ->
     assert len(one["sections"][2]["rows"]) == 1
 
 
+def test_a_finance_reader_without_the_share_permission_does_not_get_the_report(
+    make_user: Any,
+) -> None:
+    """A cashier supervisor reads finance reports, not what each doctor earns."""
+    supervisor = kit.actor(make_user, "sup_shares", "cashier_supervisor").api
+    assert supervisor.get("/api/reports/pending_transfers").status_code == 200
+    for path in ("doctor_statements", "doctor_statements/export"):
+        assert supervisor.get(f"/api/reports/{path}").status_code == 403, path
+
+
 def test_a_payable_no_statement_explains_fails_the_integrity_check(c: Center) -> None:
     c.rule("40")
     c.work("1000.00")

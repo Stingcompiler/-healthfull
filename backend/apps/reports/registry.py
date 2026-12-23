@@ -81,6 +81,8 @@ REPORTS: dict[str, ReportSpec] = {
             ("dates", "user"),
             "month",
             doctor_statements.doctor_statements,
+            # What each doctor earns is not every finance reader's business (ADR 0035).
+            also=("doctor_shares.view",),
         ),
         ReportSpec(
             "payer_receivables",

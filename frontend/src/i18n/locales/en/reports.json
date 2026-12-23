@@ -32,7 +32,7 @@
     },
     "doctor_statements": {
       "title": "Doctor share statements",
-      "description": "Approved statements: shares, carried balances and the amount due to each doctor."
+      "description": "Shares, carried balances and what is due to each doctor. Drafts are listed and never added up."
     },
     "payer_receivables": {
       "title": "Payer receivables",

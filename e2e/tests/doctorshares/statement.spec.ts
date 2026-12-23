@@ -49,8 +49,17 @@ test.describe("@doctorshares statements", () => {
     await expect(row).toContainText(sdg("4800.00"));
     await row.getByRole("button", { name: t("doctorshares:month.open", { doctor: made.doctor.name_en }) }).click();
     await expect(accountant.getByTestId("statement-totals")).toContainText(sdg("4800.00"));
-    await expect(accountant.getByTestId("statement-discard")).toBeVisible();
     await expect(accountant.getByTestId("statement-approve")).toHaveCount(0);
+
+    // A draft may be thrown away and prepared again: nothing was posted.
+    await accountant.getByTestId("statement-discard").click();
+    await confirm(accountant, "doctorshares:statement.discard");
+    await expect(accountant).toHaveURL(/\/doctor-shares\?month=/);
+    await expect(row).toHaveCount(0);
+    await accountant.getByTestId("prepare-statements").click();
+    await expect(row).toContainText(sdg("4800.00"));
+    await row.getByRole("button", { name: t("doctorshares:month.open", { doctor: made.doctor.name_en }) }).click();
+    await expect(accountant.getByTestId("statement-discard")).toBeVisible();
     const path = new URL(accountant.url()).pathname;
 
     const manager = await pageAs(browser, "manager");
@@ -94,20 +103,20 @@ test.describe("@doctorshares statements", () => {
     await page.getByTestId("add-rule").click();
     const dialog = page.getByTestId("rule-dialog");
     await choose(page, t("doctorshares:rules.doctor"), made.doctor.name_en);
-    await dialog.getByLabel(t("doctorshares:rules.percent")).fill("140");
+    await dialog.getByRole("textbox", { name: t("doctorshares:rules.percent") }).fill("140");
     // Today: nothing was performed under a weaker rule, so the first rule may start at once.
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Khartoum" }).format(new Date());
     await dialog.getByLabel(t("doctorshares:rules.startsOn")).fill(today);
     await page.getByTestId("rule-save").click();
     await expect(dialog).toContainText(t("doctorshares:validation.percent"));
-    await dialog.getByLabel(t("doctorshares:rules.percent")).fill("35");
+    await dialog.getByRole("textbox", { name: t("doctorshares:rules.percent") }).fill("35");
     await page.getByTestId("rule-save").click();
     await expect(dialog).toBeHidden();
     const active = rows.filter({ has: page.locator('[data-status="active"]') });
     await expect(active).toContainText("35%");
 
     await rowAction(page, active, t("doctorshares:rules.change"));
-    await dialog.getByLabel(t("doctorshares:rules.percent")).fill("45");
+    await dialog.getByRole("textbox", { name: t("doctorshares:rules.percent") }).fill("45");
     await page.getByTestId("rule-save").click();
     await expect(dialog).toBeHidden();
     const next = rows.filter({ has: page.locator('[data-status="upcoming"]') });

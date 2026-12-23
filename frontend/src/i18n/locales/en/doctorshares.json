@@ -72,7 +72,7 @@
     "lastDay": "Last day",
     "cancel": "Cancel the rule",
     "cancelTitle": "Cancel this rule",
-    "cancelHint": "The rule has not started, so nothing was earned under it.",
+    "cancelHint": "Nothing was earned under it yet. If it replaced another rule, that rule still ends on its last day: use \"End the rule\" on it to choose a later one.",
     "doctor": "Doctor",
     "allDoctors": "All doctors",
     "kind": "Service type",

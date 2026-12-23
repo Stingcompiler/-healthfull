@@ -152,9 +152,13 @@ export function useApproveStatement() {
 }
 
 export function useDiscardStatement() {
-  return useShareMutation((statementId: number) =>
-    unwrap(api.DELETE("/api/doctor_shares/statements/{statement_id}", statement(statementId))),
-  );
+  const queryClient = useQueryClient();
+  return useShareMutation(async (statementId: number) => {
+    await unwrap(api.DELETE("/api/doctor_shares/statements/{statement_id}", statement(statementId)));
+    // The draft is gone: refreshing the page that still shows it would only answer "not found".
+    queryClient.removeQueries({ queryKey: [...all, "statement", "all", statementId] });
+    queryClient.removeQueries({ queryKey: [...all, "lines", "all", statementId] });
+  });
 }
 
 export function useRecordPerformer() {

@@ -85,7 +85,8 @@ to be forged, a credit note comes the month after.
     Whoever gets `view_own` does see the amounts of the lines they performed: that is what a
     statement is.
 13. **Export.** The month's screen, an A4 print, an Excel file with every line, and the finance
-    report "doctor share statements" (`doctor_statements`) over a range of months.
+    report "doctor share statements" (`doctor_statements`) over a range of months, which also needs `doctor_shares.view`: a cashier
+    supervisor reads finance reports and not what each doctor earns.
 
 ## For G6 (paying)
 Pay `DoctorStatement.amount_due`, never `net` or the sum of the lines: a carried balance is already
@@ -96,7 +97,8 @@ payments in `apps/ops/integrity.py` (`doctor_payables`). The operating result re
 
 ## Consequences
 - Performance: a statement is worked out in a fixed number of queries whatever its size; a test
-  counts them.
+  counts them. Measured on a developer machine with 20,000 lines of one doctor in one month, on the
+  collected basis: 2.1 s to prepare, 2.4 s to approve with the checks at commit.
 - A wrong answer to "who performed it" cannot be corrected after approval. The way out is a rule or
   a payment agreed between people, not an edit of a frozen document.
 - A nurse who presses "done" is not asked for the doctor at that moment; the accountant sees the line

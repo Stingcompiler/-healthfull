@@ -3,7 +3,8 @@
 Routers stay thin (ARCHITECTURE 4.2): authentication, one ``require_perm``, query
 parameters in, one call into ``apps.reports`` out. For each report of
 ``apps.reports.registry.REPORTS`` there are two operations behind that report's
-``reports.view_*`` code (plus the codes in ``also``, for the gross margin):
+``reports.view_*`` code (plus the codes in ``also``, for the gross margin and the doctor
+statements):
 ``GET /api/reports/<key>`` (``reports_get_<key>``) and ``GET /api/reports/<key>/export``
 (``reports_export_<key>``, an ``.xlsx`` attachment). Reports never write. The printable view
 is the SPA's ``/reports/<key>/print`` page over the JSON (server PDF is not built: WeasyPrint

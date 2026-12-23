@@ -43,6 +43,8 @@ function firstRow(page: Page, cardTestId: string): Locator {
 /** Signs the test's page in as the approved statement's doctor. */
 async function asDoctor(page: Page): Promise<void> {
   const { approved } = await shareScreens();
+  // Without the admin's cookies: signing in over them would end the session every test shares.
+  await page.context().clearCookies();
   await apiLoginAs(page.context().request, approved.doctor.username, E2E_PASSWORD);
 }
 
