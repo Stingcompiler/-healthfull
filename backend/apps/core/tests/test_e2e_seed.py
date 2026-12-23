@@ -105,7 +105,9 @@ def test_price_lists_have_a_version_effective_today(settings: Any) -> None:
     codes = {s.code: s.pk for s in Service.objects.all()}
     cash = PriceList.objects.get(code="CASH")
     assert cash.is_default
-    cash_prices = catalog_services.version_prices(catalog_services.effective_version(cash, today))
+    cash_prices = catalog_services.version_prices(
+        catalog_services.effective_version(cash, timezone.now())
+    )
     assert len(cash_prices) == len(catalog.SERVICES)
     assert cash_prices[codes["CONS-GEN"]] == Decimal("15000.00")
     assert cash_prices[codes["DRG-AMOX500"]] == Decimal("300.00")
@@ -113,7 +115,7 @@ def test_price_lists_have_a_version_effective_today(settings: Any) -> None:
         payer = Payer.objects.get(code=spec.code)
         assert payer.price_list is not None
         assert payer.price_list.code == spec.code
-        version = catalog_services.effective_version(payer.price_list, today)
+        version = catalog_services.effective_version(payer.price_list, timezone.now())
         assert version.effective_from == today
         prices = catalog_services.version_prices(version)
         assert prices[codes["CONS-GEN"]] == Decimal("15000.00") * Decimal(spec.price_factor)

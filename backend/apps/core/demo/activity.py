@@ -1121,7 +1121,9 @@ class Simulation:
     def price_review(self, day: date) -> None:
         """Consultation fees go up from tomorrow; invoices approved before keep their prices."""
         cash = catalog_services.default_price_list()
-        current = catalog_services.version_prices(catalog_services.effective_version(cash, day))
+        current = catalog_services.version_prices(
+            catalog_services.effective_version(cash, timezone.now())
+        )
         by_code = {self.cat.services[c].pk: Decimal(p) for c, p in data.PRICE_REVIEW.items()}
         prices = {sid: by_code.get(sid, price) for sid, price in current.items()}
         catalog_services.create_version(
@@ -1130,7 +1132,6 @@ class Simulation:
             prices=prices,
             actor=self.u("admin"),
             note="مراجعة أسعار الكشف",
-            today=day,
         )
         self.summary.add("price_versions")
 
@@ -1149,7 +1150,6 @@ class Simulation:
             effective_from=first,
             actor=self.u("admin"),
             note=COMPLETE_MARK,
-            today=today,
         )
         self.summary.add("price_versions")
 

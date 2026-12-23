@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -21,6 +21,13 @@ pytestmark = pytest.mark.django_db
 TODAY = date(2026, 10, 7)
 
 
+def at(day: date, hour: int = 12, minute: int = 0) -> datetime:
+    """A moment of ``day`` on the center's clock."""
+    return datetime(
+        day.year, day.month, day.day, hour, minute, tzinfo=timezone.get_current_timezone()
+    )
+
+
 @pytest.fixture
 def actor():
     return b.user()
@@ -33,7 +40,7 @@ def cash() -> PriceList:
 
 
 def _version(plist, on, prices, actor):
-    return cat.create_version(plist, effective_from=on, prices=prices, actor=actor, today=on)
+    return cat.create_version(plist, effective_from=on, prices=prices, actor=actor, now=at(on))
 
 
 def test_effective_version_is_latest_started(cash, actor) -> None:
@@ -44,14 +51,14 @@ def test_effective_version_is_latest_started(cash, actor) -> None:
         effective_from=TODAY + timedelta(days=10),
         prices={s.pk: Decimal("120.00")},
         actor=actor,
-        today=TODAY,
+        now=at(TODAY),
     )
-    assert cat.effective_version(cash, TODAY) == v1
-    assert cat.effective_version(cash, TODAY + timedelta(days=9)) == v1
-    assert cat.effective_version(cash, TODAY + timedelta(days=10)) == v2
-    assert cat.effective_price(s, on=TODAY + timedelta(days=11)).unit_price == Decimal("120.00")
+    assert cat.effective_version(cash, at(TODAY)) == v1
+    assert cat.effective_version(cash, at(TODAY + timedelta(days=9))) == v1
+    assert cat.effective_version(cash, at(TODAY + timedelta(days=10))) == v2
+    assert cat.effective_price(s, at=at(TODAY + timedelta(days=11))).unit_price == Decimal("120.00")
     with pytest.raises(DomainError) as exc:
-        cat.effective_version(cash, TODAY - timedelta(days=1))
+        cat.effective_version(cash, at(TODAY - timedelta(days=1)))
     assert exc.value.code == "NO_EFFECTIVE_PRICE_LIST"
 
 
@@ -59,7 +66,7 @@ def test_price_not_found_and_payer_list(cash, actor) -> None:
     s1, s2 = b.service(), b.service()
     _version(cash, TODAY, {s1.pk: Decimal("50.00")}, actor)
     with pytest.raises(DomainError) as exc:
-        cat.effective_price(s2, on=TODAY)
+        cat.effective_price(s2, at=at(TODAY))
     assert exc.value.code == "PRICE_NOT_FOUND"
 
     contract = PriceList.objects.create(
@@ -68,10 +75,10 @@ def test_price_not_found_and_payer_list(cash, actor) -> None:
     _version(contract, TODAY, {s1.pk: Decimal("80.00")}, actor)
     insurer = b.payer(price_list=contract)
     plain = b.payer()
-    assert cat.effective_price(s1, on=TODAY, payer=insurer).unit_price == Decimal("80.00")
+    assert cat.effective_price(s1, at=at(TODAY), payer=insurer).unit_price == Decimal("80.00")
     # A payer without a contract list is priced from the default cash list.
-    assert cat.effective_price(s1, on=TODAY, payer=plain).unit_price == Decimal("50.00")
-    found = cat.effective_prices([s1], on=TODAY, payer=insurer)[s1.pk]
+    assert cat.effective_price(s1, at=at(TODAY), payer=plain).unit_price == Decimal("50.00")
+    found = cat.effective_prices([s1], at=at(TODAY), payer=insurer)[s1.pk]
     assert found.price_list == contract
 
 
@@ -84,7 +91,7 @@ def test_versions_cannot_be_backdated_or_share_a_date(cash, actor) -> None:
             effective_from=TODAY - timedelta(days=1),
             prices={s.pk: Decimal("1.00")},
             actor=actor,
-            today=TODAY,
+            now=at(TODAY),
         )
     assert exc.value.code == "PRICE_VERSION_BACKDATED"
     # A second version from today would make two prices "effective today" (invariant 6).
@@ -93,11 +100,11 @@ def test_versions_cannot_be_backdated_or_share_a_date(cash, actor) -> None:
     assert exc.value.code == "PRICE_VERSION_BACKDATED"
     later = TODAY + timedelta(days=5)
     cat.create_version(
-        cash, effective_from=later, prices={s.pk: Decimal("12.00")}, actor=actor, today=TODAY
+        cash, effective_from=later, prices={s.pk: Decimal("12.00")}, actor=actor, now=at(TODAY)
     )
     with pytest.raises(DomainError) as exc:
         cat.create_version(
-            cash, effective_from=later, prices={s.pk: Decimal("13.00")}, actor=actor, today=TODAY
+            cash, effective_from=later, prices={s.pk: Decimal("13.00")}, actor=actor, now=at(TODAY)
         )
     assert exc.value.code == "PRICE_VERSION_DATE_TAKEN"
 
@@ -126,15 +133,17 @@ def test_bulk_percentage_update_creates_a_new_dated_version(cash, actor) -> None
         actor=actor,
         step=Decimal("5.00"),
         mode=RoundMode.HALF_UP,
-        today=TODAY,
+        now=at(TODAY),
     )
     assert new.based_on == base
     assert new.percent_change == Decimal("15.00")
     assert cat.version_prices(new) == {lab.pk: Decimal("115.00"), drug.pk: Decimal("40.00")}
     # The base version is untouched: invoices priced from it keep their history.
     assert cat.version_prices(base) == {lab.pk: Decimal("100.00"), drug.pk: Decimal("33.00")}
-    assert cat.effective_price(lab, on=TODAY).unit_price == Decimal("100.00")
-    assert cat.effective_price(lab, on=TODAY + timedelta(days=1)).unit_price == Decimal("115.00")
+    assert cat.effective_price(lab, at=at(TODAY)).unit_price == Decimal("100.00")
+    assert cat.effective_price(lab, at=at(TODAY + timedelta(days=1))).unit_price == Decimal(
+        "115.00"
+    )
 
 
 def test_bulk_update_restricted_by_kind(cash, actor) -> None:
@@ -146,7 +155,7 @@ def test_bulk_update_restricted_by_kind(cash, actor) -> None:
         effective_from=TODAY + timedelta(days=3),
         actor=actor,
         kinds=["drug"],
-        today=TODAY,
+        now=at(TODAY),
     )
     assert cat.version_prices(new) == {lab.pk: Decimal("100.00"), drug.pk: Decimal("36.00")}
 
@@ -161,7 +170,7 @@ def test_bulk_update_rejects_bad_percent_and_unknown_services(cash, actor) -> No
                 percent=bad,
                 effective_from=TODAY + timedelta(days=1),
                 actor=actor,
-                today=TODAY,
+                now=at(TODAY),
             )
         assert exc.value.code == "INVALID_PERCENT"
     with pytest.raises(DomainError) as exc:
@@ -171,7 +180,7 @@ def test_bulk_update_rejects_bad_percent_and_unknown_services(cash, actor) -> No
             effective_from=TODAY + timedelta(days=1),
             actor=actor,
             service_ids=[b.service().pk],
-            today=TODAY,
+            now=at(TODAY),
         )
     assert exc.value.code == "PRICE_NOT_FOUND"
     float_percent: Any = 5.5
@@ -181,7 +190,7 @@ def test_bulk_update_rejects_bad_percent_and_unknown_services(cash, actor) -> No
             percent=float_percent,
             effective_from=TODAY + timedelta(days=1),
             actor=actor,
-            today=TODAY,
+            now=at(TODAY),
         )
     assert exc.value.code == "INVALID_PERCENT"
 
@@ -194,7 +203,7 @@ def test_derive_version_applies_changes(cash, actor) -> None:
         effective_from=TODAY + timedelta(days=2),
         actor=actor,
         changes={a.pk: Decimal("12.00"), c.pk: None, d.pk: Decimal("5.00")},
-        today=TODAY,
+        now=at(TODAY),
     )
     assert cat.version_prices(new) == {a.pk: Decimal("12.00"), d.pk: Decimal("5.00")}
 
@@ -203,25 +212,25 @@ def test_only_future_versions_can_be_edited(cash, actor) -> None:
     s, t = b.service(), b.service()
     current = _version(cash, TODAY, {s.pk: Decimal("10.00")}, actor)
     with pytest.raises(DomainError) as exc:
-        cat.set_prices(current, {s.pk: Decimal("11.00")}, actor=actor, today=TODAY)
+        cat.set_prices(current, {s.pk: Decimal("11.00")}, actor=actor, now=at(TODAY))
     assert exc.value.code == "PRICE_VERSION_LOCKED"
     future = cat.create_version(
         cash,
         effective_from=TODAY + timedelta(days=5),
         prices={s.pk: Decimal("10.00")},
         actor=actor,
-        today=TODAY,
+        now=at(TODAY),
     )
     cat.set_prices(
-        future, {s.pk: Decimal("13.00"), t.pk: Decimal("7.00")}, actor=actor, today=TODAY
+        future, {s.pk: Decimal("13.00"), t.pk: Decimal("7.00")}, actor=actor, now=at(TODAY)
     )
     assert cat.version_prices(future) == {s.pk: Decimal("13.00"), t.pk: Decimal("7.00")}
-    cat.set_prices(future, {t.pk: None}, actor=actor, today=TODAY)
+    cat.set_prices(future, {t.pk: None}, actor=actor, now=at(TODAY))
     assert cat.version_prices(future) == {s.pk: Decimal("13.00")}
     # The day it starts, it is locked.
     with pytest.raises(DomainError) as exc:
         cat.set_prices(
-            future, {s.pk: Decimal("1.00")}, actor=actor, today=TODAY + timedelta(days=5)
+            future, {s.pk: Decimal("1.00")}, actor=actor, now=at(TODAY + timedelta(days=5), 0)
         )
     assert exc.value.code == "PRICE_VERSION_LOCKED"
 

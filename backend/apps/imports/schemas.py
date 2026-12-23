@@ -33,13 +33,15 @@ class ImportJobOut(Schema):
     confirmed_at: datetime | None
     confirmed_by: UserRefOut | None
     options: dict[str, Any] = Field(
-        ..., description="items: store; prices: price_list and effective_from"
+        ...,
+        description="items: store; prices: price_list and effective_from, or start_now and reason",
     )
     summary: dict[str, Any] = Field(
         ...,
         description=(
             "After confirm: skipped, include_duplicates; items: receipts (goods receipt "
-            "numbers of the opening stock); prices: version_id, price_list, effective_from"
+            "numbers of the opening stock); prices: version_id, price_list, effective_from, "
+            "starts_at"
         ),
     )
 

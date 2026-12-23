@@ -22,6 +22,12 @@ from django.db import models
 
 ZERO = Decimal("0.00")
 
+#: The center's time zone as a literal, so SQL in constraints and triggers (and their
+#: migrations) never depends on the settings of the machine that generates it. The database
+#: session runs in UTC, so SQL that needs the center's day must name the zone. Tests keep it
+#: equal to ``settings.TIME_ZONE``.
+CENTER_TIME_ZONE = "Africa/Khartoum"
+
 # --- Field factories ---------------------------------------------------------------------
 
 
@@ -73,6 +79,20 @@ def choice_check(
     return models.CheckConstraint(
         condition=models.Q(**{f"{field}__in": list(choices.values)}), name=name
     )
+
+
+class CenterDate(models.Func):
+    """The center's calendar day of a moment, usable in constraints."""
+
+    template = f"(%(expressions)s AT TIME ZONE '{CENTER_TIME_ZONE}')::date"
+    output_field = models.DateField()
+
+
+class CenterTime(models.Func):
+    """The center's wall-clock time of a moment, usable in constraints."""
+
+    template = f"(%(expressions)s AT TIME ZONE '{CENTER_TIME_ZONE}')::time"
+    output_field = models.TimeField()
 
 
 # --- History -----------------------------------------------------------------------------

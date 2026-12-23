@@ -557,11 +557,10 @@ def _card_number(payer: Payer) -> str:
 
 @fixture("catalog", summary="Ids of the seeded catalog, keyed by code (read-only).", params=())
 def catalog(p: Params) -> Json:
-    today = timezone.localdate()
     cash = catalog_services.default_price_list()
     try:
         cash_prices = catalog_services.version_prices(
-            catalog_services.effective_version(cash, today)
+            catalog_services.effective_version(cash, timezone.now())
         )
     except DomainError:
         cash_prices = {}

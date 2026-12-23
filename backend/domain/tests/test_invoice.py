@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -24,16 +24,23 @@ from domain.invoice import (
     invoice_totals,
     payer_totals,
     require_editable,
+    require_seen_total,
     void,
 )
-from domain.money import ZERO
+from domain.money import ZERO, q
 from domain.pricing import PriceVersion, unit_price
 from domain.service_line import BillingStatus, FulfilmentStatus, LineStatus
 from domain.tests.strategies import invoice_lines
 
 OK = Approval(approver_id=1, at=datetime(2026, 10, 7, tzinfo=UTC), reason="x")
-V1 = PriceVersion(1, date(2026, 1, 1), {"CONS": Decimal("5000.00"), "CBC": Decimal("3000.00")})
-V2 = PriceVersion(2, date(2026, 10, 1), {"CONS": Decimal("6000.00"), "CBC": Decimal("3500.00")})
+V1 = PriceVersion(
+    1, datetime(2026, 1, 1, tzinfo=UTC), {"CONS": Decimal("5000.00"), "CBC": Decimal("3000.00")}
+)
+V2 = PriceVersion(
+    2,
+    datetime(2026, 10, 1, 13, 30, tzinfo=UTC),
+    {"CONS": Decimal("6000.00"), "CBC": Decimal("3500.00")},
+)
 VERSIONS = (V1, V2)
 
 
@@ -70,23 +77,40 @@ def test_invoice_status_edges() -> None:
 # --- building lines (invariant 6) -------------------------------------------------------
 
 
-@given(st.integers(-30, 400), st.lists(st.sampled_from(["CONS", "CBC"]), min_size=1, max_size=5))
-def test_lines_freeze_the_price_effective_on_the_approval_day(
-    offset: int, items: list[str]
+@given(
+    st.integers(-30 * 1440, 400 * 1440),
+    st.lists(st.sampled_from(["CONS", "CBC"]), min_size=1, max_size=5),
+)
+def test_lines_freeze_the_price_effective_at_the_approval_moment(
+    minutes: int, items: list[str]
 ) -> None:
-    on = date(2026, 1, 1) + timedelta(days=offset)
+    at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=minutes)
     billables = [_billable(i + 1, item) for i, item in enumerate(items)]
-    if on < V1.effective_from:
+    if at < V1.starts_at:
         with pytest.raises(DomainError) as exc:
-            build_invoice_lines(billables, on)
+            build_invoice_lines(billables, at)
         assert exc.value.code == "NO_EFFECTIVE_PRICE_LIST"
         return
-    lines = build_invoice_lines(billables, on)
+    lines = build_invoice_lines(billables, at)
     assert [ln.position for ln in lines] == list(range(1, len(items) + 1))
     for line, item in zip(lines, items, strict=True):
-        assert line.unit_price == unit_price(VERSIONS, item, on)
-        assert line.price_version_id == (2 if on >= V2.effective_from else 1)
+        assert line.unit_price == unit_price(VERSIONS, item, at)
+        assert line.price_version_id == (2 if at >= V2.starts_at else 1)
         assert line.gross == line.unit_price * line.quantity
+
+
+@given(
+    st.decimals(min_value=0, max_value=Decimal("1000000"), places=2),
+    st.decimals(min_value=0, max_value=Decimal("1000000"), places=2),
+)
+def test_only_the_total_the_cashier_saw_is_approved(seen: Decimal, current: Decimal) -> None:
+    if seen == current:
+        require_seen_total(seen, current)
+        return
+    with pytest.raises(DomainError) as exc:
+        require_seen_total(seen, current)
+    assert exc.value.code == "INVOICE_TOTAL_CHANGED"
+    assert exc.value.details == {"seen": str(q(seen)), "current": str(q(current))}
 
 
 def test_line_split_follows_coverage_and_discount() -> None:
@@ -97,7 +121,7 @@ def test_line_split_follows_coverage_and_discount() -> None:
             _billable(2, "CBC", payer_id=9, coverage=rule, excluded=True),
             BillableLine(3, "CBC", 3, LineStatus(), VERSIONS),
         ],
-        date(2026, 10, 7),
+        datetime(2026, 10, 7, tzinfo=UTC),
     )
     a, b, c = lines
     assert (a.gross, a.payer_share, a.discount, a.patient_share) == (
@@ -119,7 +143,7 @@ def test_line_split_follows_coverage_and_discount() -> None:
 
 
 def test_build_refusals() -> None:
-    on = date(2026, 10, 7)
+    on = datetime(2026, 10, 7, tzinfo=UTC)
     with pytest.raises(DomainError) as exc:
         build_invoice_lines([], on)
     assert exc.value.code == "INVOICE_EMPTY"

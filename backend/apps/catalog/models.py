@@ -1,55 +1,87 @@
 """Service catalog, price lists, payers and coverage rules (FEATURES 5.1-5.8, 11.1).
 
-Prices are looked up from the ``PriceListVersion`` effective on the invoice approval date for
-the line's payer price list (cash list when the payer has none) and frozen on the invoice
+Prices are looked up from the ``PriceListVersion`` effective at the invoice's approval moment
+for the line's payer price list (cash list when the payer has none) and frozen on the invoice
 line (invariant 6). Coverage per line comes from the most specific active ``CoverageRule``
 (service, then service kind, then payer default); an ``Exclusion`` routes the line 100% to the
 patient (ARCHITECTURE 4.5, ``domain/coverage.py``).
 
 Database backstops for invariant 6 (the services refuse first): a price list version that
-priced a frozen invoice line never changes (its prices, list or date) and is never deleted;
-a version's start date never moves once it is effective (today or earlier), nor into the
-past; no version is added (or moved) to a date on or before an approved invoice that an
-earlier version of the list priced. Every change locks the version row, which invoice
-approval locks for share while it prices, so an edit and an approval cannot interleave.
+priced a frozen invoice line never changes (its prices, list or start) and is never deleted;
+a version's start never moves once it is effective, nor into the past; no version is added
+(or moved) to a moment at or before the approval of an invoice that an earlier version of the
+list priced. A new or moved start locks the price list, and a price edit locks the version;
+invoice approval locks both for share before it reads the clock, so neither can interleave
+with an approval (ADR 0031).
 """
 
 from __future__ import annotations
 
-from typing import ClassVar
+from datetime import time
+from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
 import pgtrigger
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.lookups import Exact
 
-from apps.core.db import choice_check, money_field, percent_field, track_history
+from apps.core.db import (
+    CENTER_TIME_ZONE,
+    CenterDate,
+    CenterTime,
+    choice_check,
+    money_field,
+    percent_field,
+    track_history,
+)
+from domain.pricing import day_start
 
 _VERSION_USED_SQL = """
     SELECT 1 FROM billing_invoiceline il WHERE il.price_list_version_id = {version} AND il.frozen
 """
 
-#: A version of list L starting on day d becomes "the list effective" on d and later days. If a
-#: frozen line of L was priced on such a day by an earlier version, inserting (or moving a
-#: version to) d would rewrite which prices were effective when that invoice was approved.
+#: A version of list L starting at moment t is "the list effective" from t on. If a frozen line
+#: of L was priced at or after t by an earlier version, inserting (or moving a version to) t
+#: would rewrite which prices were effective when that invoice was approved. ``approved_at`` is
+#: the moment the lines were priced (``billing.services.approve_invoice``).
 _REWRITES_HISTORY_SQL = """
     SELECT 1 FROM billing_invoiceline il
       JOIN billing_invoice i ON i.id = il.invoice_id
       JOIN catalog_pricelistversion v ON v.id = il.price_list_version_id
      WHERE il.frozen AND v.price_list_id = NEW.price_list_id
-       AND v.effective_from < NEW.effective_from AND i.priced_on >= NEW.effective_from
+       AND v.starts_at < NEW.starts_at AND i.approved_at >= NEW.starts_at
+"""
+
+_CENTER_TZ = ZoneInfo(CENTER_TIME_ZONE)
+
+#: A start given only as a day (``effective_from`` alone) is the first moment of that day in the
+#: center's time zone: the meaning every version had before ``starts_at`` existed. Moving only
+#: the day of a planned version moves its start with it.
+_DAY_START_SQL = f"""
+    IF TG_OP <> 'DELETE' THEN
+        IF NEW.starts_at IS NULL OR (
+            TG_OP = 'UPDATE' AND NEW.starts_at = OLD.starts_at
+            AND NEW.effective_from IS DISTINCT FROM OLD.effective_from
+        ) THEN
+            NEW.starts_at := NEW.effective_from::timestamp AT TIME ZONE '{CENTER_TIME_ZONE}';
+        END IF;
+    END IF;
 """
 
 _VERSION_GUARD_SQL = (
-    """
+    _DAY_START_SQL
+    + """
     IF TG_OP = 'INSERT' THEN
+        PERFORM 1 FROM catalog_pricelist p WHERE p.id = NEW.price_list_id FOR NO KEY UPDATE;
         IF EXISTS ("""
     + _REWRITES_HISTORY_SQL
     + """) THEN
             RAISE EXCEPTION
                 'PRICE_VERSION_BACKDATED: a version from % would reprice frozen invoices',
-                NEW.effective_from;
+                NEW.starts_at;
         END IF;
         RETURN NEW;
     END IF;
@@ -58,12 +90,14 @@ _VERSION_GUARD_SQL = (
     + _VERSION_USED_SQL.format(version="OLD.id")
     + """) AND (TG_OP = 'DELETE'
                 OR NEW.price_list_id IS DISTINCT FROM OLD.price_list_id
-                OR NEW.effective_from IS DISTINCT FROM OLD.effective_from) THEN
+                OR NEW.starts_at IS DISTINCT FROM OLD.starts_at) THEN
         RAISE EXCEPTION 'PRICE_VERSION_LOCKED: version % priced approved invoices', OLD.id;
     END IF;
-    IF TG_OP = 'UPDATE' AND NEW.effective_from IS DISTINCT FROM OLD.effective_from THEN
-        IF OLD.effective_from <= current_date OR NEW.effective_from < current_date THEN
-            RAISE EXCEPTION 'PRICE_VERSION_LOCKED: version % is effective; its date is fixed',
+    IF TG_OP = 'UPDATE' AND (NEW.starts_at IS DISTINCT FROM OLD.starts_at
+                             OR NEW.price_list_id IS DISTINCT FROM OLD.price_list_id) THEN
+        PERFORM 1 FROM catalog_pricelist p WHERE p.id = NEW.price_list_id FOR NO KEY UPDATE;
+        IF OLD.starts_at <= clock_timestamp() OR NEW.starts_at < now() THEN
+            RAISE EXCEPTION 'PRICE_VERSION_LOCKED: version % is effective; its start is fixed',
                 OLD.id;
         END IF;
         IF EXISTS ("""
@@ -71,7 +105,7 @@ _VERSION_GUARD_SQL = (
     + """) THEN
             RAISE EXCEPTION
                 'PRICE_VERSION_BACKDATED: a version from % would reprice frozen invoices',
-                NEW.effective_from;
+                NEW.starts_at;
         END IF;
     END IF;
     IF TG_OP = 'DELETE' THEN
@@ -239,13 +273,32 @@ class PriceList(models.Model):
 
 @track_history()
 class PriceListVersion(models.Model):
-    """Prices of one list from ``effective_from`` until the next version (FEATURES 5.2).
+    """Prices of one list from ``starts_at`` until the next version starts (FEATURES 5.2).
 
-    A bulk percentage update creates a new dated version from ``based_on``.
+    ``starts_at`` alone decides which version is effective (ADR 0031). ``effective_from`` is
+    its day in the center's time zone, kept for display, search and the import's dates. A
+    dated version starts with its day; one that starts within a day was started at once, and
+    records who did it and why. A bulk percentage update creates a new version from
+    ``based_on``.
     """
 
     price_list = models.ForeignKey(PriceList, on_delete=models.PROTECT, related_name="versions")
     effective_from = models.DateField()
+    starts_at = models.DateTimeField(
+        help_text="The moment the prices take effect; the first moment of effective_from "
+        "unless the version was started at once."
+    )
+    start_reason = models.CharField(
+        max_length=300, blank=True, help_text="Why the version was started at once."
+    )
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Who started the version at once.",
+    )
     based_on = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="derived_versions"
     )
@@ -264,11 +317,20 @@ class PriceListVersion(models.Model):
 
     class Meta:
         verbose_name = "price list version"
-        ordering: ClassVar[list[str]] = ["price_list", "-effective_from"]
-        get_latest_by = "effective_from"
+        ordering: ClassVar[list[str]] = ["price_list", "-starts_at"]
+        get_latest_by = "starts_at"
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
-                fields=["price_list", "effective_from"], name="catalog_pricelistversion_unique"
+                fields=["price_list", "starts_at"], name="catalog_pricelistversion_start_unique"
+            ),
+            models.CheckConstraint(
+                condition=Q(effective_from=CenterDate("starts_at")),
+                name="catalog_pricelistversion_day_of_start",
+            ),
+            models.CheckConstraint(
+                condition=Exact(CenterTime("starts_at"), time.min)
+                | (~Q(start_reason="") & Q(started_by__isnull=False)),
+                name="catalog_pricelistversion_start_documented",
             ),
             models.CheckConstraint(
                 condition=Q(percent_change__isnull=True) | Q(percent_change__gt=-100),
@@ -286,6 +348,11 @@ class PriceListVersion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.price_list_id} from {self.effective_from}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.starts_at is None:  # given only as a day: its first moment, as the guard does
+            self.starts_at = day_start(self.effective_from, _CENTER_TZ)
+        super().save(*args, **kwargs)
 
 
 @track_history()

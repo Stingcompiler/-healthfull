@@ -139,12 +139,19 @@ class VersionOut(Schema):
 
     id: int
     price_list_id: int
-    effective_from: date
+    effective_from: date = Field(..., description="The day of starts_at at the center")
+    starts_at: datetime = Field(..., description="The moment the prices take effect")
+    started_at_once: bool = Field(
+        ..., description="Put into effect at a chosen moment instead of with a day"
+    )
+    start_reason: str = Field(..., description="Why it was started at once, else empty")
+    started_by: str | None = Field(..., description="Who started it at once")
     status: VersionStatusCode
     editable: bool = Field(..., description="Prices change only before the version starts")
     item_count: int
     based_on_id: int | None
     based_on_effective_from: date | None
+    based_on_starts_at: datetime | None
     percent_change: str | None = Field(..., description="Bulk change on based_on, e.g. 10.00")
     note: str
     created_by: str | None
@@ -163,6 +170,19 @@ class VersionOut(Schema):
         return obj.version.effective_from
 
     @staticmethod
+    def resolve_starts_at(obj: Any) -> datetime:
+        return obj.version.starts_at
+
+    @staticmethod
+    def resolve_start_reason(obj: Any) -> str:
+        return str(obj.version.start_reason)
+
+    @staticmethod
+    def resolve_started_by(obj: Any) -> str | None:
+        user = obj.version.started_by
+        return user.username if user is not None else None
+
+    @staticmethod
     def resolve_based_on_id(obj: Any) -> int | None:
         return obj.version.based_on_id
 
@@ -170,6 +190,11 @@ class VersionOut(Schema):
     def resolve_based_on_effective_from(obj: Any) -> date | None:
         base = obj.version.based_on
         return base.effective_from if base is not None else None
+
+    @staticmethod
+    def resolve_based_on_starts_at(obj: Any) -> datetime | None:
+        base = obj.version.based_on
+        return base.starts_at if base is not None else None
 
     @staticmethod
     def resolve_percent_change(obj: Any) -> str | None:
@@ -203,7 +228,7 @@ class PriceListOut(Schema):
     current_version_id: int | None
     next_version_id: int | None
     can_start_today: bool = Field(
-        ..., description="A new version may start today (nothing is effective yet)"
+        ..., description="A new version may be dated today (nothing is effective yet)"
     )
     versions: list[VersionOut]
 
@@ -266,8 +291,19 @@ class PriceListPatch(PatchSchema):
     active: bool | None = None
 
 
-class VersionIn(Schema):
-    effective_from: date = Field(..., description="Tomorrow at the earliest (today for a first)")
+class VersionStartIn(Schema):
+    """When a new version starts: with a day, or now. Exactly one of the two."""
+
+    effective_from: date | None = Field(
+        None, description="A day from tomorrow on (today only for a list's first version)"
+    )
+    start_now: bool = Field(
+        False, description="Take effect at once, at the server's time; needs a reason"
+    )
+    reason: str = Field("", max_length=300, description="Why the prices change now")
+
+
+class VersionIn(VersionStartIn):
     copy_from_id: int | None = Field(
         None,
         description="Version (of any list) to copy; default: this list's version effective then",
@@ -277,6 +313,10 @@ class VersionIn(Schema):
 
 class VersionWithdrawIn(Schema):
     reason: str = Field(..., min_length=1, max_length=400)
+
+
+class VersionStartNowIn(Schema):
+    reason: str = Field(..., min_length=1, max_length=300)
 
 
 class PriceItemOut(Schema):
@@ -329,14 +369,20 @@ class PriceChangesIn(Schema):
     items: list[PriceChangeIn] = Field(..., min_length=1, max_length=2000)
 
 
-class BulkUpdateIn(Schema):
+class BulkUpdateIn(VersionStartIn):
     percent: PercentIn = Field(..., description="e.g. 10 for +10%, -5 for -5%")
-    effective_from: date
     step: MoneyIn = Field("0.01", description="Round new prices to a multiple of this")
     mode: RoundModeCode = "half_up"
     kinds: list[ServiceKindCode] | None = Field(None, description="Only these kinds change")
     service_ids: list[int] | None = Field(None, max_length=5000)
     note: str = Field("", max_length=300)
+    base_version_id: int | None = Field(
+        None,
+        description=(
+            "bulk-update: the previewed base_version.id, required with start_now; another "
+            "version in effect by then answers 409 PRICE_BASE_CHANGED"
+        ),
+    )
 
 
 class BulkPreviewRowOut(Schema):
@@ -385,6 +431,7 @@ class BulkPreviewOut(Schema):
 
     base_version: VersionOut
     effective_from: date
+    start_now: bool
     percent: str
     changed_count: int
     rows: list[BulkPreviewRowOut]

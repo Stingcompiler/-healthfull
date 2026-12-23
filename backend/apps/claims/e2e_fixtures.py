@@ -63,14 +63,15 @@ def _price_list(actor: User) -> PriceList:
         },
     )
     if not PriceListVersion.objects.filter(price_list=plist).exists():
-        cash = catalog_services.effective_version(PriceList.objects.get(code=CASH_LIST), today)
+        cash = catalog_services.effective_version(
+            PriceList.objects.get(code=CASH_LIST), timezone.now()
+        )
         catalog_services.create_version(
             plist,
             effective_from=today,
             prices=catalog_services.version_prices(cash),
             actor=actor,
             note="Cash prices (claims e2e)",
-            today=today,
         )
     return plist
 

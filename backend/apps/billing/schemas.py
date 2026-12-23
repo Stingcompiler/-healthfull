@@ -250,6 +250,12 @@ class InvoiceCreateIn(Schema):
     line_ids: list[int] | None = Field(None, description="Default: every unbilled line")
 
 
+class ApproveIn(Schema):
+    seen_total: MoneyIn | None = Field(
+        None, description="The draft's patient_total as shown to the cashier"
+    )
+
+
 class DiscountIn(Schema):
     reason: str = Field(..., min_length=1, max_length=40)
     note: str = Field("", max_length=500)

@@ -108,6 +108,11 @@ class ApiClient:
         if data is not None:
             kwargs["data"] = json.dumps(data)
             kwargs["content_type"] = "application/json"
+        elif method.upper() not in _SAFE:
+            # No body, as a browser sends it. Django's test client would send an empty
+            # multipart form, whose stream the CSRF check reads before the router can.
+            kwargs["data"] = ""
+            kwargs["content_type"] = "application/json"
         return getattr(self.django, method.lower())(path, **kwargs)
 
     def get(self, path: str, **kwargs: Any) -> Any:

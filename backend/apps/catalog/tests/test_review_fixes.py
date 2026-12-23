@@ -1,5 +1,5 @@
 """Regression tests for the Phase 1 review: invariant 6 (a line's price is frozen from the
-price list effective that day) against admin edits, same-day versions and inserts that would
+price list effective at that moment) against admin edits, same-day versions and inserts that would
 reprice frozen invoices.
 """
 
@@ -109,6 +109,6 @@ def test_no_second_version_can_start_on_a_priced_day() -> None:
         )
     assert exc.value.code == "PRICE_VERSION_BACKDATED"
     line = inv.lines.get()
-    assert catalog.effective_version(fin.cash_list(), inv.priced_on).pk == (
+    assert catalog.effective_version(fin.cash_list(), inv.approved_at).pk == (
         line.price_list_version_id
     )

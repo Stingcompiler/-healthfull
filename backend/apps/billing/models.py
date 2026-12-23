@@ -1,7 +1,7 @@
 """Invoices and credit notes (ARCHITECTURE 4.5, invariants 2 and 6).
 
 * An invoice is built only from the visit's ``unbilled`` service lines. At approval every line
-  freezes its price (from the ``PriceListVersion`` effective that day), quantity, gross,
+  freezes its price (from the ``PriceListVersion`` effective then), quantity, gross,
   discount, payer and shares, and the invoice gets its number.
 * Approved and void invoices, frozen lines, and approved credit notes and their lines can
   never be updated or deleted (DB triggers). No line can be added to, changed on or removed
