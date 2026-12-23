@@ -14,7 +14,7 @@ Read before any work, in order:
 3. A closed shift never changes. Later effects post to the current shift, linked to the original.
 4. Every cancellation, discount, refund, transfer confirmation, and override records reason, approver, and time.
 5. Stock decrements at dispense, never at invoicing. Stock never goes negative.
-6. A line's price is frozen at invoice approval from the price list effective that day.
+6. A line's price is frozen at invoice approval from the price list effective at that moment.
 7. Payer share is a receivable, never cash, until a payer payment is recorded.
 
 ## Working rules

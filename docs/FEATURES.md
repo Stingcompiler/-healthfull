@@ -89,9 +89,9 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | # | Feature | Phase |
 |---|---|---|
 | 5.1 | Service catalog: consultations, lab tests, procedures, drugs, consumables, with department and category | V1 |
-| 5.2 | Price lists with effective dates; multiple lists (cash, each payer); bulk percentage update creating a new dated version | V1 |
+| 5.2 | Price lists with effective dates; multiple lists (cash, each payer); bulk percentage update creating a new version; a version starts on a future date or at once with a reason (ADR 0031) | V1 |
 | 5.3 | Invoice built from the visit's requested lines; cashier can remove lines (cancel with reason) but not add arbitrary amounts | V1 |
-| 5.4 | Price frozen on the line at invoice approval, from the list effective that day | V1 |
+| 5.4 | Price frozen on the line at invoice approval, from the list effective at that moment; approval refused when the patient total is not the one the cashier saw (ADR 0031) | V1 |
 | 5.5 | Coverage rule per line: one payer, payer share and patient share (percentage, fixed copay, or ceiling) | V1 |
 | 5.6 | Different payers across lines in one invoice | V1 |
 | 5.7 | Exclusions: services a payer never covers fall entirely to the patient automatically | V1 |

@@ -244,6 +244,9 @@ found are listed at the end.
   (`authorize_perform_first`, `revoke_authorization`).
 
 ### (o) Price list versions start on a future date
+*Amended by [ADR 0031](0031-prices-that-change-now.md): a version may also start at once, at the
+server's time and with a reason; "that day" is now "that moment".*
+
 - Decision: a new version starts tomorrow or later, on a date no other version of that list
   uses (`PRICE_VERSION_BACKDATED`, `PRICE_VERSION_DATE_TAKEN`). One exception: the first
   version of a list that has nothing effective yet may start today, because no invoice can

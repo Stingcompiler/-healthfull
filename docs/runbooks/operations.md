@@ -134,9 +134,10 @@ these wait for the connection and catch up by themselves:
 - `infra/update.sh` without `--image-archive` cannot pull images: use the USB release archive (or
   `--local-images` if the images were built on this server);
 - the server clock cannot sync. Check `timedatectl` once a week while offline: prices take effect
-  by date and shifts and reports use the clock. Correct it with
+  by date and time and shifts and reports use the clock. Correct it with
   `sudo timedatectl set-time "2026-10-10 08:00:00"` if it drifted, and never move it backwards
-  during opening hours.
+  during opening hours: a price change "now" is refused (`PRICE_VERSION_BACKDATED`) until the clock
+  passes the last approved invoice.
 
 ## When the power fails — عند انقطاع الكهرباء
 
@@ -222,6 +223,6 @@ cut), and call support with the output and the backup. The clinic can keep worki
 | Disk full | old images, dumps kept too long | `docker image prune -a --filter "until=168h"`; lower `BACKUP_RETENTION_DAYS` |
 | Receipt printer prints nothing | device agent not running on that PC | start the agent ([agent/README.md](../../agent/README.md)); browser printing still works |
 | Patient cannot sign in to the portal | wrong or expired code, or 5 wrong tries | cashier or reception issues a new code (the old one stops working) |
-| Prices look wrong today | a new price list version started today, or the server clock is wrong | check the version dates (Administration > Price lists) and `timedatectl` |
+| Prices look wrong today | a new price list version started (on its date or at once), or the server clock is wrong | check the versions, their start, reason and author (Administration > Price lists) and `timedatectl` |
 | `integrity_check` fails | a bug or a hand-made database change | do not edit data; backup, save output, call support (above) |
 | `update.sh` exit 3 | the rollback is unhealthy too | [update-rollback.md](update-rollback.md#emergency-exit-3--حالة-طارئة) |

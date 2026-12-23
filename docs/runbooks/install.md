@@ -294,5 +294,5 @@ returns, the BIOS setting powers the server on and `restart: unless-stopped` bri
 - [ ] `manage check --database default` reports no issues (database locale sees Arabic)
 - [ ] Manual backup and restore test both `ok`; restore drill and `integrity_check` pass
 - [ ] Break-glass password sealed in the safe; named admin accounts created
-- [ ] Server clock right (`timedatectl`): prices take effect by date
+- [ ] Server clock right (`timedatectl`): prices take effect by date and time
 - [ ] Off-site USB rotation scheduled (backup-restore.md)
