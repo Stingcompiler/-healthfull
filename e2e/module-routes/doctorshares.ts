@@ -7,7 +7,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { E2E_PASSWORD } from "../fixtures/users";
-import { apiLoginAs, fixture } from "../helpers";
+import { apiLoginAs, fixture, setPrefs, type Lang, type Theme } from "../helpers";
 import { appRoute, type AppRoute } from "../route-kit";
 
 interface StatementRef {
@@ -40,12 +40,20 @@ function firstRow(page: Page, cardTestId: string): Locator {
     .first();
 }
 
-/** Signs the test's page in as the approved statement's doctor. */
+/**
+ * Signs the test's page in as the approved statement's doctor, in the theme and language the test
+ * has just saved for the admin (the server profile wins over the browser's cache).
+ */
 async function asDoctor(page: Page): Promise<void> {
   const { approved } = await shareScreens();
+  const admin = (await (await page.context().request.get("/api/auth/me")).json()) as {
+    theme: Theme;
+    language: Lang;
+  };
   // Without the admin's cookies: signing in over them would end the session every test shares.
   await page.context().clearCookies();
   await apiLoginAs(page.context().request, approved.doctor.username, E2E_PASSWORD);
+  await setPrefs(page, { theme: admin.theme, lang: admin.language });
 }
 
 const approvedPath = async (prefix: string, suffix = "") =>
