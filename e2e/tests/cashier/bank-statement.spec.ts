@@ -135,6 +135,12 @@ test.describe("@cashier bank statement", () => {
     await page.getByTestId("statement-tab-review").click();
     const review = page.getByTestId("statement-match").filter({ hasText: weak.number });
     await expect(review).toHaveAttribute("data-grade", "weak");
+    // On a phone the bank's text keeps a readable width: the amount and the button go below it.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const text = await review.getByTestId("deposit-text").first().boundingBox();
+    expect(text?.width ?? 0).toBeGreaterThan(200);
+    await snap(page, "bank-statement-review");
+    await page.setViewportSize({ width: 1280, height: 900 });
     await review.getByRole("button", { name: t("cashier:statement.review.confirm") }).click();
     const one = page.getByTestId("confirm-deposit-dialog");
     await one.getByLabel(t("cashier:transfers.checked")).fill("Called the sender");

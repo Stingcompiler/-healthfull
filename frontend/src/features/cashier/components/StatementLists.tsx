@@ -63,13 +63,16 @@ function ListState({
   );
 }
 
+/** The text beside an amount or a button: with too little room for both, the other goes below. */
+const TEXT_BESIDE = "min-w-0 grow basis-56";
+
 /** The payment as the cashier recorded it. */
-function Claim({ match }: { match: StatementMatch }) {
+function Claim({ match, className }: { match: StatementMatch; className?: string }) {
   const { t } = useTranslation("cashier");
   const names = useNames();
   const p = match.payment;
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+    <span className={cn("flex min-w-0 flex-col gap-1 text-sm", className)}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <bdi className="num font-semibold text-fg">{p.number}</bdi>
         <StatusBadge status={p.verification === "pending" ? "pending_verification" : p.verification} size="sm" />
@@ -90,17 +93,17 @@ function Claim({ match }: { match: StatementMatch }) {
 }
 
 /** A row of the bank's file, as the bank wrote it. */
-function Deposit({ deposit, children }: { deposit: BankDeposit; children?: ReactNode }) {
+function Deposit({ deposit, className, children }: { deposit: BankDeposit; className?: string; children?: ReactNode }) {
   const { t } = useTranslation("cashier");
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+    <span className={cn("flex min-w-0 flex-col gap-1 text-sm", className)}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <DateText value={deposit.booked_on} format="date" />
         {deposit.reference ? <bdi className="num break-all text-fg">{deposit.reference}</bdi> : null}
         {deposit.reference_damaged ? <Badge variant="warning">{t("statement.deposit.damaged")}</Badge> : null}
         {children}
       </span>
-      <span className="break-words text-muted">
+      <span className="break-words text-muted" data-testid="deposit-text">
         <bdi>{[deposit.description, deposit.sender].filter(Boolean).join(" · ")}</bdi>
       </span>
       <span className="text-xs text-muted">
@@ -205,7 +208,7 @@ export function ReadyList({ bank }: { bank: string }) {
                   ) : null}
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <Claim match={m} />
+                      <Claim match={m} className={TEXT_BESIDE} />
                       <MoneyText value={m.payment.amount} />
                     </div>
                     {m.candidates.map((c) => (
@@ -266,7 +269,7 @@ export function ReviewList({ bank }: { bank: string }) {
               data-grade={m.grade}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <Claim match={m} />
+                <Claim match={m} className={TEXT_BESIDE} />
                 <MoneyText value={m.payment.amount} />
               </div>
               <p className="text-sm font-medium text-warning-fg">
@@ -280,7 +283,7 @@ export function ReviewList({ bank }: { bank: string }) {
                     key={c.id}
                     className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-control bg-subtle px-3 py-2"
                   >
-                    <Deposit deposit={c}>
+                    <Deposit deposit={c} className={TEXT_BESIDE}>
                       <Fits candidate={c} />
                     </Deposit>
                     <span className="flex flex-wrap items-center gap-3">
@@ -325,7 +328,7 @@ export function ReviewList({ bank }: { bank: string }) {
       >
         {asking ? (
           <div className="flex flex-wrap items-start justify-between gap-2 rounded-control bg-subtle px-3 py-2">
-            <Deposit deposit={asking.deposit} />
+            <Deposit deposit={asking.deposit} className={TEXT_BESIDE} />
             <MoneyText value={asking.deposit.amount} />
           </div>
         ) : null}
@@ -364,7 +367,7 @@ export function ClaimList({ bank, which }: { bank: string; which: "missing" | "u
             className="card-surface flex flex-wrap items-start justify-between gap-2 p-4"
             data-testid="statement-match"
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={cn("flex flex-col gap-1", TEXT_BESIDE)}>
               <Claim match={m} />
               {m.covered ? (
                 <span className="text-sm text-muted">
@@ -396,7 +399,7 @@ export function UnclaimedList({ bank }: { bank: string }) {
             className="card-surface flex flex-wrap items-start justify-between gap-2 p-4"
             data-testid="unclaimed-deposit"
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={cn("flex flex-col gap-1", TEXT_BESIDE)}>
               <Deposit deposit={d} />
               {d.payments.map((p) => (
                 <span key={p.payment_id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -434,7 +437,7 @@ export function StatementFiles({ bank }: { bank: string }) {
               className="card-surface flex flex-wrap items-start justify-between gap-3 p-4 text-sm"
               data-testid="statement-file"
             >
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className={cn("flex flex-col gap-1", TEXT_BESIDE)}>
                 <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
                   <FileSpreadsheet className="size-4 shrink-0 text-muted" aria-hidden="true" />
                   {t("statement.files.number", { id: s.id })}
