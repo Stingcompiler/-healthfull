@@ -441,6 +441,7 @@
   "INVOICE_TOTALS_MISMATCH": "The invoice total does not match its lines. Contact the system administrator.",
   "JOURNAL_DIMENSION": "The accounting entry is missing a required detail (shift, patient, invoice or payer). Contact the system administrator.",
   "LINE_AUTHORIZATION_FIXED": "A line keeps the perform-first authorization it was given; it cannot be replaced.",
+  "LINE_REPLACES_FIXED": "The link from a corrected line to the line it replaces never changes.",
   "LINE_BILLED_READONLY": "The line is invoiced, so its service and quantity cannot change. Issue a credit note to correct it.",
   "LINE_BILLING_TRANSITION": "The line's billing status cannot change this way. Reload the page.",
   "LINE_NOT_DELETABLE": "Service lines are never deleted. Cancel the line with a reason instead.",

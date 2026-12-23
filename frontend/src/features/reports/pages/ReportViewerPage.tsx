@@ -17,6 +17,7 @@ import { exportUrl, useReport } from "../api";
 import { isReportKey, type ReportKey } from "../catalog";
 import { ReportFiltersForm } from "../components/ReportFiltersForm";
 import { ReportMetrics } from "../components/ReportMetrics";
+import { ReportNotes } from "../components/ReportNotes";
 import { ReportSectionTable } from "../components/ReportSectionTable";
 import type { ReportSearch } from "../lib/search";
 
@@ -118,6 +119,7 @@ function ReportView({ reportKey }: { reportKey: ReportKey }) {
             {t("viewer.generatedAt")} <DateText value={data.generated_at} format="datetime" />
           </p>
           <ReportMetrics metrics={data.metrics} />
+          <ReportNotes notes={data.notes} />
           {data.sections.map((section) => (
             <ReportSectionTable
               key={section.key}

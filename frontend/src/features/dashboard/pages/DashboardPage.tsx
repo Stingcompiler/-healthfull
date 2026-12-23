@@ -34,6 +34,7 @@ const ALERT_KEYS = [
   "performed_by_authorization",
   "expiring_stock",
   "low_stock",
+  "prices_below_cost",
 ] as const;
 type AlertKey = (typeof ALERT_KEYS)[number];
 
@@ -205,6 +206,8 @@ function ManagerDashboard() {
 function AlertItem({ alert }: { alert: ReportAlert }) {
   const { t } = useTranslation("dashboard");
   const language = useLanguage();
+  // No report resolves it: the screen where the prices are corrected does.
+  const canFixPrices = usePermission(["pharmacy.view", "catalog.view_prices"]);
   return (
     <DecisionRow
       tone={ALERT_TONE[alert.tone]}
@@ -215,6 +218,13 @@ function AlertItem({ alert }: { alert: ReportAlert }) {
         alert.report ? (
           <Button asChild variant="outline" size="sm">
             <Link to="/reports/$reportKey" params={{ reportKey: alert.report }}>
+              {t("alerts.open")}
+              <ChevronNext aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : alert.key === "prices_below_cost" && canFixPrices ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/pharmacy/margins" search={{ status: "below_cost" }}>
               {t("alerts.open")}
               <ChevronNext aria-hidden="true" />
             </Link>

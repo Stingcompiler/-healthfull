@@ -25,6 +25,7 @@ import { vmsg } from "@/lib/validation";
 import { useAddUnit, useItem, usePharmacyOptions, useStockCard, useUpdateItem } from "../api";
 import { ErrorAlert, ExpiryBadge, QtyText, StoreSelect } from "../components/common";
 import { ItemFields } from "../components/ItemFields";
+import { ItemMarginSection } from "../components/ItemMarginSection";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { parseWhole } from "../lib/qty";
 import { itemFieldsSchema, unitCodeSchema, type ItemFieldValues } from "../lib/schemas";
@@ -135,6 +136,7 @@ function ItemBody({ item }: { item: StockItem }) {
         {canManage ? <AddUnitForm itemId={item.id} /> : null}
       </section>
       {canManage ? <EditItemForm item={item} /> : null}
+      <ItemMarginSection item={item} />
       <BatchesSection item={item} />
       <StockCardSection item={item} />
     </div>

@@ -22,6 +22,18 @@ describe("MoneyText", () => {
     expect(plain(screen.getByText(/10,000\.00/).textContent)).toBe("SDG 10,000.00");
   });
 
+  it("shows a unit cost to four decimals, without padding a round one", async () => {
+    await i18n.changeLanguage("en");
+    render(
+      <>
+        <MoneyText value="2.5075" maxDecimals={4} currency={false} />
+        <MoneyText value="12.5000" maxDecimals={4} currency={false} />
+      </>,
+    );
+    expect(screen.getByText("2.5075")).toBeInTheDocument();
+    expect(screen.getByText("12.50")).toBeInTheDocument();
+  });
+
   it("formats SDG for Arabic with Latin digits and the Arabic symbol", async () => {
     await i18n.changeLanguage("ar");
     render(<MoneyText value="10000.00" />);

@@ -37,6 +37,7 @@ import type {
   PayerIn,
   PayerPatch,
   PolicyIn,
+  ReviewedPricesIn,
   PublicSiteSettingsIn,
   PriceChangeIn,
   PriceListIn,
@@ -414,7 +415,10 @@ export function usePolicy() {
 }
 
 export function useUpdatePolicy() {
-  return useAdminMutation((body: PolicyIn) => unwrap(api.PUT("/api/core/policy", { body })), [adminKeys.policy]);
+  return useAdminMutation(
+    (body: PolicyIn) => unwrap(api.PUT("/api/core/policy", { body })),
+    [adminKeys.policy, ...PRICE_JUDGEMENTS],
+  );
 }
 
 export function useSequences(year?: number) {
@@ -613,7 +617,14 @@ export function usePriceList(id: number) {
   });
 }
 
-const PRICE_KEYS = [adminKeys.priceLists, ["admin", "price-items"]] as const;
+/** What the pharmacy says of cost against price; new prices, or a new target, change it. */
+const PRICE_JUDGEMENTS = [
+  ["pharmacy", "margins"],
+  ["pharmacy", "item-margin"],
+  ["pharmacy", "receipt-warnings"],
+] as const;
+
+const PRICE_KEYS = [adminKeys.priceLists, ["admin", "price-items"], ...PRICE_JUDGEMENTS] as const;
 
 export function useCreatePriceList() {
   return useAdminMutation((body: PriceListIn) => unwrap(api.POST("/api/catalog/price-lists", { body })), PRICE_KEYS);
@@ -720,6 +731,20 @@ export function useApplyBulk() {
     ({ priceListId, body }: { priceListId: number; body: BulkUpdateIn }) =>
       unwrap(
         api.POST("/api/catalog/price-lists/{price_list_id}/bulk-update", {
+          params: { path: { price_list_id: priceListId } },
+          body,
+        }),
+      ),
+    PRICE_KEYS,
+  );
+}
+
+/** One new version from prices a person reviewed (ADR 0032), e.g. those suggested from cost. */
+export function useApplyReviewedPrices() {
+  return useAdminMutation(
+    ({ priceListId, body }: { priceListId: number; body: ReviewedPricesIn }) =>
+      unwrap(
+        api.POST("/api/catalog/price-lists/{price_list_id}/reviewed-prices", {
           params: { path: { price_list_id: priceListId } },
           body,
         }),

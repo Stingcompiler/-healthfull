@@ -486,6 +486,42 @@ def test_withdraw_a_scheduled_version_only(
     assert cat.effective_version(plist, timezone.now()).pk == current.pk
 
 
+def test_reviewed_prices_become_one_version_and_are_never_applied_twice(
+    client: ApiClient, admin: User, today: Any
+) -> None:
+    """ADR 0032: suggested prices a person accepted or edited go through the version path."""
+    drug, other = b.service(kind="drug"), b.service(kind="drug")
+    plist = _seed_list(admin, today, {drug: "100.00", other: "70.00"})
+    seen = cat.effective_version(plist, timezone.now())
+    url = f"/api/catalog/price-lists/{plist.pk}/reviewed-prices"
+    body = {
+        "items": [{"service_id": drug.pk, "unit_price": "135.00"}],
+        "seen_version_id": seen.pk,
+        "start_now": True,
+    }
+    _error(client.post(url, body), 409, "REASON_REQUIRED")
+    assert plist.versions.count() == 1
+    made = client.post(url, {**body, "reason": "Supplier raised its prices"})
+    assert made.status_code == 201, made.content
+    assert made.json()["started_at_once"] is True
+    now = cat.effective_version(plist, timezone.now())
+    assert now.pk == made.json()["id"]
+    assert cat.version_prices(now) == {drug.pk: Decimal("135.00"), other.pk: Decimal("70.00")}
+    assert cat.version_prices(seen)[drug.pk] == Decimal("100.00")  # the old one is untouched
+    # A double click, or a second manager looking at the prices before the change.
+    _error(client.post(url, {**body, "reason": "again"}), 409, "PRICE_BASE_CHANGED")
+    # Dated: based on what is in effect that day, still refused when the seen prices moved.
+    day = (today + timedelta(days=3)).isoformat()
+    dated = {"items": body["items"], "effective_from": day}
+    _error(client.post(url, {**dated, "seen_version_id": seen.pk}), 409, "PRICE_BASE_CHANGED")
+    planned = client.post(url, {**dated, "seen_version_id": now.pk})
+    assert planned.status_code == 201, planned.content
+    _error(client.post(url, {**dated, "seen_version_id": now.pk}), 409, "PRICE_VERSION_DATE_TAKEN")
+    for items in ([], [{"service_id": drug.pk, "unit_price": None}]):  # never removes a price
+        refused = client.post(url, {**dated, "seen_version_id": now.pk, "items": items})
+        assert refused.status_code == 422
+
+
 def test_payer_needs_a_price_list_in_effect(client: ApiClient, today: Any) -> None:
     plist = _new_list(client, "LATER")
     body = {"code": "NEWP", "name_ar": "جديد", "name_en": "New", "price_list_id": plist["id"]}
@@ -732,6 +768,12 @@ def test_catalog_api_surface_is_pinned() -> None:
             "POST",
             "/price-lists/{price_list_id}/bulk-update",
             "catalog_apply_bulk_update",
+            set_prices,
+        ),
+        (
+            "POST",
+            "/price-lists/{price_list_id}/reviewed-prices",
+            "catalog_apply_reviewed_prices",
             set_prices,
         ),
         ("GET", "/payers", "catalog_list_payers", payers),

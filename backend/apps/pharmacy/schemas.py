@@ -534,6 +534,98 @@ class GoodsReceiptOut(Schema):
     lines: list[GoodsReceiptLineOut]
 
 
+# --- cost against price (ADR 0032) ------------------------------------------------------------
+# Read only behind ``pharmacy.view``, which already shows batch costs. A missing cost or price
+# is null and a status, never a 0% or 100% margin.
+
+PriceStatusCode = Literal["no_price", "no_cost", "zero_price", "below_cost", "below_target", "ok"]
+#: A percentage with one decimal, e.g. "-12.5".
+StockPercentStr = Annotated[str, Field(pattern=r"^-?[0-9]+\.[0-9]$", examples=["20.0"])]
+
+
+class StockPriceListOut(PharmacyNameOut):
+    version_id: int = Field(..., description="The version in effect these prices come from")
+
+
+class StockListMarginOut(Schema):
+    """A selling price judged by the item's cost, both per base unit."""
+
+    price: PharmacyMoneyStr | None
+    status: PriceStatusCode
+    margin_percent: StockPercentStr | None = Field(..., description="Profit as % of the price")
+    markup_percent: StockPercentStr | None = Field(..., description="Profit as % of the cost")
+    suggested_price: PharmacyMoneyStr | None = Field(
+        ..., description="Reaches the target markup, rounded up; null when met or no target"
+    )
+
+
+class StockItemCostOut(Schema):
+    """Costs per base unit; null when none is recorded."""
+
+    on_hand: int = Field(..., description="Usable base units in every store")
+    latest_cost: CostStr | None = Field(..., description="Last purchase with a cost")
+    latest_cost_on: date | None
+    highest_cost_on_hand: CostStr | None = Field(..., description="Dearest usable batch")
+    cost: CostStr | None = Field(..., description="The higher of the two: judges the prices")
+
+
+class StockMarginOut(StockItemCostOut, StockListMarginOut):
+    item_id: int
+    item_name: str
+    item_name_ar: str
+    service_id: int
+    service_code: str
+    base_unit_name_ar: str
+    base_unit_name_en: str
+    below_cost_lists: list[PharmacyNameOut] = Field(
+        ..., description="Every active list that sells it below cost, whichever list is shown"
+    )
+
+
+class StockMarginCountsOut(Schema):
+    no_price: int
+    no_cost: int
+    zero_price: int
+    below_cost: int
+    below_target: int
+    ok: int
+
+
+class StockMarginPageOut(Schema):
+    items: list[StockMarginOut]
+    count: int
+    page: int
+    page_size: int
+    price_list: StockPriceListOut | None = Field(..., description="Null: no list has prices yet")
+    price_lists: list[StockPriceListOut] = Field(..., description="Active lists with prices")
+    counts: StockMarginCountsOut = Field(..., description="Items by status, before that filter")
+    target_markup_percent: str | None
+    suggested_price_step: PharmacyMoneyStr
+
+
+class StockItemListMarginOut(StockListMarginOut):
+    price_list: StockPriceListOut
+
+
+class StockItemMarginOut(StockItemCostOut):
+    lists: list[StockItemListMarginOut]
+    target_markup_percent: str | None
+
+
+class ReceiptPriceWarningOut(Schema):
+    """One receipt line whose cost is above what one list sells the item for."""
+
+    line_id: int
+    item_id: int
+    item_name: str
+    item_name_ar: str
+    base_unit_name_ar: str
+    base_unit_name_en: str
+    unit_cost: CostStr
+    price: PharmacyMoneyStr
+    price_list: PharmacyNameOut
+
+
 # --- adjustments ----------------------------------------------------------------------------
 
 

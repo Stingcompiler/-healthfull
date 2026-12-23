@@ -15,7 +15,7 @@ from ninja import Query, Router, Status
 from ninja.errors import AuthenticationError
 
 from api.pagination import PageParams
-from api.permissions import require_perm
+from api.permissions import check_perm, require_perm
 from api.ping import add_ping
 from api.schemas import ERROR_RESPONSES, ErrorOut, Page
 from apps.billing.schemas import ApproverIn, InvoiceOut
@@ -40,6 +40,8 @@ from apps.pharmacy.schemas import (
     PackUnitPatch,
     PharmacyOptionsOut,
     PharmacySaleIn,
+    PriceStatusCode,
+    ReceiptPriceWarningOut,
     ReceiptStatusCode,
     ReturnableDispenseOut,
     SaleCustomerOut,
@@ -52,8 +54,10 @@ from apps.pharmacy.schemas import (
     StockCountOut,
     StockItemIn,
     StockItemListOut,
+    StockItemMarginOut,
     StockItemOut,
     StockItemPatch,
+    StockMarginPageOut,
     StockServiceOptionOut,
     StockTransferIn,
     StockTransferOut,
@@ -429,6 +433,60 @@ def post_receipt(request: HttpRequest, receipt_id: int) -> Any:
 @require_perm("pharmacy.receive_goods")
 def cancel_receipt(request: HttpRequest, receipt_id: int) -> Any:
     return desk.cancel_receipt(receipt_id, actor=_user(request))
+
+
+# --- cost against price (ADR 0032) ------------------------------------------------------------
+# Each needs the stock code, which already shows batch costs, and the price one.
+
+
+@pharmacy_router.get(
+    "/margins",
+    response={200: StockMarginPageOut, **_READ},
+    operation_id="pharmacy_list_margins",
+    summary="Items' cost against their price on one list, the least profitable first",
+    description="Needs pharmacy.view and catalog.view_prices. Default list: the cash one.",
+)
+@require_perm("pharmacy.view")
+def list_margins(
+    request: HttpRequest,
+    params: Query[PageParams],
+    price_list_id: int | None = None,
+    status: PriceStatusCode | None = None,
+) -> Any:
+    check_perm(request, "catalog.view_prices")
+    return queries.margins(
+        price_list_id=price_list_id,
+        status=status,
+        q=params.q,
+        page=params.page,
+        page_size=params.page_size,
+    )
+
+
+@pharmacy_router.get(
+    "/items/{item_id}/margin",
+    response={200: StockItemMarginOut, **_READ},
+    operation_id="pharmacy_get_item_margin",
+    summary="One item's cost against its price on every active list",
+    description="Needs pharmacy.view and catalog.view_prices.",
+)
+@require_perm("pharmacy.view")
+def get_item_margin(request: HttpRequest, item_id: int) -> Any:
+    check_perm(request, "catalog.view_prices")
+    return queries.item_margin(item_id)
+
+
+@pharmacy_router.get(
+    "/receipts/{receipt_id}/price-warnings",
+    response={200: list[ReceiptPriceWarningOut], **_READ},
+    operation_id="pharmacy_list_receipt_price_warnings",
+    summary="Receipt lines that cost more than a list sells for (never blocks posting)",
+    description="Needs pharmacy.view and catalog.view_prices.",
+)
+@require_perm("pharmacy.view")
+def list_receipt_price_warnings(request: HttpRequest, receipt_id: int) -> Any:
+    check_perm(request, "catalog.view_prices")
+    return queries.receipt_price_warnings(receipt_id)
 
 
 # --- adjustments ----------------------------------------------------------------------------

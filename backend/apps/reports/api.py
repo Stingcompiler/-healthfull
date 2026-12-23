@@ -2,11 +2,12 @@
 
 Routers stay thin (ARCHITECTURE 4.2): authentication, one ``require_perm``, query
 parameters in, one call into ``apps.reports`` out. For each report of
-``apps.reports.registry.REPORTS`` there are two operations behind that report's single
-``reports.view_*`` code: ``GET /api/reports/<key>`` (``reports_get_<key>``) and
-``GET /api/reports/<key>/export`` (``reports_export_<key>``, an ``.xlsx`` attachment).
-Reports never write. The printable view is the SPA's ``/reports/<key>/print`` page over
-the JSON (server PDF is not built: WeasyPrint needs system libraries, ADR 0013).
+``apps.reports.registry.REPORTS`` there are two operations behind that report's
+``reports.view_*`` code (plus the codes in ``also``, for the gross margin):
+``GET /api/reports/<key>`` (``reports_get_<key>``) and ``GET /api/reports/<key>/export``
+(``reports_export_<key>``, an ``.xlsx`` attachment). Reports never write. The printable view
+is the SPA's ``/reports/<key>/print`` page over the JSON (server PDF is not built: WeasyPrint
+needs system libraries, ADR 0013).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any, Literal
 from django.http import HttpRequest, HttpResponse
 from ninja import Field, Query, Router, Schema
 
-from api.permissions import require_perm
+from api.permissions import check_perm, require_perm
 from api.ping import add_ping
 from api.schemas import ERROR_RESPONSES
 from apps.reports import export, labels, queries, serialize
@@ -42,7 +43,9 @@ class ReportExportParams(ReportParams):
     language: Literal["ar", "en"] = "ar"
 
 
-def _run(spec: ReportSpec, params: ReportParams) -> Any:
+def _run(request: HttpRequest, spec: ReportSpec, params: ReportParams) -> Any:
+    for code in spec.also:
+        check_perm(request, code)
     filters = serialize.filters_for(
         spec,
         date_from=params.date_from,
@@ -69,10 +72,10 @@ def _add(spec: ReportSpec) -> None:
     title = labels.text(f"report.{spec.key}", "en")
 
     def read(request: HttpRequest, params: Query[ReportParams]) -> Any:
-        return serialize.report_json(spec, _run(spec, params))
+        return serialize.report_json(spec, _run(request, spec, params))
 
     def download(request: HttpRequest, params: Query[ReportExportParams]) -> HttpResponse:
-        name, content = export.workbook(_run(spec, params), spec.filters, params.language)
+        name, content = export.workbook(_run(request, spec, params), spec.filters, params.language)
         response = HttpResponse(content, content_type=_XLSX)
         response["Content-Disposition"] = f'attachment; filename="{name}"'
         return response

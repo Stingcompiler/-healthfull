@@ -206,6 +206,10 @@ _LINE_GUARD_SQL = """
             RAISE EXCEPTION 'LINE_BILLED_READONLY: service line % is billed; its order is fixed',
                 OLD.id;
         END IF;
+        IF NEW.replaces_id IS DISTINCT FROM OLD.replaces_id THEN
+            RAISE EXCEPTION 'LINE_REPLACES_FIXED: what service line % replaces never changes',
+                OLD.id;
+        END IF;
         IF NEW.authorization_id IS DISTINCT FROM OLD.authorization_id
            AND OLD.authorization_id IS NOT NULL THEN
             RAISE EXCEPTION 'LINE_AUTHORIZATION_FIXED: service line % keeps its authorization',
@@ -275,6 +279,14 @@ class ServiceLine(models.Model):
         max_length=20, choices=OrderSource.choices, default=OrderSource.DOCTOR
     )
     order_note = models.CharField(max_length=500, blank=True)
+    replaces = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="replaced_by",
+        help_text="The credited line this one bills again (a correction); set once (ADR 0032).",
+    )
     ordered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )

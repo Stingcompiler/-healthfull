@@ -1789,6 +1789,8 @@ _POLICY_FIELDS = {
     "session_idle_minutes",
     "perform_first_roles",
     "claims_second_approver",
+    "target_markup_percent",
+    "suggested_price_step",
 }
 
 
@@ -1803,9 +1805,11 @@ def update_policy(actor: User, **fields: Any) -> Policy:
         ValidationError: a value out of range or an unknown role code (HTTP 422 with fields).
     """
     _check_fields(fields, _POLICY_FIELDS, "policy")
-    # A client that does not send the claims switch (older screens) keeps its value.
-    if fields.get("claims_second_approver", False) is None:
-        fields.pop("claims_second_approver")
+    # A client that does not send a newer switch (older screens) keeps its value; only the
+    # target markup has an empty value of its own (no target).
+    for attr in ("claims_second_approver", "suggested_price_step"):
+        if attr in fields and fields[attr] is None:
+            fields.pop(attr)
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="policy"):
         Policy.load()
         current = Policy.objects.select_for_update().get(pk=Policy.SINGLETON_PK)
@@ -1817,6 +1821,7 @@ def update_policy(actor: User, **fields: Any) -> Policy:
             current.discount_limit_percent = dict(sorted(current.discount_limit_percent.items()))
         current.full_clean()
         current.save()
+        current.refresh_from_db()  # amounts as stored ("50.00"), not as they were typed
     return current
 
 

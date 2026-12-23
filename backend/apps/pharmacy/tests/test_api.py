@@ -69,6 +69,12 @@ OPERATIONS = {
     ("get", "/api/pharmacy/receipts/{receipt_id}"): "pharmacy_get_receipt",
     ("post", "/api/pharmacy/receipts/{receipt_id}/post"): "pharmacy_post_receipt",
     ("post", "/api/pharmacy/receipts/{receipt_id}/cancel"): "pharmacy_cancel_receipt",
+    ("get", "/api/pharmacy/margins"): "pharmacy_list_margins",
+    ("get", "/api/pharmacy/items/{item_id}/margin"): "pharmacy_get_item_margin",
+    (
+        "get",
+        "/api/pharmacy/receipts/{receipt_id}/price-warnings",
+    ): "pharmacy_list_receipt_price_warnings",
     ("get", "/api/pharmacy/adjustments"): "pharmacy_list_adjustments",
     ("post", "/api/pharmacy/adjustments"): "pharmacy_request_adjustment",
     ("get", "/api/pharmacy/adjustments/{adjustment_id}"): "pharmacy_get_adjustment",

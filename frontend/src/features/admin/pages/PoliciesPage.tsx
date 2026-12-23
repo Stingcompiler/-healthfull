@@ -14,6 +14,7 @@ import {
   FormLabel,
   FormMessage,
   RadioGroupField,
+  SelectField,
   SwitchField,
   TextField,
 } from "@/components/form";
@@ -29,6 +30,7 @@ import { vmsg } from "@/lib/validation";
 import { usePolicy, useUpdatePolicy } from "../api";
 import { AdminPage, QueryState } from "../components/AdminPage";
 import { CheckOption } from "../components/RolesField";
+import { PRICE_STEPS } from "../prices";
 import type { PolicyIn, PolicyOut, RoleCode } from "../types";
 
 const intIn = (min: number, max: number) =>
@@ -43,7 +45,18 @@ const optionalPercent = z
   .trim()
   .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= 100), vmsg("admin:policies.range", { min: 0, max: 100 }));
 
+const TARGET = /^\d{1,4}(\.\d{1,2})?$/;
+const targetMarkup = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || (TARGET.test(v) && Number(v) > 0 && Number(v) <= 1000),
+    vmsg("admin:policies.range", { min: 1, max: 1000 }),
+  );
+
 const schema = z.object({
+  target_markup_percent: targetMarkup,
+  suggested_price_step: z.string(),
   allow_partial_payment: z.boolean(),
   claims_second_approver: z.boolean(),
   show_estimated_cost: z.boolean(),
@@ -63,6 +76,8 @@ type Values = z.infer<typeof schema>;
 
 function toValues(policy: PolicyOut): Values {
   return {
+    target_markup_percent: policy.target_markup_percent ?? "",
+    suggested_price_step: policy.suggested_price_step,
     allow_partial_payment: policy.allow_partial_payment,
     claims_second_approver: policy.claims_second_approver,
     show_estimated_cost: policy.show_estimated_cost,
@@ -89,6 +104,9 @@ function toBody(values: Values): PolicyIn {
     if (value.trim() !== "") limits[role] = Number(value);
   }
   return {
+    // Empty is "no target": the server then suggests no prices.
+    target_markup_percent: values.target_markup_percent === "" ? null : values.target_markup_percent,
+    suggested_price_step: values.suggested_price_step,
     allow_partial_payment: values.allow_partial_payment,
     claims_second_approver: values.claims_second_approver,
     show_estimated_cost: values.show_estimated_cost,
@@ -100,6 +118,12 @@ function toBody(values: Values): PolicyIn {
     discount_limit_percent: limits,
     perform_first_roles: values.perform_first_roles,
   };
+}
+
+/** The steps offered, in the server's two decimals, with the saved one when it is another. */
+function stepOptions(saved: string): { value: string; label: string }[] {
+  const offered = PRICE_STEPS.map((s) => ({ value: s.includes(".") ? s : `${s}.00`, label: s }));
+  return offered.some((o) => o.value === saved) ? offered : [...offered, { value: saved, label: saved }];
 }
 
 export function PoliciesPage() {
@@ -189,6 +213,33 @@ function PolicyForm({ policy }: { policy: PolicyOut }) {
             dir="ltr"
             className="md:max-w-xs"
           />
+        </section>
+
+        <section className="card-surface grid gap-4 p-4 md:p-(--d-card-pad)" aria-labelledby="pol-prices">
+          <div>
+            <h2 id="pol-prices" className="font-semibold text-fg">
+              {t("admin:policies.drugPrices")}
+            </h2>
+            <p className="text-sm text-muted">{t("admin:policies.drugPricesHint")}</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextField
+              control={form.control}
+              name="target_markup_percent"
+              label={t("admin:policies.targetMarkup")}
+              description={t("admin:policies.targetMarkupHint")}
+              placeholder={t("admin:policies.noTarget")}
+              inputMode="decimal"
+              dir="ltr"
+            />
+            <SelectField
+              control={form.control}
+              name="suggested_price_step"
+              label={t("admin:policies.priceStep")}
+              description={t("admin:policies.priceStepHint")}
+              options={stepOptions(policy.suggested_price_step)}
+            />
+          </div>
         </section>
 
         <section className="card-surface grid gap-4 p-4 md:p-(--d-card-pad)" aria-labelledby="pol-discounts">

@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Package,
   Pill,
+  Scale,
   ShoppingBag,
   SlidersHorizontal,
   TrendingDown,
@@ -29,6 +30,7 @@ type PharmacyPath =
   | "/pharmacy/transfers"
   | "/pharmacy/expiry"
   | "/pharmacy/low-stock"
+  | "/pharmacy/margins"
   | "/pharmacy/returns";
 
 type LinkKey =
@@ -41,13 +43,16 @@ type LinkKey =
   | "counts"
   | "transfers"
   | "expiry"
-  | "lowStock";
+  | "lowStock"
+  | "margins";
 
 interface PharmacyLink {
   to: PharmacyPath;
   key: LinkKey;
   icon: LucideIcon;
   permission: string | readonly string[];
+  /** With several codes: whether one is enough (the default) or each is needed. */
+  needs?: "any" | "all";
 }
 
 /** The pharmacy module's screens; each shows only to users who may use it (UI hint only). */
@@ -62,6 +67,13 @@ const PHARMACY_LINKS: readonly PharmacyLink[] = [
   { to: "/pharmacy/transfers", key: "transfers", icon: ArrowLeftRight, permission: "pharmacy.view" },
   { to: "/pharmacy/expiry", key: "expiry", icon: CalendarClock, permission: "pharmacy.view" },
   { to: "/pharmacy/low-stock", key: "lowStock", icon: TrendingDown, permission: "pharmacy.view" },
+  {
+    to: "/pharmacy/margins",
+    key: "margins",
+    icon: Scale,
+    permission: ["pharmacy.view", "catalog.view_prices"],
+    needs: "all",
+  },
 ];
 
 /** The tab a path belongs to: an item's page belongs to Items, a count sheet to Counts. */
@@ -82,7 +94,7 @@ export function PharmacyNav() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = activePharmacyPath(pathname);
-  const links = PHARMACY_LINKS.filter((l) => hasPermission(me, l.permission, "any"));
+  const links = PHARMACY_LINKS.filter((l) => hasPermission(me, l.permission, l.needs ?? "any"));
   if (links.length <= 1) return null;
 
   return (

@@ -83,6 +83,7 @@ from apps.pharmacy.models import (
     UnitConversion,
 )
 from apps.visits.models import Visit
+from domain import margin
 from domain import service_line as dsl
 from domain import stock as ds
 from domain.audit import Approval
@@ -221,7 +222,9 @@ def _write_moves(
     source_type: str,
     source_id: int | None,
     note: str = "",
+    unit_cost: Decimal | None = None,
 ) -> list[StockMove]:
+    """Write moves at their batch's cost, or at ``unit_cost`` (what a receipt line cost)."""
     costs = dict(
         Batch.objects.filter(pk__in={m.batch_id for m in moves}).values_list("pk", "unit_cost")
     )
@@ -234,7 +237,7 @@ def _write_moves(
             kind=str(m.kind),
             source_type=source_type,
             source_id=source_id,
-            unit_cost=costs[m.batch_id],
+            unit_cost=costs[m.batch_id] if unit_cost is None else unit_cost,
             note=note[:300],
             created_by=actor,
         )
@@ -801,7 +804,13 @@ def add_receipt_line(
 
 
 def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = None) -> GoodsReceipt:
-    """Post a draft receipt: batches are found or created and stock is received."""
+    """Post a draft receipt: batches are found or created and stock is received.
+
+    A batch received again at another cost takes the average over its units on hand and the
+    units received (:func:`domain.margin.blended_cost`), so stock keeps its value and what is
+    dispensed next carries a true cost; past moves keep theirs. Managers are told when the new
+    costs are above a selling price; that never stops the receipt (ADR 0032).
+    """
     on = today or timezone.localdate()
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="post receipt"):
         locked = GoodsReceipt.objects.select_for_update().get(pk=receipt.pk)
@@ -811,8 +820,10 @@ def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = Non
         if not lines:
             raise DomainError("RECEIPT_EMPTY", "The receipt has no lines")
         moves: list[tuple[GoodsReceiptLine, ds.StockMoveDraft]] = []
+        seen: set[int] = set()
+        again: set[int] = set()  # batches that already had, or get twice, units and a cost
         for line in lines:
-            batch, _ = Batch.objects.get_or_create(
+            batch, created = Batch.objects.get_or_create(
                 item_id=line.item_id,
                 batch_no=line.batch_no,
                 expiry_date=line.expiry_date,
@@ -822,6 +833,9 @@ def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = Non
                     "received_on": on,
                 },
             )
+            if not created or batch.pk in seen:
+                again.add(batch.pk)
+            seen.add(batch.pk)
             line.batch = batch
             line.save(update_fields=["batch"])
             moves.append(
@@ -837,14 +851,50 @@ def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = Non
                 )
             )
         _lock_balances([locked.store_id], {ln.item_id for ln in lines})  # writers queue in id order
+        list(Batch.objects.select_for_update(no_key=True).filter(pk__in=again).order_by("id"))
         for line, move in moves:
-            _write_moves([move], actor=actor, source_type="receipt_line", source_id=line.pk)
+            if move.batch_id in again:
+                _blend_batch_cost(move.batch_id, move.quantity, line.unit_cost)
+            _write_moves(
+                [move],
+                actor=actor,
+                source_type="receipt_line",
+                source_id=line.pk,
+                unit_cost=line.unit_cost,
+            )
         locked.total_cost = q(sum((ln.line_total for ln in lines), Decimal(0)))
         locked.status = ReceiptStatus.POSTED
         locked.posted_by = actor
         locked.posted_at = timezone.now()
         locked.save(update_fields=["total_cost", "status", "posted_by", "posted_at"])
+        _notify_below_cost(locked)
     return locked
+
+
+def _blend_batch_cost(batch_id: int, received: int, cost: Decimal) -> None:
+    """Average a batch's cost over its units on hand in every store and those received now
+    (call before their move is written; the caller holds the batch)."""
+    batch = Batch.objects.get(pk=batch_id)
+    held = StockBalance.objects.filter(batch=batch).aggregate(n=Sum("qty_base"))["n"]
+    blended = margin.blended_cost(int(held or 0), batch.unit_cost, received, cost)
+    if blended != batch.unit_cost:
+        batch.unit_cost = blended
+        batch.save(update_fields=["unit_cost"])
+
+
+def _notify_below_cost(receipt: GoodsReceipt) -> None:
+    """Tell those who set prices that a posted receipt costs more than a list sells for. The
+    message names the receipt and how many items; the costs stay on the screen it opens."""
+    from apps.pharmacy import costing
+
+    items = {w.line.item_id for w in costing.receipt_warnings(receipt)}
+    if items:
+        notify_kind(
+            "prices_below_cost",
+            receipt_id=receipt.pk,
+            receipt_number=receipt.number,
+            count=len(items),
+        )
 
 
 def cancel_receipt(receipt: GoodsReceipt, *, actor: User) -> GoodsReceipt:

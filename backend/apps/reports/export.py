@@ -166,6 +166,9 @@ def workbook(report: Report, available: tuple[str, ...], language: str = "ar") -
         row += 1
         summary.cell(row=row, column=1, value=labels.text(f"metric.{metric.key}", lang))
         _put(summary, row, 2, metric.value, metric.kind, lang)
+    for i, key in enumerate(report.notes):
+        row += 2 if i == 0 else 1
+        summary.cell(row=row, column=1, value=labels.text(f"note.{key}", lang))
     summary.column_dimensions["A"].width = 34
     summary.column_dimensions["B"].width = 24
 

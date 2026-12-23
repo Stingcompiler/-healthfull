@@ -731,6 +731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/price-lists/{price_list_id}/reviewed-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one new version (dated or now) from prices a person reviewed
+         * @description Every other price is copied; no existing version changes. 409 PRICE_BASE_CHANGED when seen_version_id is no longer in effect, PRICE_VERSION_START_REQUIRED, REASON_REQUIRED (start_now), PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, INVALID_PRICE, INVALID_AMOUNT, SERVICE_UNKNOWN, PRICE_LIST_INACTIVE.
+         */
+        post: operations["catalog_apply_reviewed_prices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/price-lists/{price_list_id}/versions": {
         parameters: {
             query?: never;
@@ -4745,6 +4765,26 @@ export interface paths {
         patch: operations["pharmacy_update_item"];
         trace?: never;
     };
+    "/api/pharmacy/items/{item_id}/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One item's cost against its price on every active list
+         * @description Needs pharmacy.view and catalog.view_prices.
+         */
+        get: operations["pharmacy_get_item_margin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pharmacy/items/{item_id}/stock-card": {
         parameters: {
             query?: never;
@@ -4794,6 +4834,26 @@ export interface paths {
         head?: never;
         /** Rename a pack unit or change its barcode and flags (the factor stays) */
         patch: operations["pharmacy_update_unit"];
+        trace?: never;
+    };
+    "/api/pharmacy/margins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Items' cost against their price on one list, the least profitable first
+         * @description Needs pharmacy.view and catalog.view_prices. Default list: the cash one.
+         */
+        get: operations["pharmacy_list_margins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/pharmacy/options": {
@@ -4927,6 +4987,26 @@ export interface paths {
         put?: never;
         /** Post a draft receipt: its batches enter the store */
         post: operations["pharmacy_post_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/receipts/{receipt_id}/price-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipt lines that cost more than a list sells for (never blocks posting)
+         * @description Needs pharmacy.view and catalog.view_prices.
+         */
+        get: operations["pharmacy_list_receipt_price_warnings"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5931,6 +6011,40 @@ export interface paths {
         };
         /** Today at a glance for the manager: collection, pending transfers, queue, alerts */
         get: operations["reports_get_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/gross_margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gross margin of drugs and supplies */
+        get: operations["reports_get_gross_margin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/gross_margin/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gross margin of drugs and supplies as an Excel workbook (.xlsx attachment) */
+        get: operations["reports_export_gross_margin"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15190,6 +15304,16 @@ export interface components {
             session_idle_minutes: number;
             /** Show Estimated Cost */
             show_estimated_cost: boolean;
+            /**
+             * Suggested Price Step
+             * @description Omitted or null keeps the current value
+             */
+            suggested_price_step?: number | string | null;
+            /**
+             * Target Markup Percent
+             * @description Omitted keeps the current value; null removes the target
+             */
+            target_markup_percent?: number | string | null;
         };
         /** PolicyOut */
         PolicyOut: {
@@ -15226,6 +15350,16 @@ export interface components {
             session_idle_minutes: number;
             /** Show Estimated Cost */
             show_estimated_cost: boolean;
+            /**
+             * Suggested Price Step
+             * @description Suggested prices are rounded up to a multiple of this
+             */
+            suggested_price_step: string;
+            /**
+             * Target Markup Percent
+             * @description Markup over cost that prices should reach; null = no target (ADR 0032)
+             */
+            target_markup_percent: string | null;
             /** Updated At */
             updated_at: string | null;
         };
@@ -17231,6 +17365,35 @@ export interface components {
              */
             verify_token: string;
         };
+        /**
+         * ReceiptPriceWarningOut
+         * @description One receipt line whose cost is above what one list sells the item for.
+         */
+        ReceiptPriceWarningOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Item Name Ar */
+            item_name_ar: string;
+            /** Line Id */
+            line_id: number;
+            /**
+             * Price
+             * @example 150.00
+             */
+            price: string;
+            price_list: components["schemas"]["PharmacyNameOut"];
+            /**
+             * Unit Cost
+             * @example 2.5000
+             */
+            unit_cost: string;
+        };
         /** ReferralCancelIn */
         ReferralCancelIn: {
             /** Reason */
@@ -17596,6 +17759,11 @@ export interface components {
             max_rows: number;
             /** Metrics */
             metrics: components["schemas"]["ReportMetricOut"][];
+            /**
+             * Notes
+             * @description What the figures include and leave out; show them with the report.
+             */
+            notes: components["schemas"]["ReportNameOut"][];
             /** Sections */
             sections: components["schemas"]["ReportSectionOut"][];
             title: components["schemas"]["ReportNameOut"];
@@ -17823,6 +17991,52 @@ export interface components {
             service_line_id: number;
             /** Unit Code */
             unit_code: string | null;
+        };
+        /** ReviewedPriceIn */
+        ReviewedPriceIn: {
+            /** Service Id */
+            service_id: number;
+            /**
+             * Unit Price
+             * @example 15000
+             * @example 2500.50
+             */
+            unit_price: string;
+        };
+        /**
+         * ReviewedPricesIn
+         * @description Prices a person reviewed (and may have edited) to apply as one new version.
+         */
+        ReviewedPricesIn: {
+            /**
+             * Effective From
+             * @description A day from tomorrow on (today only for a list's first version)
+             */
+            effective_from?: string | null;
+            /** Items */
+            items: components["schemas"]["ReviewedPriceIn"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reason
+             * @description Why the prices change now
+             * @default
+             */
+            reason: string;
+            /**
+             * Seen Version Id
+             * @description The version in effect whose prices were reviewed; another by then: 409
+             */
+            seen_version_id: number;
+            /**
+             * Start Now
+             * @description Take effect at once, at the server's time; needs a reason
+             * @default false
+             */
+            start_now: boolean;
         };
         /** RevokeIn */
         RevokeIn: {
@@ -18833,6 +19047,32 @@ export interface components {
              */
             strength: string;
         };
+        /** StockItemListMarginOut */
+        StockItemListMarginOut: {
+            /**
+             * Margin Percent
+             * @description Profit as % of the price
+             */
+            margin_percent: string | null;
+            /**
+             * Markup Percent
+             * @description Profit as % of the cost
+             */
+            markup_percent: string | null;
+            /** Price */
+            price: string | null;
+            price_list: components["schemas"]["StockPriceListOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_price" | "no_cost" | "zero_price" | "below_cost" | "below_target" | "ok";
+            /**
+             * Suggested Price
+             * @description Reaches the target markup, rounded up; null when met or no target
+             */
+            suggested_price: string | null;
+        };
         /** StockItemListOut */
         StockItemListOut: {
             /** Active */
@@ -18887,6 +19127,35 @@ export interface components {
             strength: string;
             /** Units */
             units: components["schemas"]["PackUnitOut"][];
+        };
+        /** StockItemMarginOut */
+        StockItemMarginOut: {
+            /**
+             * Cost
+             * @description The higher of the two: judges the prices
+             */
+            cost: string | null;
+            /**
+             * Highest Cost On Hand
+             * @description Dearest usable batch
+             */
+            highest_cost_on_hand: string | null;
+            /**
+             * Latest Cost
+             * @description Last purchase with a cost
+             */
+            latest_cost: string | null;
+            /** Latest Cost On */
+            latest_cost_on: string | null;
+            /** Lists */
+            lists: components["schemas"]["StockItemListMarginOut"][];
+            /**
+             * On Hand
+             * @description Usable base units in every store
+             */
+            on_hand: number;
+            /** Target Markup Percent */
+            target_markup_percent: string | null;
         };
         /** StockItemOut */
         StockItemOut: {
@@ -18973,6 +19242,130 @@ export interface components {
             storage?: ("room" | "cool" | "fridge" | "frozen") | null;
             /** Strength */
             strength?: string | null;
+        };
+        /** StockMarginCountsOut */
+        StockMarginCountsOut: {
+            /** Below Cost */
+            below_cost: number;
+            /** Below Target */
+            below_target: number;
+            /** No Cost */
+            no_cost: number;
+            /** No Price */
+            no_price: number;
+            /** Ok */
+            ok: number;
+            /** Zero Price */
+            zero_price: number;
+        };
+        /** StockMarginOut */
+        StockMarginOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /**
+             * Below Cost Lists
+             * @description Every active list that sells it below cost, whichever list is shown
+             */
+            below_cost_lists: components["schemas"]["PharmacyNameOut"][];
+            /**
+             * Cost
+             * @description The higher of the two: judges the prices
+             */
+            cost: string | null;
+            /**
+             * Highest Cost On Hand
+             * @description Dearest usable batch
+             */
+            highest_cost_on_hand: string | null;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Item Name Ar */
+            item_name_ar: string;
+            /**
+             * Latest Cost
+             * @description Last purchase with a cost
+             */
+            latest_cost: string | null;
+            /** Latest Cost On */
+            latest_cost_on: string | null;
+            /**
+             * Margin Percent
+             * @description Profit as % of the price
+             */
+            margin_percent: string | null;
+            /**
+             * Markup Percent
+             * @description Profit as % of the cost
+             */
+            markup_percent: string | null;
+            /**
+             * On Hand
+             * @description Usable base units in every store
+             */
+            on_hand: number;
+            /** Price */
+            price: string | null;
+            /** Service Code */
+            service_code: string;
+            /** Service Id */
+            service_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_price" | "no_cost" | "zero_price" | "below_cost" | "below_target" | "ok";
+            /**
+             * Suggested Price
+             * @description Reaches the target markup, rounded up; null when met or no target
+             */
+            suggested_price: string | null;
+        };
+        /** StockMarginPageOut */
+        StockMarginPageOut: {
+            /** Count */
+            count: number;
+            /** @description Items by status, before that filter */
+            counts: components["schemas"]["StockMarginCountsOut"];
+            /** Items */
+            items: components["schemas"]["StockMarginOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** @description Null: no list has prices yet */
+            price_list: components["schemas"]["StockPriceListOut"] | null;
+            /**
+             * Price Lists
+             * @description Active lists with prices
+             */
+            price_lists: components["schemas"]["StockPriceListOut"][];
+            /**
+             * Suggested Price Step
+             * @example 150.00
+             */
+            suggested_price_step: string;
+            /** Target Markup Percent */
+            target_markup_percent: string | null;
+        };
+        /** StockPriceListOut */
+        StockPriceListOut: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Version Id
+             * @description The version in effect these prices come from
+             */
+            version_id: number;
         };
         /**
          * StockServiceOptionOut
@@ -23018,6 +23411,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BulkUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    catalog_apply_reviewed_prices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewedPricesIn"];
             };
         };
         responses: {
@@ -40137,6 +40601,73 @@ export interface operations {
             };
         };
     };
+    pharmacy_get_item_margin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemMarginOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     pharmacy_get_stock_card: {
         parameters: {
             query?: {
@@ -40300,6 +40831,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItemOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_margins: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                price_list_id?: number | null;
+                status?: ("no_price" | "no_cost" | "zero_price" | "below_cost" | "below_target" | "ok") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMarginPageOut"];
                 };
             };
             /** @description Unauthorized */
@@ -40879,6 +41481,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceiptOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_receipt_price_warnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptPriceWarningOut"][];
                 };
             };
             /** @description Unauthorized */
@@ -44189,6 +44858,135 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportDashboardOut"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_get_gross_margin: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_export_gross_margin: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

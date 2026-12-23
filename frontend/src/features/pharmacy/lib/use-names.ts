@@ -72,5 +72,11 @@ export function useNames() {
     },
     [language],
   );
-  return { name, label, person, baseUnit, item, generic, language };
+  /** Several names in a row: "Cash, Insurance". */
+  const list = useCallback(
+    (items: string[]): string =>
+      new Intl.ListFormat(language === "ar" ? "ar" : "en", { type: "unit", style: "short" }).format(items),
+    [language],
+  );
+  return { name, list, label, person, baseUnit, item, generic, language };
 }

@@ -14,6 +14,10 @@
       "title": "Daily revenue",
       "description": "By department, doctor and payment method. Pending transfers are kept apart and never counted as collected."
     },
+    "gross_margin": {
+      "title": "Gross margin of drugs and supplies",
+      "description": "What drugs and supplies sold for against what the batches given out cost, by price list and item. Salaries, rent and other expenses are not in it."
+    },
     "shift_variances": {
       "title": "Shift variances",
       "description": "Closed shifts with expected, counted and the difference, by cashier and date."
@@ -101,7 +105,8 @@
     "unknownTitle": "Report not found",
     "unknownDescription": "This report does not exist. Choose one from the list.",
     "search": "Search {{section}}",
-    "searchPlaceholder": "File, visit, name or number"
+    "searchPlaceholder": "File, visit, name or number",
+    "notesTitle": "What these figures include"
   },
   "units": {
     "days_one": "{{count}} day",

@@ -53,6 +53,13 @@ export const routes: readonly AppRoute[] = [
     },
     ready: (page) => loadedSection(page, "by_doctor"),
   }),
+  appRoute("reports-gross-margin", "/reports/$reportKey", {
+    resolve: async () => {
+      await fixture("pharmacy_dispensed", {});
+      return "/reports/gross_margin";
+    },
+    ready: (page) => loadedSection(page, "items"),
+  }),
   appRoute("reports-paid-not-performed", "/reports/$reportKey", {
     resolve: async () => {
       await reportsDay();

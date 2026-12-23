@@ -89,6 +89,9 @@ class Report:
     sections: list[Section] = field(default_factory=list)
     departments: list[Option] = field(default_factory=list)
     users: list[Option] = field(default_factory=list)
+    #: What the figures include and leave out (``note.<key>`` labels), shown with them on the
+    #: screen, the print and the Excel summary.
+    notes: list[str] = field(default_factory=list)
     generated_at: datetime = field(default_factory=timezone.now)
 
     def section(self, key: str) -> Section:

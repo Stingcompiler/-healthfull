@@ -1,7 +1,8 @@
 # Market gaps work order (December 2026)
 
 Owner request of 2026-12-23: close the gaps found by the market review, in this order, without
-waiting for input. One PR per gap, each merged with green CI before the next starts.
+waiting for input. One PR per gap, merged in order, each with green CI. The next gap may be
+built on the previous branch while its CI runs, and is rebased onto main once that one is merged.
 Every gap gets its own ADR. The seven invariants stay; G1 changes the wording of invariant 6
 only (from "effective that day" to "effective at that moment"), approved with this order.
 
@@ -16,7 +17,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   invoice prices from the version effective at the approval moment and freezes it. If the total
   changed since the cashier saw the draft, approval is refused with a specific code and the new
   prices are shown, so a patient is never charged a total nobody told them.
-- [ ] **G2 Cost against selling price.** Item margin view (latest and highest on-hand cost, current
+- [x] **G2 Cost against selling price** (ADR 0032). Item margin view (latest and highest on-hand cost, current
   price, margin), below-cost warning on the item, at goods receipt posting and to the manager;
   target markup policy with suggested prices that can be applied as one new version (G1); gross
   margin report from dispensed batches' cost. Warnings never block a sale.

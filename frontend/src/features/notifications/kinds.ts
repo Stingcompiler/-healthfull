@@ -15,6 +15,7 @@ export const KNOWN_KINDS = [
   "lab_result_critical",
   "stock_low",
   "stock_low_summary",
+  "prices_below_cost",
   "transfers_pending_overdue",
   "transfer_rejected",
   "patient_credit_negative",
@@ -32,6 +33,7 @@ export type NotificationTarget =
   | { to: "/clinic/visits/$visitId"; visitId: string }
   | { to: "/patients/$patientId"; patientId: string }
   | { to: "/pharmacy/low-stock" }
+  | { to: "/pharmacy/margins" }
   | { to: "/cashier/transfers" }
   | { to: "/cashier/review" }
   | { to: "/administration/system" }
@@ -58,7 +60,7 @@ export function notificationParams(note: AppNotification, language: Language): R
     hours: formatNumber(num(p.hours), language),
     onHand: formatNumber(num(p.on_hand), language),
     min: formatNumber(num(p.min_stock), language),
-    number: str(p.payment_number ?? p.shift_number ?? p.number),
+    number: str(p.payment_number ?? p.shift_number ?? p.receipt_number ?? p.number),
     amount: p.amount != null ? formatMoney(str(p.amount), language) : "",
     variance: p.variance != null ? formatMoney(str(p.variance), language, { signed: true }) : "",
     critical,
@@ -83,6 +85,7 @@ export const NOTIFICATION_LINKS: Readonly<Record<KnownKind, readonly Notificatio
   lab_result_critical: [{ route: "/clinic/visits/$visitId", permission: "clinical.view" }],
   stock_low: [{ route: "/pharmacy/low-stock", permission: "pharmacy.view" }],
   stock_low_summary: [{ route: "/pharmacy/low-stock", permission: "pharmacy.view" }],
+  prices_below_cost: [{ route: "/pharmacy/margins", permission: "pharmacy.view" }],
   transfers_pending_overdue: [{ route: "/cashier/transfers", permission: "payments.confirm_transfer" }],
   transfer_rejected: [
     { route: "/cashier/transfers", permission: "payments.confirm_transfer" },

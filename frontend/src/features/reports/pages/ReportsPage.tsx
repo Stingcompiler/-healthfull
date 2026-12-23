@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useCurrentUser } from "@/lib/auth/hooks";
 import { hasPermission } from "@/lib/auth/permissions";
 
-import { REPORT_AREAS, REPORT_CATALOG } from "../catalog";
+import { REPORT_AREAS, REPORT_CATALOG, reportPermissions } from "../catalog";
 
 /**
  * The report catalog (FEATURES 12.x): the reports the user may open, grouped by area. Each
@@ -17,7 +17,7 @@ import { REPORT_AREAS, REPORT_CATALOG } from "../catalog";
 export function ReportsPage() {
   const { t } = useTranslation("reports");
   const me = useCurrentUser();
-  const visible = REPORT_CATALOG.filter((r) => hasPermission(me, r.permission));
+  const visible = REPORT_CATALOG.filter((r) => hasPermission(me, reportPermissions(r), "all"));
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
