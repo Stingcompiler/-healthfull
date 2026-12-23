@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.pharmacy",
     "apps.lab",
     "apps.claims",
+    "apps.doctor_shares",
     "apps.reports",
     "apps.portal",
     "apps.imports",

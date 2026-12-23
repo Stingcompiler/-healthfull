@@ -12,6 +12,7 @@ import arClinic from "./locales/ar/clinic.json";
 import arCommon from "./locales/ar/common.json";
 import arDashboard from "./locales/ar/dashboard.json";
 import arDesign from "./locales/ar/design.json";
+import arDoctorshares from "./locales/ar/doctorshares.json";
 import arErrors from "./locales/ar/errors.json";
 import arLab from "./locales/ar/lab.json";
 import arMarketing from "./locales/ar/marketing.json";
@@ -31,6 +32,7 @@ import enClinic from "./locales/en/clinic.json";
 import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
 import enDesign from "./locales/en/design.json";
+import enDoctorshares from "./locales/en/doctorshares.json";
 import enErrors from "./locales/en/errors.json";
 import enLab from "./locales/en/lab.json";
 import enMarketing from "./locales/en/marketing.json";
@@ -58,6 +60,7 @@ export const en = {
   lab: enLab,
   nursing: enNursing,
   claims: enClaims,
+  doctorshares: enDoctorshares,
   reports: enReports,
   admin: enAdmin,
   ops: enOps,
@@ -80,6 +83,7 @@ export const ar = {
   lab: arLab,
   nursing: arNursing,
   claims: arClaims,
+  doctorshares: arDoctorshares,
   reports: arReports,
   admin: arAdmin,
   ops: arOps,

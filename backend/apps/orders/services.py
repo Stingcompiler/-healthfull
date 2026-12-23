@@ -142,6 +142,11 @@ def _billing() -> ModuleType:
     return importlib.import_module("apps.billing.services")
 
 
+def _doctor_shares() -> ModuleType:
+    """``apps.doctor_shares.services`` (who performed a corrected line); imported lazily."""
+    return importlib.import_module("apps.doctor_shares.services")
+
+
 def _pharmacy() -> ModuleType:
     """``apps.pharmacy.services`` (dispensed units); imported lazily."""
     return importlib.import_module("apps.pharmacy.services")
@@ -1165,7 +1170,7 @@ def create_replacement(line: ServiceLine, *, approval: Approval, actor: User) ->
             "performed_quantity": line.performed_quantity,
             "performed_note": line.performed_note,
         }
-    return ServiceLine.objects.create(
+    created = ServiceLine.objects.create(
         visit_id=line.visit_id,
         service_id=line.service_id,
         kind=line.kind,
@@ -1182,6 +1187,9 @@ def create_replacement(line: ServiceLine, *, approval: Approval, actor: User) ->
         authorization=auth,
         **performed,
     )
+    if performed:
+        _doctor_shares().carry_performer(line, created)
+    return created
 
 
 # --- the doctor's view (FEATURES 3.5, 3.7, 4.1, 4.2; no prices) ------------------------------

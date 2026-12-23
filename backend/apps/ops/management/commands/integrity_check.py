@@ -5,7 +5,8 @@
 Checks (``apps.ops.integrity``): ``ledger_balanced`` (trial balance = 0, every entry
 balanced), ``invoice_positions`` (AR_PATIENT per invoice = its document position),
 ``payer_receivables`` (AR_PAYER per payer = claims documents), ``shift_cash`` (CASH per shift =
-expected cash, zero once closed), ``stock`` (never negative, balances = sum of moves) and
+expected cash, zero once closed), ``doctor_payables`` (DOCTOR_PAYABLE per doctor = approved
+statements), ``stock`` (never negative, balances = sum of moves) and
 ``allocations`` (no orphan allocations). Exit status 0 when everything matches, 1 otherwise.
 Runs in one read-only snapshot; safe while the application is in use, as the app role.
 Used by ``infra/backup/restore-drill.sh`` (docs/runbooks/operations.md).

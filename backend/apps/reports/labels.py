@@ -28,6 +28,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "report.stock_expiry": ("صلاحية المخزون", "Stock expiry"),
     "report.visits": ("الزيارات", "Patient visits"),
     "report.lab_turnaround": ("زمن إنجاز المعمل وحجمه", "Lab turnaround and volume"),
+    "report.doctor_statements": ("كشوف نسب الأطباء", "Doctor statements"),
+    "report.doctor_statement": ("كشف نسبة الطبيب", "Doctor statement"),
     # --- sections ------------------------------------------------------------------------------
     "section.by_day": ("حسب اليوم", "By day"),
     "section.by_department": ("حسب القسم", "By department"),
@@ -53,6 +55,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "section.by_price_list": ("حسب قائمة الأسعار", "By price list"),
     "section.batches": ("التشغيلات", "Batches"),
     "section.tests": ("الفحوصات", "Tests"),
+    "section.by_service": ("حسب الخدمة", "By service"),
+    "section.doctor_statements": ("الكشوف", "Statements"),
     # --- columns -------------------------------------------------------------------------------
     "column.date": ("التاريخ", "Date"),
     "column.price_list": ("قائمة الأسعار", "Price list"),
@@ -170,6 +174,22 @@ LABELS: dict[str, tuple[str, str]] = {
     "column.maximum": ("الأقصى بالدقائق", "Max (min)"),
     "column.within_target": ("ضمن الهدف %", "Within target %"),
     "column.open_overdue": ("متأخر الآن", "Overdue now"),
+    "column.status": ("الحالة", "Status"),
+    "column.month": ("الشهر", "Month"),
+    "column.statements": ("الكشوف", "Statements"),
+    "column.share": ("نسبة الطبيب", "Doctor's share"),
+    "column.amount_due": ("المستحق عن الكشف", "Due on the statement"),
+    "column.owed_now": ("المستحق للطبيب الآن", "Owed to the doctor now"),
+    "column.statement_no": ("رقم الكشف", "Statement no."),
+    "column.lines": ("السطور", "Lines"),
+    "column.carried_in": ("مرحل من كشف سابق", "Carried in"),
+    "column.statement_net": ("صافي الكشف", "Statement net"),
+    "column.performed_on": ("تاريخ التنفيذ", "Performed on"),
+    "column.invoice_no": ("رقم الفاتورة", "Invoice no."),
+    "column.share_base": ("المبلغ المحسوبة منه", "Share taken from"),
+    "column.share_total": ("النسبة حتى الآن", "Share so far"),
+    "column.share_before": ("في كشوف سابقة", "On earlier statements"),
+    "column.changes_statement": ("تعديل على الكشف", "Changes statement"),
     # --- metrics -------------------------------------------------------------------------------
     "metric.gross": ("إجمالي المفوتر", "Gross billed"),
     "metric.discount": ("الخصومات", "Discounts"),
@@ -241,6 +261,18 @@ LABELS: dict[str, tuple[str, str]] = {
     "metric.visits_today": ("زيارات اليوم", "Visits today"),
     "metric.open_shifts": ("ورديات مفتوحة", "Open shifts"),
     "metric.oldest_pending_age": ("أقدم تحويل معلق بالأيام", "Oldest pending transfer (days)"),
+    "metric.doctor_shares": ("نسب معتمدة", "Approved shares"),
+    "metric.doctor_shares_due": ("المستحق عن الكشوف", "Due on the statements"),
+    "metric.doctor_shares_owed": ("المستحق لهم الآن", "Owed to them now"),
+    "metric.doctor_drafts": ("كشوف تنتظر الاعتماد", "Drafts to approve"),
+    "metric.statement_doctor": ("الطبيب", "Doctor"),
+    "metric.statement_no": ("رقم الكشف", "Statement no."),
+    "metric.statement_status": ("الحالة", "Status"),
+    "metric.lines_total": ("نسب هذا الكشف", "Shares on this statement"),
+    "metric.carried_in": ("مرحل من كشف سابق", "Carried in"),
+    "metric.statement_net": ("الصافي", "Net"),
+    "metric.amount_due": ("المستحق للطبيب", "Due to the doctor"),
+    "metric.carried_out": ("مرحل للكشف التالي", "Carried to the next statement"),
     # --- values --------------------------------------------------------------------------------
     "method.cash": ("نقد", "Cash"),
     "method.bank_transfer": ("تحويل بنكي", "Bank transfer"),
@@ -278,6 +310,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "none.reason": ("بدون سبب", "No reason"),
     "none.till": ("بدون صندوق", "No till"),
     "none.bank": ("بدون بنك", "No bank"),
+    "doctor_statement.draft": ("مسودة", "Draft"),
+    "doctor_statement.approved": ("معتمد", "Approved"),
     # --- export --------------------------------------------------------------------------------
     "export.summary": ("الملخص", "Summary"),
     "export.period": ("الفترة", "Period"),
@@ -320,6 +354,17 @@ LABELS: dict[str, tuple[str, str]] = {
         "حصص جهات التغطية ضمن المبيعات وهي مستحقات لم تُقبض بعد، وما ترفضه الجهة لا يُخصم هنا.",
         "Payer shares are part of sales and are receivables, not cash; amounts a payer rejects"
         " are not taken off here.",
+    ),
+    "note.doctor_statements_scope": (
+        "المجاميع من الكشوف المعتمدة فقط للأشهر الواقعة في الفترة، والمسودات مدرجة دون جمع.",
+        "Totals come from approved statements only, of the months in the period. Drafts are"
+        " listed, not added.",
+    ),
+    "note.doctor_statements_owed": (
+        "المستحق الآن هو رصيد الطبيب في الدفتر اليوم أياً كانت الفترة، وقد يكون سالباً إذا"
+        " استُردت مبالغ بعد اعتماد كشفه.",
+        "Owed now is the doctor's balance in the ledger today, whatever the period. It is negative"
+        " when money was given back after their statement was approved.",
     ),
 }
 

@@ -29,7 +29,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   normalized reference, amount and date. The import only proposes; a `payments.confirm_transfer`
   holder confirms. Lists what the statement lacks (possible forged notices) and what it holds
   that no payment claims. Re-importing the same rows is harmless.
-- [ ] **G5 Doctor fee share (5.14, 12.12).** Dated rules (percent or fixed; by doctor, then category
+- [x] **G5 Doctor fee share (5.14, 12.12)** (ADR 0035). Dated rules (percent or fixed; by doctor, then category
   or service), share earned on performed lines, basis billed or collected per rule; credit notes
   and rejected money reverse it in the current period; monthly statement, approved and frozen.
   Doctors still see no prices in the clinical screens.

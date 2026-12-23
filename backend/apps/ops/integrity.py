@@ -20,6 +20,8 @@ views of the same thing and reports where they differ (``domain.integrity``):
   an allocation of the same payment and invoice.
 * ``unconfirmed_money``: the lines marked as paid by a transfer nobody confirmed are exactly
   the ones the documents say (``domain.invoice.unconfirmed_positions``, ADR 0033).
+* ``doctor_payables``: per doctor, the DOCTOR_PAYABLE balance equals the shares of their approved
+  statements, each of which equals its own lines (ADR 0035).
 * ``search_locale``: the database's locale lets ``pg_trgm`` see Arabic letters, so Arabic
   spelling variants score above the duplicate threshold (``apps.patients.search_locale``;
   under a ``C`` locale fuzzy search and duplicate warnings silently find nothing).
@@ -42,6 +44,7 @@ from django.db.models import Count, F, Q, Sum
 from apps.billing import services as billing
 from apps.billing.models import DocumentStatus, Invoice, InvoiceLine
 from apps.claims import services as claims
+from apps.doctor_shares.models import DoctorStatement, StatementStatus
 from apps.ledger import services as ledger
 from apps.ledger.models import JournalEntry, JournalLine, SourceType
 from apps.orders.models import ServiceLine
@@ -268,6 +271,27 @@ def check_unconfirmed_money() -> CheckResult:
     return result
 
 
+def check_doctor_payables() -> CheckResult:
+    result = CheckResult("doctor_payables")
+    approved = DoctorStatement.objects.filter(status=StatementStatus.APPROVED).order_by()
+    result.checked = approved.count()
+    lines = approved.annotate(s=Sum("lines__share")).exclude(s=F("lines_total"))
+    for number, total, summed in lines.values_list("number", "lines_total", "s"):
+        result.add(f"doctor statement {number}: total {total}, its lines say {summed}")
+    expected: dict[Any, Decimal] = {
+        doctor_id: -total
+        for doctor_id, total in approved.values("doctor_id")
+        .annotate(t=Sum("lines_total"))
+        .values_list("doctor_id", "t")
+    }
+    for m in compare_amounts(expected, _debit_minus_credit("DOCTOR_PAYABLE", "doctor_id")):
+        result.add(
+            f"doctor {m.key}: approved statements give {-m.expected}, DOCTOR_PAYABLE owes"
+            f" {-m.actual}"
+        )
+    return result
+
+
 CHECKS: dict[str, Callable[[], CheckResult]] = {
     "ledger_balanced": check_ledger_balanced,
     "invoice_positions": check_invoice_positions,
@@ -276,6 +300,7 @@ CHECKS: dict[str, Callable[[], CheckResult]] = {
     "stock": check_stock,
     "allocations": check_allocations,
     "unconfirmed_money": check_unconfirmed_money,
+    "doctor_payables": check_doctor_payables,
     "search_locale": check_search_locale,
 }
 

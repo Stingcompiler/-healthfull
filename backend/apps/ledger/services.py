@@ -6,9 +6,9 @@ is the only writer of ``JournalEntry`` / ``JournalLine``. The database refuses u
 entries at commit and any UPDATE/DELETE, so a posting is never edited: a correction is a new
 entry.
 
-Dimension mapping: ``shift``, ``patient``, ``invoice``, ``payer`` and ``department`` become the
-foreign keys of ``JournalLine``; ``service_kind`` is stored as text. Department ``0`` is the
-domain's stand-in for "no department" (a service without one) and is stored as NULL.
+Dimension mapping: ``shift``, ``patient``, ``invoice``, ``payer``, ``department`` and ``doctor``
+become the foreign keys of ``JournalLine``; ``service_kind`` is stored as text. Department ``0``
+is the domain's stand-in for "no department" (a service without one) and is stored as NULL.
 """
 
 from __future__ import annotations
@@ -51,6 +51,7 @@ SOURCE_TYPES: dict[dl.SourceType, str] = {
     dl.SourceType.CASH_HANDOVER: DbSourceType.HANDOVER,
     dl.SourceType.HANDOVER_RECEIPT: DbSourceType.HANDOVER_RECEIPT,
     dl.SourceType.HANDOVER_CANCELLED: DbSourceType.HANDOVER_CANCEL,
+    dl.SourceType.DOCTOR_STATEMENT: DbSourceType.DOCTOR_STATEMENT,
 }
 
 #: Sentinel the services pass as ``department_id`` for revenue without a department.
@@ -62,8 +63,9 @@ _FK_DIMS = {
     dl.Dim.INVOICE: "invoice_id",
     dl.Dim.PAYER: "payer_id",
     dl.Dim.DEPARTMENT: "department_id",
+    dl.Dim.DOCTOR: "doctor_id",
 }
-_FILTERS = {"shift", "patient", "invoice", "payer", "department", "service_kind"}
+_FILTERS = {"shift", "patient", "invoice", "payer", "department", "service_kind", "doctor"}
 
 
 def _accounts() -> dict[str, Account]:
@@ -152,9 +154,9 @@ def account_balance(code: str, **dimensions: Any) -> Decimal:
     """Balance of account ``code`` on its normal side, filtered by dimensions.
 
     ``dimensions`` take model instances or ids: ``shift``, ``patient``, ``invoice``,
-    ``payer``, ``department``, ``service_kind``. A debit-normal account (CASH, AR_PATIENT)
-    is positive when debits exceed credits; a credit-normal one (PATIENT_CREDIT, REVENUE)
-    when credits exceed debits.
+    ``payer``, ``department``, ``doctor``, ``service_kind``. A debit-normal account (CASH,
+    AR_PATIENT) is positive when debits exceed credits; a credit-normal one (PATIENT_CREDIT,
+    REVENUE) when credits exceed debits.
     """
     account = dl.Account(code)
     sums = JournalLine.objects.filter(Q(account__code=code) & _filters(dimensions)).aggregate(
@@ -162,6 +164,21 @@ def account_balance(code: str, **dimensions: Any) -> Decimal:
     )
     signed = (sums["d"] or ZERO) - (sums["c"] or ZERO)
     return signed if dl.CHART[account].normal is dl.Side.DEBIT else -signed
+
+
+def balances_by(code: str, dimension: str) -> dict[int, Decimal]:
+    """:func:`account_balance` of ``code`` for every value of one dimension, in one query."""
+    if dimension not in _FILTERS - {"service_kind"}:
+        raise ValueError(f"Unknown ledger dimension: {dimension}")
+    field = f"{dimension}_id"
+    rows = (
+        JournalLine.objects.filter(account__code=code, **{f"{field}__isnull": False})
+        .values(field)
+        .annotate(net=Sum("debit") - Sum("credit"))
+        .order_by()
+    )
+    sign = 1 if dl.CHART[dl.Account(code)].normal is dl.Side.DEBIT else -1
+    return {row[field]: row["net"] * sign for row in rows}
 
 
 @dataclass(frozen=True, slots=True)

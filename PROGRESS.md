@@ -14,7 +14,7 @@ Source of truth for build status. Update at the end of every task. Phases from `
 | 7. Patient portal | done on `wave/c` (merged from `feat/c-portal`); merged to main (PR #7) | FEATURES 15.1, 15.2, 9.4 visible to the patient (ADR 0016); follow-ups below |
 | 8. Hardening and handover | done; merged to main (PR #8, `9cc3e6d`), then UI and portal PRs #9-#15 | follow-ups (ADRs 0018, 0019), docs and operations (ADR 0020), cycle (ADR 0017: demo dataset, full-cycle and restart e2e, e2e fixture server) and polish (ADRs 0021, 0022) all on main; pre-trial fixes from the October 2026 inspection in progress (below) |
 | Public site work order (`docs/PUBLIC-SITE-PLAN.md`) | **complete**: Phases 0-6 merged (PRs #24-#31 and the Phase 6 PR) | center website, online and guest booking with reception approval, patient tracking, LAN edge and handover docs; as built in ADRs 0028 and 0029 |
-| Market gaps work order (`docs/MARKET-GAPS-PLAN.md`) | in progress: G1 to G4 done; G5 next | G1 price change effective now, stale totals refused at approval (ADR 0031). G2 cost against price, below-cost warnings, target markup and suggested prices, gross margin report (ADR 0032); G6 reuses `pharmacy.costing.cost_of_goods`. G3 confirmed money before performing, per service kind, off by default (ADR 0033). G4 bank statement import and matching (ADR 0034), confirming through `payments.services.confirm_transfer`; not yet tried on a real bank's file |
+| Market gaps work order (`docs/MARKET-GAPS-PLAN.md`) | in progress: G1 to G5 done; G6 next | G1 price change effective now, stale totals refused at approval (ADR 0031). G2 cost against price, below-cost warnings, target markup and suggested prices, gross margin report (ADR 0032); G6 reuses `pharmacy.costing.cost_of_goods`. G3 confirmed money before performing, per service kind, off by default (ADR 0033). G4 bank statement import and matching (ADR 0034), confirming through `payments.services.confirm_transfer`; not yet tried on a real bank's file. G5 doctor fee share and monthly statements, off until a rule exists (ADR 0035); G6 pays `DoctorStatement.amount_due` from `DOCTOR_PAYABLE` and subtracts its payments in the integrity check `doctor_payables` |
 
 ## Phase 0 checklist
 
@@ -221,7 +221,7 @@ Source of truth for build status. Update at the end of every task. Phases from `
   "by confirmation day" view is not built.
 - Payer receivables read per payer through `claims.queries` (query count grows with payers).
 - The dashboard's low-stock alert has no report to open (no low-stock report screen beyond the
-  pharmacy's own list); 12.12-12.14 (P2) are not built.
+  pharmacy's own list); 12.13-12.14 (P2) are not built.
 - [x] Pre-existing, outside reports: `domain/tests/test_visit_machine.py::TestVisitMachine` fails
   with a Hypothesis example (saved in this worktree's `backend/.hypothesis`): after a bank
   transfer with `allow_partial=False` and an opening float of 0.01, rejecting a still-pending

@@ -30,6 +30,10 @@
       "title": "Discounts, cancellations, refunds",
       "description": "Who approved what and why: discounts, credit notes, lines cancelled before billing and refunds."
     },
+    "doctor_statements": {
+      "title": "Doctor share statements",
+      "description": "Approved statements: shares, carried balances and the amount due to each doctor."
+    },
     "payer_receivables": {
       "title": "Payer receivables",
       "description": "What payers owe by claim stage and by age. A payer share is never cash until paid."

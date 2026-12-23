@@ -102,11 +102,12 @@ export function formatPercent(value: string | number, language: Language, option
   }).format(number / 100);
 }
 
-export type DateFormat = "date" | "datetime" | "time" | "long";
+export type DateFormat = "date" | "datetime" | "time" | "long" | "month";
 
 const DATE_OPTIONS: Record<DateFormat, Intl.DateTimeFormatOptions> = {
   date: { day: "numeric", month: "short", year: "numeric" },
   long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+  month: { month: "long", year: "numeric" },
   datetime: { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" },
   time: { hour: "numeric", minute: "2-digit" },
 };

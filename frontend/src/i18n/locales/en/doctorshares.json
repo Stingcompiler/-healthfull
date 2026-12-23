@@ -1,0 +1,199 @@
+{
+  "title": "Doctor shares",
+  "description": "What each doctor earned on performed services, month by month.",
+  "nav": {
+    "label": "Doctor share screens",
+    "statements": "Statements",
+    "unassigned": "No doctor recorded",
+    "rules": "Share rules"
+  },
+  "status": {
+    "draft": "Draft",
+    "approved": "Approved"
+  },
+  "kind": {
+    "consultation": "Consultation",
+    "procedure": "Procedure",
+    "lab": "Lab test"
+  },
+  "basis": {
+    "collected": "On money received",
+    "billed": "On the billed amount",
+    "collectedLong": "On money received: grows as the patient and the payer pay",
+    "billedLong": "On the billed amount after discount, paid or not"
+  },
+  "terms": {
+    "percent": "Percentage",
+    "fixed": "Fixed amount",
+    "perUnit": "per service"
+  },
+  "validation": {
+    "number": "Enter a number with at most two decimals",
+    "percent": "A percentage is at most 100",
+    "dates": "The last day is before the first day"
+  },
+  "month": {
+    "label": "Month",
+    "previous": "Previous month",
+    "next": "Next month",
+    "prepare": "Prepare statements",
+    "draftElsewhere": "Draft open for",
+    "nothing": "No statement",
+    "unassigned_one": "{{count}} performed service has no doctor recorded",
+    "unassigned_other": "{{count}} performed services have no doctor recorded",
+    "unassignedHint": "They earn nobody a share until someone says who performed them.",
+    "openUnassigned": "Show them",
+    "noRules": "No share rules yet",
+    "noRulesHint": "Shares stay off until the first rule. Nothing is calculated or posted before that.",
+    "openRules": "Share rules",
+    "empty": "No statements for this month",
+    "emptyHint": "Prepare the statements to calculate what each doctor earned.",
+    "open": "Open the statement of {{doctor}}",
+    "columns": {
+      "doctor": "Doctor",
+      "status": "Statement",
+      "shares": "Shares of the month",
+      "due": "Due to the doctor",
+      "balance": "Balance owed now"
+    }
+  },
+  "rules": {
+    "title": "Share rules",
+    "description": "Who gets a share, of which services, and how much. Each rule has a first day.",
+    "add": "New rule",
+    "addTitle": "New share rule",
+    "addHint": "The rule applies to services performed from its first day on. Its terms never change afterwards.",
+    "change": "Change",
+    "changeTitle": "Change the share",
+    "changeHint": "The current rule ends the day before the new one starts. Shares already earned stay as they are.",
+    "end": "End the rule",
+    "endTitle": "End this rule",
+    "endHint": "Services performed after the last day earn no share from this rule.",
+    "lastDay": "Last day",
+    "cancel": "Cancel the rule",
+    "cancelTitle": "Cancel this rule",
+    "cancelHint": "The rule has not started, so nothing was earned under it.",
+    "doctor": "Doctor",
+    "allDoctors": "All doctors",
+    "kind": "Service type",
+    "service": "Service",
+    "services": "Services",
+    "allServices": "All services of this type",
+    "allOf": {
+      "consultation": "All consultations",
+      "procedure": "All procedures",
+      "lab": "All lab tests"
+    },
+    "method": "Share type",
+    "percent": "Percentage",
+    "amount": "Amount for each service",
+    "amountHint": "Never more than what the patient and the payer owe for the service.",
+    "share": "Share",
+    "basis": "Calculated on",
+    "days": "Days",
+    "from": "From",
+    "to": "to",
+    "startsOn": "First day",
+    "endsOn": "Last day",
+    "endsHint": "Leave empty to keep it running.",
+    "note": "Note",
+    "save": "Save the rule",
+    "stateColumn": "State",
+    "state": {
+      "active": "In force",
+      "upcoming": "Not started",
+      "ended": "Ended"
+    },
+    "empty": "No share rules",
+    "emptyHint": "Doctor shares stay off until you add the first rule.",
+    "precedence": "When several rules fit a service, the closest one wins: the doctor's rule for that service, then the doctor's rule for the type, then the rule of all doctors for the service, then the rule of all doctors for the type. A rule of 0% leaves a doctor out."
+  },
+  "unassigned": {
+    "title": "Services with no doctor recorded",
+    "description": "Performed by someone who is not a doctor in the system. Say which doctor did each one.",
+    "allKinds": "All types",
+    "choose": "Choose",
+    "chooseOne": "Choose {{service}}, visit {{visit, bidi}}",
+    "choosePage": "Choose this page",
+    "chooseNone": "Clear the choice",
+    "assign_one": "Record the doctor ({{count}})",
+    "assign_other": "Record the doctor ({{count}})",
+    "empty": "Every performed service has a doctor",
+    "emptyHint": "Nothing to record in this month.",
+    "columns": {
+      "service": "Service",
+      "patient": "Patient",
+      "performed": "Performed",
+      "ordered": "Requested by"
+    }
+  },
+  "assign": {
+    "title_one": "Who performed {{count}} service?",
+    "title_other": "Who performed {{count}} services?",
+    "hint": "The doctor you record earns the share. Who requested the service is not always who performed it.",
+    "doctor": "Doctor",
+    "choose": "Choose the doctor",
+    "nobody": "No doctor performed them",
+    "note": "Note",
+    "save": "Record"
+  },
+  "statement": {
+    "number": "Number",
+    "shares": "Shares of the month",
+    "carriedIn": "Carried from before",
+    "due": "Due to the doctor",
+    "carriedOut": "Carried to the next statement",
+    "carriedOutHint": "More was taken back than earned. Nothing is due now, and the next statement starts from this balance.",
+    "changes_one": "{{count}} line changes shares of earlier statements:",
+    "changes_other": "{{count}} lines change shares of earlier statements:",
+    "added": "added",
+    "takenBack": "taken back",
+    "waiting_one": "{{count}} service was not fully paid by the end of the month. The rest of its share comes with the money.",
+    "waiting_other": "{{count}} services were not fully paid by the end of the month. The rest of their shares comes with the money.",
+    "byService": "By service",
+    "lines": "Lines",
+    "ofNet": "of",
+    "changeOf": "Changes",
+    "monthOpen": "The month is not over",
+    "monthOpenHint": "The statement can be approved from the first day of the next month.",
+    "own": "This is your own statement",
+    "ownHint": "Someone else approves it.",
+    "preparedBy": "Prepared by {{name}}",
+    "approvedBy": "Approved by {{name}}",
+    "export": "Excel",
+    "print": "Print",
+    "refresh": "Recalculate",
+    "approve": "Approve",
+    "discard": "Discard the draft",
+    "approveTitle": "Approve the statement of {{doctor}}",
+    "approveHint": "An approved statement never changes. Later refunds and payments go to the next statement.",
+    "discardTitle": "Discard this draft",
+    "discardHint": "Nothing was posted. You can prepare the statement again.",
+    "columns": {
+      "service": "Service",
+      "units": "Count",
+      "base": "Calculated on",
+      "center": "Left to the center",
+      "share": "Share",
+      "patient": "Patient",
+      "performed": "Performed",
+      "rule": "Rule"
+    }
+  },
+  "mine": {
+    "title": "My statements",
+    "description": "Your approved share statements.",
+    "open": "Open the statement of {{month}}",
+    "empty": "No approved statements yet",
+    "emptyHint": "A statement shows here once it is approved."
+  },
+  "print": {
+    "title": "Doctor share statement",
+    "registration": "Registration no.",
+    "approved": "Approved",
+    "back": "Back to the statement",
+    "accountant": "Accountant",
+    "approver": "Approved by",
+    "doctor": "Doctor"
+  }
+}

@@ -31,6 +31,8 @@ Postings:
   Dr BANK (transfer), BANK_PENDING (cheque, until it clears) or CASH (in the recording
   shift) / Cr AR_PAYER; a cleared cheque Dr BANK / Cr BANK_PENDING; a reversed payer payment
   the opposite of its posting.
+* Doctor statement approved (ADR 0035): Dr DOCTOR_SHARE / Cr DOCTOR_PAYABLE for the shares of the
+  statement; a statement of net reversals posts the opposite. Paying it debits DOCTOR_PAYABLE.
 
 Invariant 7 follows from the chart: payer share enters CASH/BANK only through a payer
 payment.
@@ -71,6 +73,7 @@ __all__ = [
     "post_allocation",
     "post_cash_handover",
     "post_credit_note",
+    "post_doctor_share",
     "post_handover_cancelled",
     "post_handover_received",
     "post_invoice_approved",
@@ -105,6 +108,8 @@ class Account(StrEnum):
     WRITE_OFF = "WRITE_OFF"
     CASH_OVER_SHORT = "CASH_OVER_SHORT"
     CASH_SAFE = "CASH_SAFE"
+    DOCTOR_SHARE = "DOCTOR_SHARE"
+    DOCTOR_PAYABLE = "DOCTOR_PAYABLE"
 
 
 class AccountKind(StrEnum):
@@ -127,6 +132,7 @@ class Dim(StrEnum):
     PAYER = "payer"
     DEPARTMENT = "department"
     SERVICE_KIND = "service_kind"
+    DOCTOR = "doctor"
 
 
 class SourceType(StrEnum):
@@ -149,6 +155,7 @@ class SourceType(StrEnum):
     CASH_HANDOVER = "cash_handover"
     HANDOVER_RECEIPT = "handover_receipt"
     HANDOVER_CANCELLED = "handover_cancelled"
+    DOCTOR_STATEMENT = "doctor_statement"
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +265,22 @@ CHART: Mapping[Account, AccountSpec] = MappingProxyType(
                 "نقد في الخزنة أو قيد التسليم",
                 AccountKind.ASSET,
                 Side.DEBIT,
+            ),
+            _spec(
+                Account.DOCTOR_SHARE,
+                "Doctor fee shares",
+                "نسب الأطباء",
+                AccountKind.EXPENSE,
+                Side.DEBIT,
+                Dim.DOCTOR,
+            ),
+            _spec(
+                Account.DOCTOR_PAYABLE,
+                "Owed to doctors",
+                "مستحقات الأطباء",
+                AccountKind.LIABILITY,
+                Side.CREDIT,
+                Dim.DOCTOR,
             ),
         )
     }
@@ -655,6 +678,18 @@ def post_handover_cancelled(
     b.debit(Account.CASH, value, shift=from_shift_id)
     b.credit(Account.BANK if to_bank else Account.CASH_SAFE, value)
     return b.build(SourceType.HANDOVER_CANCELLED, handover_id)
+
+
+def post_doctor_share(statement_id: int, doctor_id: int, amount: Decimal) -> JournalDraft:
+    """A doctor's statement was approved: the center owes them its shares (ADR 0035).
+
+    Signed: a statement whose reversals exceed its earnings posts the opposite. Zero: empty.
+    """
+    value = require_money(amount, "amount")
+    b = _Builder()
+    b.add(Account.DOCTOR_SHARE, value, doctor=doctor_id)
+    b.add(Account.DOCTOR_PAYABLE, -value, doctor=doctor_id)
+    return b.build(SourceType.DOCTOR_STATEMENT, statement_id)
 
 
 def _matches(line: JournalLine, filters: Mapping[str, DimValue]) -> bool:

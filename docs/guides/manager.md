@@ -1,6 +1,6 @@
 # دليل المدير
 
-> **English summary:** This guide is for the center manager (role `manager`, Arabic «مدير»). Your home is the manager dashboard at `/` (today's confirmed collection, pending transfers, queue, net revenue, a 14-day collection chart, department revenue and a "needs follow-up" list). You read all fourteen reports at `/reports`, each exportable to Excel and printable to A4 (save as PDF from the print dialog), review and sign off closed shifts at `/cashier/review`, receive cash handovers, and get notified of shift variances and rejected transfers. You hold the senior approvals: discounts up to 100% typed at a cashier's desk, perform-first authorizations, stock adjustments and count postings, patient merges, rejected-claim rebills and write-offs (and their second approval), paid dispense returns and admissions made in error; you also manage center settings, policies, reason lists and see the audit trail. You never take money, confirm transfers, approve credit notes or refunds: those stay with cashiers, cashier supervisors and accountants.
+> **English summary:** This guide is for the center manager (role `manager`, Arabic «مدير»). Your home is the manager dashboard at `/` (today's confirmed collection, pending transfers, queue, net revenue, a 14-day collection chart, department revenue and a "needs follow-up" list). You read all sixteen reports at `/reports`, each exportable to Excel and printable to A4 (save as PDF from the print dialog), review and sign off closed shifts at `/cashier/review`, receive cash handovers, and get notified of shift variances and rejected transfers. You hold the senior approvals: discounts up to 100% typed at a cashier's desk, perform-first authorizations, stock adjustments and count postings, patient merges, rejected-claim rebills and write-offs (and their second approval), paid dispense returns and admissions made in error; you set the doctors' fee share rules and approve their monthly statements at `/doctor-shares`; you also manage center settings, policies, reason lists and see the audit trail. You never take money, confirm transfers, approve credit notes or refunds: those stay with cashiers, cashier supervisors and accountants.
 
 ## من أنت في النظام
 
@@ -8,10 +8,11 @@
 
 ما يسمح به دورك افتراضياً:
 
-- لوحة المدير وكل التقارير الأربعة عشر، مع التصدير والطباعة.
+- لوحة المدير وكل التقارير الستة عشر، مع التصدير والطباعة.
 - مراجعة الورديات واعتمادها، ورؤية كل الورديات، واستلام النقد المسلَّم.
 - اعتماد خصم على مكتب الكاشير حتى 100% من حصة المريض.
 - التصريح بالتنفيذ قبل الدفع وسحبه.
+- وضع قواعد نسب الأطباء واعتماد كشوفها الشهرية.
 - عرض المطالبات، وإعادة تحميل المرفوض على المريض أو شطبه، والاعتماد كشخص ثانٍ للمحاسب.
 - اعتماد تسويات المخزون وترحيل فروق الجرد، وإدارة الموردين، واعتماد إرجاع أدوية مدفوعة.
 - دمج ملفات المرضى المكررة، وإلغاء رموز بوابة المريض.
@@ -88,7 +89,7 @@
 
 حدود: الفترة 366 يوماً على الأكثر. أقسام التفاصيل تعرض أول 2000 سطر وتقول «لا تظهر كل السطور»؛ ضيّق الفترة أو المرشحات.
 
-التقارير الخمسة عشر:
+التقارير الستة عشر:
 
 | المفتاح | التقرير | المرشحات | الفترة الافتراضية |
 |---|---|---|---|
@@ -97,6 +98,7 @@
 | `shift_variances` | «فروق الورديات» | من/إلى، المستخدم | شهر |
 | `pending_transfers` | «التحويلات المعلقة» (مع شيكات الجهات غير المحصلة) | المستخدم | الوضع الحالي |
 | `adjustments` | «الخصومات والإلغاءات والاستردادات» | من/إلى، القسم، المستخدم | شهر |
+| `doctor_statements` | «كشوف نسب الأطباء» (المعتمدة فقط) | من/إلى، المستخدم (الطبيب) | شهر |
 | `payer_receivables` | «مستحقات جهات التغطية» | بتاريخ | الوضع الحالي |
 | `requested_not_invoiced` | «مطلوب غير مفوتر» | القسم | الوضع الحالي |
 | `paid_not_performed` | «مدفوع غير منفذ» | القسم | الوضع الحالي |
@@ -167,6 +169,26 @@
 - **المطالبات:** في «مطالبات التأمين» `/claims` يمكنك القراءة، و«تحميل على المريض» أو «شطب» للمرفوض، ويلزمك معتمد ثانٍ ما دامت السياسة مفعّلة. وتعتمد ما يسجله المحاسب بكتابة بياناتك في «اعتماد شخص آخر». انظر [دليل المحاسب](accountant.md).
 - **دمج الملفات:** في ملف المريض «دمج ملف مكرر». انظر [دليل الاستقبال](reception.md).
 
+### نسب الأطباء: القواعد والاعتماد
+
+النسب متوقفة حتى تضيف أول قاعدة من «نسب الأطباء» ثم «قواعد النسب» `/doctor-shares/rules`.
+
+**إضافة قاعدة.** اضغط «قاعدة جديدة» واختر:
+
+- **الطبيب:** طبيب بعينه أو «كل الأطباء».
+- **نوع الخدمة والخدمة:** كشف أو إجراء أو فحص مختبر، ثم خدمة واحدة أو كل خدمات النوع.
+- **النسبة:** نسبة مئوية، أو مبلغ ثابت لكل خدمة.
+- **تُحسب على:** «المبلغ المحصّل» أو «المبلغ المفوتر». في المحصّل لا يستحق الطبيب شيئاً عن مال لم يصل إلى المركز. في المفوتر يستحق نسبته ولو لم يدفع المريض أو جهة التغطية.
+- **أول يوم**، وآخر يوم إن أردت.
+
+إن انطبقت أكثر من قاعدة، تُطبَّق الأقرب: قاعدة الطبيب للخدمة، ثم قاعدته للنوع، ثم قاعدة كل الأطباء للخدمة، ثم قاعدتهم للنوع. لاستثناء طبيب من قاعدة عامة أضف له قاعدة بنسبة 0%.
+
+**تغيير نسبة.** القاعدة لا تُعدَّل. اختر «تغيير» وأدخل النسبة الجديدة: تبدأ من الغد أو بعده وتنتهي القديمة في اليوم السابق. ما استُحق من قبل يبقى كما هو.
+
+**اعتماد الكشوف.** بعد انتهاء الشهر يعدّ المحاسب الكشوف. افتح كل كشف من «الكشوف»، وراجع المستحق، ثم «اعتماد». إن تغيّر المبلغ بعد أن فتحت الكشف (وصل سداد مثلاً) يرفض النظام الاعتماد ويعرض المبلغ الجديد لتراجعه. الكشف المعتمد لا يتغير، ولا يعتمد طبيب كشفه.
+
+**ماذا يرى الطبيب؟** لا شيء افتراضياً. إن أردت أن يرى الأطباء كشوفهم المعتمدة، فعّل لدور «طبيب» في «الأدوار والصلاحيات» صلاحية عرض كشفه هو. يرى كل طبيب كشوفه فقط، ومنها مبالغ الخدمات التي نفّذها. وتبقى شاشات العيادة بلا أسعار.
+
 ### سجل التدقيق والإدارة
 
 - «سجل التدقيق» `/administration/audit`: كل تغيير على سجل، من قام به ومتى ولماذا، والقيم قبل التغيير وبعده. صفِّ بـ«نوع السجل» (مثل «فاتورة»، «وردية»، «دفعة»، «السياسات») و«الإجراء» («إنشاء»، «تعديل»، «حذف») والتاريخ.
@@ -202,6 +224,10 @@
 | `HANDOVER_SELF_RECEIPT`: «أنت من سلَّم هذه النقدية، لذلك يجب أن يؤكد استلامها شخص آخر.» | التسليم منك. | يستلمه شخص آخر. |
 | `AUTHORIZATION_IN_USE`: «يوجد عمل غير مدفوع قيد التنفيذ بموجب هذا التصريح، فلا يمكن سحبه.» | عمل غير مدفوع بدأ تحت التصريح. | انتظر انتهاءه أو تحصيل المبلغ. |
 | `VISIT_HAS_PERFORMED_WORK`: «تم تنفيذ خدمات في هذه الزيارة فلا يمكن إلغاؤها. صحّح المبالغ بإشعار دائن بدلاً من ذلك.» | زيارة فيها خدمة منفذة. | التصحيح بإشعار دائن لدى مشرف الكاشير. |
+| `SHARE_RULE_OVERLAP`: «توجد قاعدة أخرى للطبيب والخدمات نفسها تغطي بعض هذه الأيام، ...» | قاعدتان لليوم نفسه. | استخدم «تغيير»، أو أنهِ الأولى. |
+| `SHARE_RULE_CHANGES_EARNED`: «خدمات هذه الأيام استحقت نسبة بموجب قاعدة أخرى. ...» | بداية في يوم سبق أن سرت عليه قاعدة أعم. | ابدأ من اليوم المذكور في الرسالة. |
+| `DOCTOR_STATEMENT_PERIOD_OPEN`: «لم ينته الشهر بعد. ...» | اعتماد قبل نهاية الشهر. | انتظر أول الشهر التالي. |
+| `DOCTOR_STATEMENT_CHANGED`: «تغيّرت المبالغ منذ عرضها، ...» | وصل سداد أو تصحيح وأنت تراجع. | راجع المبلغ الجديد ثم اعتمد. |
 
 ## اختصارات ونصائح
 
