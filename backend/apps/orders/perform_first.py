@@ -8,7 +8,7 @@ lines) and lists or revokes authorizations. Returns plain dicts shaped like
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from django.db.models import Prefetch, Q, QuerySet
@@ -26,8 +26,8 @@ __all__ = ["authorizations", "authorize", "requesters", "revoke", "visit_lines"]
 _OPEN = (FulfilmentStatus.PENDING, FulfilmentStatus.IN_PROGRESS)
 
 
-def _line_json(sl: ServiceLine) -> dict[str, Any]:
-    status = orders.line_status(sl)
+def _line_json(sl: ServiceLine, kinds: Collection[str]) -> dict[str, Any]:
+    status = orders.line_status(sl, kinds=kinds)
     return {
         "id": sl.pk,
         "service": bq.service_json(sl.service),
@@ -36,12 +36,14 @@ def _line_json(sl: ServiceLine) -> dict[str, Any]:
         "billing_status": sl.billing_status,
         "fulfilment_status": sl.fulfilment_status,
         "authorized": status.authorized,
+        "awaiting_confirmation": status.awaiting_confirmation,
         "authorizable": dsl.can_authorize(status),
     }
 
 
 def visit_lines(visit_id: int) -> dict[str, Any]:
-    """The visit's open lines: the unpaid ones can be authorized to go first."""
+    """The visit's open lines: the unpaid ones, and those that wait for their transfer to be
+    confirmed (ADR 0033), can be authorized to go first."""
     visit = Visit.objects.select_related("patient", "department", "doctor__user", "payer").get(
         pk=visit_id
     )
@@ -50,14 +52,15 @@ def visit_lines(visit_id: int) -> dict[str, Any]:
         .select_related("service", "authorization")
         .order_by("id")
     )
+    kinds = orders.confirmed_money_kinds()
     return {
         "patient": bq.patient_json(visit.patient),
         "visit": bq.visit_ref_json(visit),
-        "lines": [_line_json(sl) for sl in lines],
+        "lines": [_line_json(sl, kinds) for sl in lines],
     }
 
 
-def _auth_json(auth: PerformAuthorization) -> dict[str, Any]:
+def _auth_json(auth: PerformAuthorization, kinds: Collection[str]) -> dict[str, Any]:
     return {
         "id": auth.pk,
         "visit_id": auth.visit_id,
@@ -73,7 +76,7 @@ def _auth_json(auth: PerformAuthorization) -> dict[str, Any]:
         "revoked_by": bq.user_json(auth.revoked_by),
         "revoked_at": auth.revoked_at,
         "revoke_note": auth.revoke_note,
-        "lines": [_line_json(sl) for sl in auth.lines.all()],
+        "lines": [_line_json(sl, kinds) for sl in auth.lines.all()],
     }
 
 
@@ -120,7 +123,7 @@ def authorize(
         approval_reference=approval_reference,
         requested_by=requester,
     )
-    return _auth_json(_auths().get(pk=auth.pk))
+    return _auth_json(_auths().get(pk=auth.pk), orders.confirmed_money_kinds())
 
 
 def requesters(q: str | None = None, *, limit: int = 200) -> list[dict[str, Any]]:
@@ -142,7 +145,7 @@ def revoke(authorization_id: int, *, actor: User, note: str) -> dict[str, Any]:
     orders.revoke_authorization(
         PerformAuthorization.objects.get(pk=authorization_id), actor=actor, note=note
     )
-    return _auth_json(_auths().get(pk=authorization_id))
+    return _auth_json(_auths().get(pk=authorization_id), orders.confirmed_money_kinds())
 
 
 def authorizations(
@@ -163,5 +166,6 @@ def authorizations(
         term = q.strip()
         qs = qs.filter(Q(visit__number__iexact=term) | Q(visit__patient__file_no__iexact=term))
     data = paginate(qs, page, page_size)
-    data["items"] = [_auth_json(a) for a in data["items"]]
+    kinds = orders.confirmed_money_kinds()
+    data["items"] = [_auth_json(a, kinds) for a in data["items"]]
     return data

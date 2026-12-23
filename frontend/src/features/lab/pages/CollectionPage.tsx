@@ -1,11 +1,13 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Droplet, Tag } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { AlertCard } from "@/components/AlertCard";
+import { AwaitingConfirmationPanel } from "@/components/AwaitingConfirmationPanel";
 import { DataTable } from "@/components/DataTable";
 import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
@@ -14,7 +16,7 @@ import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
 import { useTranslateError } from "@/lib/api/translate-error";
 
-import { PAGE_SIZE, useCollectAtWard, useCollection } from "../api";
+import { PAGE_SIZE, useAwaitingTests, useCollectAtWard, useCollection } from "../api";
 import { useLabNames } from "../lib/use-lab-names";
 import type { WorklistRow } from "../types";
 
@@ -30,6 +32,12 @@ export function CollectionPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const list = useCollection(q, page);
+  const awaiting = useAwaitingTests(q);
+  const queryClient = useQueryClient();
+  const onReleased = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ["lab", "collection"] }),
+    [queryClient],
+  );
   const collect = useCollectAtWard();
   const [collected, setCollected] = useState<Record<number, number>>({});
 
@@ -107,6 +115,7 @@ export function CollectionPage() {
         }}
         className="sm:max-w-sm"
       />
+      <AwaitingConfirmationPanel lines={awaiting.data} onReleased={onReleased} />
       {list.isError ? (
         <AlertCard variant="danger" title={t("errors:title")}>
           {translateError(list.error)}

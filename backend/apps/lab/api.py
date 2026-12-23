@@ -48,6 +48,7 @@ from apps.lab.schemas import (
     LabWorklistPageOut,
     LabWorklistParams,
 )
+from apps.orders.awaiting import AwaitingLineOut, awaiting_lines
 from apps.payments.approvals import ApproverLogin
 
 lab_router = Router(tags=["lab"])
@@ -78,6 +79,17 @@ def worklist(request: HttpRequest, params: Query[LabWorklistParams]) -> Any:
     return queries.worklist(
         status=params.status, q=params.q, page=params.page, page_size=params.page_size
     )
+
+
+@lab_router.get(
+    "/awaiting-confirmation",
+    response={200: list[AwaitingLineOut], **_READ},
+    operation_id="lab_list_awaiting",
+    summary="Paid tests that wait for their transfer to be confirmed (ADR 0033)",
+)
+@require_perm("lab.collect_sample")
+def awaiting(request: HttpRequest, params: Query[LabSearchParams]) -> Any:
+    return awaiting_lines(["lab"], q=params.q)
 
 
 @lab_router.get(

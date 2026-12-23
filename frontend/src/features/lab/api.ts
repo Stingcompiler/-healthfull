@@ -5,6 +5,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { awaitingInterval } from "@/lib/awaiting";
 
 import type {
   ApproverIn,
@@ -26,6 +27,7 @@ export const labKeys = {
   label: (sampleId: number) => ["lab", "label", sampleId] as const,
   approvals: (page: number) => ["lab", "approvals", page] as const,
   collection: (q: string, page: number) => ["lab", "collection", q, page] as const,
+  awaiting: (q: string) => ["lab", "awaiting", q] as const,
   approved: (q: string, page: number) => ["lab", "approved", q, page] as const,
   tests: ["lab", "tests"] as const,
   test: (testId: number) => ["lab", "test", testId] as const,
@@ -156,6 +158,17 @@ export function useCollection(q: string, page: number) {
       unwrap(api.GET("/api/lab/collection", { params: { query: { q: term || null, page, page_size: PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  });
+}
+
+/** Tests whose transfer nobody confirmed yet: no sample is taken for them (ADR 0033). */
+export function useAwaitingTests(q: string, enabled = true) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: labKeys.awaiting(term),
+    queryFn: () => unwrap(api.GET("/api/lab/awaiting-confirmation", { params: { query: { q: term || null } } })),
+    enabled,
+    refetchInterval: awaitingInterval,
   });
 }
 

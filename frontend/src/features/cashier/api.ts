@@ -5,6 +5,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { AWAITING_REFRESH_MS } from "@/lib/awaiting";
 import { toApiError } from "@/lib/api/errors";
 
 import type {
@@ -70,6 +71,11 @@ export function useVisitBilling(visitId: number | undefined) {
   return useQuery({
     queryKey: cashierKeys.visit(visitId ?? 0),
     queryFn: () => unwrap(api.GET("/api/billing/visits/{visit_id}", { params: { path: { visit_id: visitId ?? 0 } } })),
+    // The patient stands here while a colleague confirms the transfer (ADR 0033).
+    refetchInterval: (query) =>
+      query.state.data?.invoices.some((inv) => inv.lines.some((line) => line.awaiting_confirmation))
+        ? AWAITING_REFRESH_MS
+        : false,
     enabled: visitId !== undefined,
     staleTime: 0,
   });
@@ -195,6 +201,8 @@ export function useTransfers(verification: Verification, page: number) {
         }),
       ),
     placeholderData: keepPreviousData,
+    // Patients may be waiting for a new transfer to be confirmed (ADR 0033).
+    refetchInterval: verification === "pending" ? 30_000 : false,
   });
 }
 

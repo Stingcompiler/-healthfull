@@ -8,7 +8,9 @@ The money side of the engine. Rules come from ``domain.payments``, ``domain.allo
   posts the variance; a closed shift never changes.
 * Cash and spent patient credit are confirmed at once. Transfer, QR and card payments carry
   a bank and a reference that is unique per bank (a supervisor may accept a duplicate with a
-  reason) and start pending. Pending money settles lines but is never confirmed collection.
+  reason) and start pending. Pending money settles lines but is never confirmed collection;
+  service kinds in ``Policy.confirmed_money_kinds`` also wait for the confirmation before any
+  work starts (ADR 0033).
 * Allocation applies a payment to invoices' patient side; the remainder is patient credit,
   one pooled balance per patient (ledger ``PATIENT_CREDIT``). Spendable credit excludes the
   unallocated part of pending transfers.
@@ -856,7 +858,7 @@ def confirm_transfer(payment: Payment, *, actor: User, note: str) -> Payment:
 
     ``note`` says what was checked (invariant 4: reason, approver, time). The person who took
     the payment, or the cashier of its shift, never confirms it (ADR 0008): the check against
-    the bank is a second person's.
+    the bank is a second person's. The lines it paid for are released at once (ADR 0033).
 
     Raises:
         PermissionRequired: the actor lacks ``payments.confirm_transfer``.
@@ -895,6 +897,11 @@ def confirm_transfer(payment: Payment, *, actor: User, note: str) -> Payment:
             actor=actor,
             shift_id=_effect_shift_id(locked.shift, actor),
         )
+        # Lines that waited for this money are released with it, in the same transaction.
+        for invoice in Invoice.objects.filter(
+            pk__in=Allocation.objects.filter(payment=locked).values("invoice_id")
+        ).order_by("id"):
+            billing.refresh_settlement(invoice, at=now)
     return locked
 
 

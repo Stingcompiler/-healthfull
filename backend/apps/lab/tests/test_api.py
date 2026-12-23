@@ -80,6 +80,7 @@ def test_router_surface_and_permissions() -> None:
         ("lab_get_ping", None),
         ("lab_list_worklist", "lab.view_worklist"),
         ("lab_list_collection", "lab.collect_sample"),
+        ("lab_list_awaiting", "lab.collect_sample"),
         ("lab_list_approved_results", "lab.print_results"),
         ("lab_get_result", "lab.view_worklist"),
         ("lab_enter_results", "lab.enter_results"),

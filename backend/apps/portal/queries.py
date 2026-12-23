@@ -10,7 +10,7 @@ flagged when it amends an earlier one), never drafts; no staff-internal notes.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -31,6 +31,7 @@ from apps.core.models import (
     User,
 )
 from apps.lab.models import LabTest, ResultStatus, ResultValue, ResultVersion
+from apps.orders import services as orders
 from apps.orders.models import FulfilmentStatus, ServiceLine
 from apps.patients.models import Patient
 from apps.payments import services as payments
@@ -612,7 +613,9 @@ def visit_list(principal: PortalPrincipal) -> list[dict[str, Any]]:
     return [_visit_head(v) for v in rows]
 
 
-def _line_json(line: ServiceLine, *, published: set[int]) -> dict[str, Any]:
+def _line_json(
+    line: ServiceLine, *, published: set[int], awaiting: Collection[int]
+) -> dict[str, Any]:
     authorization = line.authorization
     shown = order_display(
         billing=line.billing_status,
@@ -620,6 +623,7 @@ def _line_json(line: ServiceLine, *, published: set[int]) -> dict[str, Any]:
         authorized=authorization is not None and authorization.revoked_at is None,
         is_lab=line.kind == "lab",
         result_published=line.pk in published,
+        awaiting_confirmation=line.pk in awaiting,
     )
     return {
         "line_id": line.pk,
@@ -701,10 +705,11 @@ def visit_timeline(principal: PortalPrincipal, visit_id: int) -> dict[str, Any]:
                 ),
             }
         )
+    awaiting = orders.awaiting_ids(lines)
     return {
         **_visit_head(v),
         "booking": booking,
-        "orders": [_line_json(line, published=published) for line in lines],
+        "orders": [_line_json(line, published=published, awaiting=awaiting) for line in lines],
         "invoices": invoices_out,
     }
 

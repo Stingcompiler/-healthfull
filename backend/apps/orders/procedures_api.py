@@ -20,6 +20,7 @@ from api.permissions import require_perm
 from api.schemas import ERROR_RESPONSES, ErrorOut
 from apps.core.models import User
 from apps.orders import procedures
+from apps.orders.awaiting import AwaitingLineOut, awaiting_lines
 from apps.orders.models import ServiceLine
 from apps.patients.schemas import PatientBriefOut
 
@@ -101,6 +102,17 @@ def list_worklist(request: HttpRequest, params: Query[ProcedureListParams]) -> A
 
 
 @procedures_router.get(
+    "/awaiting-confirmation",
+    response={200: list[AwaitingLineOut], **_READ},
+    operation_id="orders_list_procedures_awaiting",
+    summary="Paid procedures that wait for their transfer to be confirmed (ADR 0033)",
+)
+@require_perm("orders.perform_procedure")
+def list_awaiting(request: HttpRequest, q: str | None = Query(None, max_length=200)) -> Any:
+    return awaiting_lines(["procedure"], q=q)
+
+
+@procedures_router.get(
     "/done",
     response={200: list[ProcedureLineOut], **_READ},
     operation_id="orders_list_procedures_done",
@@ -117,7 +129,8 @@ def list_done(request: HttpRequest) -> Any:
     operation_id="orders_perform_procedure",
     summary="Mark a procedure done: records who and when, with an optional note",
     description=(
-        "409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_ALREADY_PERFORMED, "
+        "409 LINE_NOT_ELIGIBLE (neither paid nor authorized), LINE_AWAITING_CONFIRMATION, "
+        "LINE_ALREADY_PERFORMED, "
         "LINE_CANCELLED, LINE_NOT_PROCEDURE."
     ),
 )

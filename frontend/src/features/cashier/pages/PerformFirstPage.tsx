@@ -10,6 +10,7 @@ import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
 import { Form, SelectField, TextareaField, TextField } from "@/components/form";
 import { PageHeader } from "@/components/PageHeader";
+import { lineStatus } from "@/components/status";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -178,7 +179,7 @@ function AuthorizeForm({ data }: { data: PerformFirstVisit }) {
                   <span className="font-medium break-words">{names.name(l.service)}</span>
                   <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <span className="tabular">{t("billing.qty", { count: l.quantity })}</span>
-                    <StatusBadge status={l.state} size="sm" />
+                    <StatusBadge status={lineStatus(l)} size="sm" />
                     {l.authorized ? <Badge variant="soft">{t("billing.authorized")}</Badge> : null}
                   </span>
                 </label>

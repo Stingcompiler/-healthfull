@@ -17,7 +17,9 @@ from apps.clinical.schemas import ClinicUserRefOut, ResultOut, RouteCode, result
 from apps.orders.services import DoctorLine
 
 OrderableKind = Literal["lab", "procedure", "drug", "consumable"]
-DoctorStatusCode = Literal["requested", "paid", "in_progress", "done", "cancelled"]
+DoctorStatusCode = Literal[
+    "requested", "awaiting_confirmation", "paid", "in_progress", "done", "cancelled"
+]
 
 
 def _dec(value: Decimal | int | None) -> str | None:

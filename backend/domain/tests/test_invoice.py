@@ -25,6 +25,7 @@ from domain.invoice import (
     payer_totals,
     require_editable,
     require_seen_total,
+    unconfirmed_positions,
     void,
 )
 from domain.money import ZERO, q
@@ -235,6 +236,31 @@ def test_more_money_never_unsettles_a_line(
     assert invoice_position(lines, (), [lo]).settled_positions <= (
         invoice_position(lines, (), [hi]).settled_positions
     )
+
+
+@given(
+    invoice_lines(),
+    st.decimals(min_value=0, max_value=200000, places=2),
+    st.decimals(min_value=0, max_value=200000, places=2),
+)
+def test_unconfirmed_lines_are_those_a_rejection_would_unsettle(
+    lines: tuple[InvoiceLineDraft, ...], confirmed: Decimal, pending: Decimal
+) -> None:
+    """ADR 0033: a line counts as confirmed exactly when it stays settled without the pending
+    money, whichever way cash and transfers were mixed on the invoice."""
+    now = invoice_position(lines, (), [confirmed, pending])
+    without = invoice_position(lines, (), [confirmed])
+    waiting = unconfirmed_positions(now, pending)
+    assert waiting == now.settled_positions - without.settled_positions
+    assert not waiting & {ln.position for ln in lines if ln.patient_share == 0}
+    assert unconfirmed_positions(now, ZERO) == frozenset()
+
+
+def test_pending_money_above_the_allocated_total_is_refused() -> None:
+    pos = invoice_position((), (), [Decimal("5.00")])
+    with pytest.raises(DomainError) as exc:
+        unconfirmed_positions(pos, Decimal("5.01"))
+    assert exc.value.code == "INVALID_AMOUNT"
 
 
 @given(invoice_lines())

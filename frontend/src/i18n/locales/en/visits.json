@@ -117,6 +117,8 @@
     "since": "Arrived",
     "ready": "Paid",
     "awaitingPayment": "Awaiting payment",
+    "awaitingTitle": "Consultation fees waiting for transfer confirmation: {{n}}",
+    "awaitingHint": "These patients paid by a transfer that has not been checked with the bank yet, so they cannot be called. Ask the cashier supervisor or the accountant to confirm it in Transfers; they then become ready by themselves.",
     "emptyTitle": "Nobody in the queue",
     "emptyDescription": "Open a visit to give the patient a token.",
     "action": {

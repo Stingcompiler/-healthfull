@@ -6,12 +6,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import timedelta
 from decimal import Decimal
-from typing import Any
 
 import pytest
 from django.apps import apps
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from apps.billing.models import Invoice
@@ -19,6 +16,7 @@ from apps.catalog import services as catalog
 from apps.catalog.models import PriceItem, PriceListVersion
 from apps.catalog.tests.seeding import restore_reference_data
 from apps.core.tests import builders as b
+from apps.core.tests.migrating import latest, migrate
 from apps.payments.tests import fin
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -26,19 +24,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 BEFORE = [("catalog", "0004_public_site_content")]
 
 
-def _migrate(targets: list[tuple[str, str]]) -> None:
-    MigrationExecutor(connection).migrate(targets)
-
-
 @pytest.fixture(autouse=True)
 def _seed() -> Iterator[None]:
     restore_reference_data()
     fin.seed()
-    latest = [
-        n for n in MigrationExecutor(connection).loader.graph.leaf_nodes() if n[0] == "catalog"
-    ]
     yield
-    _migrate(latest)
+    migrate(latest())
 
 
 def test_existing_versions_and_invoices_keep_their_meaning() -> None:
@@ -61,16 +52,13 @@ def test_existing_versions_and_invoices_keep_their_meaning() -> None:
     history = events.objects.count()
     line = inv.lines.get()
 
-    latest: Any = [
-        n for n in MigrationExecutor(connection).loader.graph.leaf_nodes() if n[0] == "catalog"
-    ]
-    _migrate(BEFORE)
+    migrate(BEFORE)
     columns = b.sql(
         "SELECT column_name FROM information_schema.columns"
         " WHERE table_name = 'catalog_pricelistversion'"
     )
     assert ("starts_at",) not in columns
-    _migrate(latest)
+    migrate(latest())
 
     for sql, before in rows.items():
         assert b.sql(f"{sql} ORDER BY id") == before

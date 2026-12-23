@@ -120,6 +120,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 6.9 | Receipt printing (thermal and A4) with QR of receipt number for verification | V1 |
 | 6.10 | Bank statement import (Excel/CSV) with auto-matching of references to pending transfers | P2 |
 | 6.11 | Direct bank API confirmation | Later (no public API verified) |
+| 6.12 | Confirmed money before performing: a policy lists the service kinds that do not start, or leave the pharmacy, on a transfer nobody confirmed; the desks say why the line waits, confirming releases it, perform-first is the only exception (ADR 0033) | V1 |
 
 ## 7. Shifts and cash control
 
@@ -220,7 +221,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 13.1 | Center profile: name, logo, address, tax/registration numbers printed on documents | V1 |
 | 13.2 | Departments, rooms, doctors with specialties and schedules | V1 |
 | 13.3 | Users, roles, permission matrix | V1 |
-| 13.4 | Policy switches: pay-first default, partial payment allowed, follow-up window, discount limits per role, perform-first roles | V1 |
+| 13.4 | Policy switches: pay-first default, partial payment allowed, follow-up window, discount limits per role, perform-first roles, service kinds that need confirmed money | V1 |
 | 13.5 | Cancellation and adjustment reason lists | V1 |
 | 13.6 | Document numbering sequences per type | V1 |
 | 13.7 | Print template editor (logo, footer text) | V1 |

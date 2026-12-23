@@ -108,6 +108,7 @@ def visit_display(status: str) -> VisitDisplay:
 
 class OrderDisplay(StrEnum):
     PAY_AT_RECEPTION = "pay_at_reception"
+    PAYMENT_CHECK = "payment_check"
     WAITING = "waiting"
     IN_PROGRESS = "in_progress"
     DONE = "done"
@@ -122,6 +123,7 @@ def order_display(
     authorized: bool,
     is_lab: bool,
     result_published: bool,
+    awaiting_confirmation: bool = False,
 ) -> OrderDisplay:
     """What a service line means for the patient (ARCHITECTURE 4.4 seen from outside).
 
@@ -130,6 +132,8 @@ def order_display(
     result version the portal shows. A lab line reads "result published" only then; other
     performed lines read "done". A credited line that was never given is cancelled (4.4
     rule 5); a performed line stays done whatever its money did afterwards.
+    ``awaiting_confirmation``: the center serves the line only once the patient's transfer is
+    confirmed (ADR 0033): it reads "payment being checked", not "waiting for service".
     """
     bill = BillingStatus(billing)
     work = FulfilmentStatus(fulfilment)
@@ -143,6 +147,8 @@ def order_display(
         return OrderDisplay.IN_PROGRESS
     if bill == BillingStatus.CREDITED:
         return OrderDisplay.CANCELLED
+    if bill == BillingStatus.SETTLED and awaiting_confirmation and not authorized:
+        return OrderDisplay.PAYMENT_CHECK
     if bill == BillingStatus.SETTLED or authorized:
         return OrderDisplay.WAITING
     return OrderDisplay.PAY_AT_RECEPTION

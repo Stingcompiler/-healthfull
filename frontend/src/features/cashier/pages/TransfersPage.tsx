@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { BadgeCheck, Ban, Landmark } from "lucide-react";
+import { BadgeCheck, Ban, Hourglass, Landmark } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -90,11 +90,12 @@ export function TransfersPage() {
       {
         id: "patient",
         header: t("transfers.columns.patient"),
-        meta: { label: t("transfers.columns.patient") },
+        meta: { label: t("transfers.columns.patient"), className: "whitespace-normal" },
         cell: ({ row }) => (
           <span className="flex flex-col">
             <span>{names.patient(row.original.payment.patient)}</span>
             <bdi className="num text-xs text-muted">{row.original.payment.patient.file_no}</bdi>
+            <WaitingServices transfer={row.original} />
           </span>
         ),
       },
@@ -204,6 +205,7 @@ export function TransfersPage() {
                   {ctx.actions}
                 </div>
                 <span className="text-sm">{names.patient(r.payment.patient)}</span>
+                <WaitingServices transfer={r} />
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                   <span>{names.name(r.payment.bank)}</span>
                   <bdi data-testid="transfer-reference" className="num">
@@ -242,6 +244,7 @@ export function TransfersPage() {
             <MoneyText value={confirming.payment.amount} />
           </p>
         ) : null}
+        {confirming ? <WaitingServices transfer={confirming} /> : null}
       </NoteDialog>
       <ReasonDialog
         open={rejecting !== null}
@@ -261,6 +264,22 @@ export function TransfersPage() {
         }}
       />
     </div>
+  );
+}
+
+/** The services this patient cannot get until the transfer is confirmed (ADR 0033). */
+function WaitingServices({ transfer }: { transfer: Transfer }) {
+  const { t, i18n } = useTranslation("cashier");
+  const names = useNames();
+  if (transfer.waiting_lines.length === 0) return null;
+  const services = transfer.waiting_lines.map((line) => names.name(line.service));
+  return (
+    <span className="flex items-start gap-1.5 pt-1 text-xs text-state-attention-fg" data-testid="transfer-waiting">
+      <Hourglass aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">
+        {t("transfers.waitingFor", { services: new Intl.ListFormat(i18n.language).format(services) })}
+      </span>
+    </span>
   );
 }
 

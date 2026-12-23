@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { DateText } from "@/components/DateText";
 import { MoneyText } from "@/components/MoneyText";
-import type { ServiceLineState } from "@/components/status";
+import type { Status } from "@/components/status";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatNumber } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n-hooks";
@@ -19,7 +19,7 @@ export interface ServiceLineCardProps {
   /** Server-computed amounts as decimal strings. Omit to hide prices (doctor view). */
   unitPrice?: string;
   total?: string;
-  status: ServiceLineState;
+  status: Status;
   /** Performed under a perform-first authorization. */
   authorized?: boolean;
   orderedBy?: string;

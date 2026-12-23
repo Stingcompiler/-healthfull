@@ -18,6 +18,8 @@ views of the same thing and reports where they differ (``domain.integrity``):
   journal entry and each such entry an allocation; allocations are on approved invoices; a
   payment never has more allocated than its amount, nor less than zero; a reversal row names
   an allocation of the same payment and invoice.
+* ``unconfirmed_money``: the lines marked as paid by a transfer nobody confirmed are exactly
+  the ones the documents say (``domain.invoice.unconfirmed_positions``, ADR 0033).
 * ``search_locale``: the database's locale lets ``pg_trgm`` see Arabic letters, so Arabic
   spelling variants score above the duplicate threshold (``apps.patients.search_locale``;
   under a ``C`` locale fuzzy search and duplicate warnings silently find nothing).
@@ -38,15 +40,24 @@ from django.db import connection, transaction
 from django.db.models import Count, F, Q, Sum
 
 from apps.billing import services as billing
-from apps.billing.models import DocumentStatus, Invoice
+from apps.billing.models import DocumentStatus, Invoice, InvoiceLine
 from apps.claims import services as claims
 from apps.ledger import services as ledger
 from apps.ledger.models import JournalEntry, JournalLine, SourceType
+from apps.orders.models import ServiceLine
 from apps.patients import search_locale
 from apps.payments import services as payments
-from apps.payments.models import Allocation, AllocationKind, Payment, Shift, ShiftStatus
+from apps.payments.models import (
+    Allocation,
+    AllocationKind,
+    Payment,
+    Shift,
+    ShiftStatus,
+    Verification,
+)
 from apps.pharmacy.models import StockBalance, StockMove
 from domain.integrity import CheckResult, all_ok, compare_amounts
+from domain.invoice import unconfirmed_positions
 from domain.money import ZERO
 
 __all__ = ["CHECKS", "IntegrityReport", "run"]
@@ -219,6 +230,44 @@ def check_search_locale() -> CheckResult:
     return result
 
 
+def check_unconfirmed_money() -> CheckResult:
+    """The stored mark of a line paid by an unconfirmed transfer follows the documents: it is
+    what the pharmacy, the lab and the database read when the center asks for confirmed money
+    (ADR 0033). Read only for invoices holding pending money or a marked line."""
+    result = CheckResult("unconfirmed_money")
+    marked = set(ServiceLine.objects.filter(unconfirmed_money=True).values_list("id", flat=True))
+    ids = sorted(
+        set(
+            Allocation.objects.filter(payment__verification=Verification.PENDING).values_list(
+                "invoice_id", flat=True
+            )
+        )
+        | set(
+            InvoiceLine.objects.filter(service_line_id__in=marked, frozen=True).values_list(
+                "invoice_id", flat=True
+            )
+        )
+    )
+    result.checked = len(ids)
+    for start in range(0, len(ids), _INVOICE_BATCH):
+        batch = list(Invoice.objects.filter(id__in=ids[start : start + _INVOICE_BATCH]))
+        pending = billing.pending_allocated(inv.pk for inv in batch)
+        for invoice_id, pos in billing.invoice_positions(batch).items():
+            waiting = unconfirmed_positions(pos, pending.get(invoice_id, ZERO))
+            for lp in pos.lines:
+                expected = lp.position in waiting
+                if expected != (lp.service_line_id in marked):
+                    result.add(
+                        f"service line {lp.service_line_id} of invoice {invoice_id}: "
+                        + (
+                            "paid by an unconfirmed transfer but not marked"
+                            if expected
+                            else "marked as unconfirmed money but its money is confirmed"
+                        )
+                    )
+    return result
+
+
 CHECKS: dict[str, Callable[[], CheckResult]] = {
     "ledger_balanced": check_ledger_balanced,
     "invoice_positions": check_invoice_positions,
@@ -226,6 +275,7 @@ CHECKS: dict[str, Callable[[], CheckResult]] = {
     "shift_cash": check_shift_cash,
     "stock": check_stock,
     "allocations": check_allocations,
+    "unconfirmed_money": check_unconfirmed_money,
     "search_locale": check_search_locale,
 }
 

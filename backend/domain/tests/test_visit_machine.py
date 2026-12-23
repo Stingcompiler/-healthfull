@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -64,6 +64,7 @@ from domain.invoice import (
     build_invoice_lines,
     credited_quantity,
     invoice_position,
+    unconfirmed_positions,
 )
 from domain.money import ZERO, q
 from domain.payments import (
@@ -192,6 +193,8 @@ class VisitMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.allow_partial = False
+        #: Policy.confirmed_money_kinds covers every kind (ADR 0033).
+        self.confirmed_only = False
         self._ids = itertools.count(1)
         self._clock = 0
         self.lines: dict[int, MLine] = {}
@@ -257,6 +260,29 @@ class VisitMachine(RuleBasedStateMachine):
             for lp in self.position(inv.id).lines:
                 line = self.lines[lp.service_line_id]
                 line.status = sl.apply_settlement(line.status, outstanding=lp.outstanding)
+        for line in self.lines.values():
+            line.status = replace(
+                line.status, awaiting_confirmation=self.confirmed_only and self.unconfirmed(line.id)
+            )
+
+    def unconfirmed(self, line_id: int) -> bool:
+        """The line would not be settled without the transfers nobody confirmed yet."""
+        for inv in self.invoices.values():
+            pending = sum(
+                (
+                    amount
+                    for pid, iid, amount, _ in self.rows
+                    if iid == inv.id and self.payments[pid].verification is Verification.PENDING
+                ),
+                ZERO,
+            )
+            position = self.position(inv.id)
+            waiting = unconfirmed_positions(position, pending)
+            if any(
+                lp.service_line_id == line_id for lp in position.lines if lp.position in waiting
+            ):
+                return True
+        return False
 
     def credit_balance(self) -> Decimal:
         received = sum(
@@ -414,7 +440,14 @@ class VisitMachine(RuleBasedStateMachine):
             return False
         # Invariant 1: no work without a settled line or a perform-first authorization.
         assert eligible
+        if self.confirmed_only and line.status.fulfilment is sl.FulfilmentStatus.PENDING:
+            # ADR 0033: nor does work start on money nobody confirmed.
+            assert line.status.authorized or not self.unconfirmed(line_id)
         if action == "perform" and line.item == "AMOX":
+            if attempt(lambda: sl.check_dispensable(line.status)) is not None:
+                assert self.confirmed_only
+                note("stock kept for an unconfirmed transfer")
+                return False
             batches = [
                 sk.BatchStock(b, expiry, self.stock.get((DRUG_ITEM, b, STORE), 0))
                 for b, expiry in BATCHES.items()
@@ -628,6 +661,7 @@ class VisitMachine(RuleBasedStateMachine):
         p = self.payments[payment_id]
         p.verification = confirm(p.method, p.verification, self._ok())
         self._post(lg.post_transfer_confirmed(p.id, p.amount))
+        self._sync()
 
     def act_reject(self, payment_id: int) -> al.RejectionPlan | None:
         p = self.payments[payment_id]
@@ -718,9 +752,10 @@ class VisitMachine(RuleBasedStateMachine):
 
     # --- rules -------------------------------------------------------------------------------
 
-    @initialize(allow_partial=st.booleans(), opening=money_st)
-    def setup(self, allow_partial: bool, opening: Decimal) -> None:
+    @initialize(allow_partial=st.booleans(), confirmed_only=st.booleans(), opening=money_st)
+    def setup(self, allow_partial: bool, confirmed_only: bool, opening: Decimal) -> None:
         self.allow_partial = allow_partial
+        self.confirmed_only = confirmed_only
         self.act_open_shift(opening)
 
     @rule(
@@ -1009,6 +1044,9 @@ class VisitMachine(RuleBasedStateMachine):
                 assert line.status.billing is sl.BillingStatus.UNBILLED
             if sl.can_enter_worklist(line.status):
                 assert line.status.billing is sl.BillingStatus.SETTLED or line.status.authorized
+            assert line.status.awaiting_confirmation == (
+                self.confirmed_only and self.unconfirmed(line.id)
+            )
 
     @invariant()
     def allocations_stay_within_payments(self) -> None:
@@ -1084,6 +1122,33 @@ def test_scenario_pay_first_cycle_with_perform_first_exception() -> None:
     m.act_pay(PaymentMethod.CASH, Decimal("9500.00"))
     m.check_all()
     assert {_billing(m, x) for x in (consult, lab, emergency)} == {sl.BillingStatus.SETTLED}
+    assert m.act_work(lab, "start")
+    assert m.act_work(lab, "perform")
+    m.check_all()
+
+
+def test_scenario_a_forged_transfer_starts_nothing_under_the_confirmed_money_policy() -> None:
+    m = _machine()
+    m.confirmed_only = True
+    lab = m.act_order("CBC", 1)
+    urgent = m.act_order("INJ", 1)
+    inv = m.act_invoice([lab, urgent])
+    assert inv is not None
+    forged = m.act_pay(PaymentMethod.BANK_TRANSFER, m.position(inv).outstanding)
+    assert forged is not None
+    m.check_all()
+    assert _billing(m, lab) is sl.BillingStatus.SETTLED  # paid-pending and visible
+    assert not m.act_work(lab, "start")
+    assert m.act_authorize(urgent)  # the one override, documented
+    assert m.act_work(urgent, "perform")
+    m.act_reject(forged)
+    m.check_all()
+    assert not m.act_work(lab, "start")
+    real = m.act_pay(PaymentMethod.BANK_TRANSFER, m.position(inv).outstanding)
+    assert real is not None
+    assert not m.act_work(lab, "start")
+    m.act_confirm(real)
+    m.check_all()
     assert m.act_work(lab, "start")
     assert m.act_work(lab, "perform")
     m.check_all()

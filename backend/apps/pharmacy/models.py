@@ -449,7 +449,8 @@ class DispenseLine(models.Model):
                 declare=[("line", "record")],
                 func="""
                     SELECT sl.id, sl.visit_id, sl.quantity, sl.billing_status,
-                           sl.fulfilment_status, sl.authorization_id
+                           sl.fulfilment_status, sl.authorization_id, sl.kind,
+                           sl.unconfirmed_money
                       INTO line FROM orders_serviceline sl WHERE sl.id = NEW.service_line_id;
                     IF line.fulfilment_status NOT IN ('pending', 'in_progress') OR NOT (
                         line.billing_status = 'settled' OR EXISTS (
@@ -459,6 +460,19 @@ class DispenseLine(models.Model):
                     ) THEN
                         RAISE EXCEPTION
                             'LINE_NOT_ELIGIBLE: service line % is not paid nor authorized', line.id;
+                    END IF;
+                    -- ADR 0033: no stock leaves for a kind that needs confirmed money while
+                    -- its transfer is unconfirmed, the rest of a started line included.
+                    IF line.billing_status = 'settled' AND line.unconfirmed_money
+                       AND EXISTS (SELECT 1 FROM core_policy p
+                                    WHERE jsonb_exists(p.confirmed_money_kinds, line.kind))
+                       AND NOT EXISTS (
+                           SELECT 1 FROM orders_performauthorization a
+                            WHERE a.id = line.authorization_id AND a.revoked_at IS NULL
+                              AND a.visit_id = line.visit_id) THEN
+                        RAISE EXCEPTION
+                            'LINE_AWAITING_CONFIRMATION: the money of service line % is not'
+                            ' confirmed', line.id;
                     END IF;
                     IF line.visit_id IS DISTINCT FROM (
                         SELECT d.visit_id FROM pharmacy_dispense d WHERE d.id = NEW.dispense_id

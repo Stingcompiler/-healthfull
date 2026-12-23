@@ -47,7 +47,8 @@
     "cancelled": "Cancelled",
     "pending_verification": "Pending verification",
     "confirmed": "Confirmed",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "awaiting_confirmation": "Waiting for transfer confirmation"
   },
   "statusHint": {
     "requested": "Ordered, not yet invoiced",
@@ -57,7 +58,14 @@
     "cancelled": "Cancelled with a recorded reason",
     "pending_verification": "Transfer not yet verified; not counted as collected",
     "confirmed": "Verified by an authorized user",
-    "rejected": "Rejected after review"
+    "rejected": "Rejected after review",
+    "awaiting_confirmation": "Paid by a transfer nobody has confirmed yet. Do not start until it is confirmed"
+  },
+  "awaiting": {
+    "title": "Waiting for transfer confirmation: {{n}}",
+    "hint": "These patients paid by a transfer that has not been checked with the bank yet. Do not perform the service, and do not rely on the notice on the patient's phone. Ask the cashier supervisor or the accountant to confirm it on the cashier's Transfers screen; the service then appears in your list by itself.",
+    "showAll": "Show all ({{n}})",
+    "showLess": "Show fewer"
   },
   "theme": {
     "label": "Theme",

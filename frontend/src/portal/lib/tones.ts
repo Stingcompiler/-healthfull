@@ -57,10 +57,11 @@ export const VISIT_TONE: Record<"at_center" | "completed" | "cancelled", PillTon
  * waiting for the department is neutral pending, never amber (D-0009).
  */
 export const ORDER_TONE: Record<
-  "pay_at_reception" | "waiting" | "in_progress" | "done" | "result_published" | "cancelled",
+  "pay_at_reception" | "payment_check" | "waiting" | "in_progress" | "done" | "result_published" | "cancelled",
   PillTone
 > = {
   pay_at_reception: "warning",
+  payment_check: "pending",
   waiting: "pending",
   in_progress: "info",
   done: "success",

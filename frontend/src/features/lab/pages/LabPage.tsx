@@ -1,10 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FlaskConical, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AlertCard } from "@/components/AlertCard";
+import { AwaitingConfirmationPanel } from "@/components/AwaitingConfirmationPanel";
 import { DataTable, DataTableOpenButton } from "@/components/DataTable";
 import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,7 +20,7 @@ import { usePermission } from "@/lib/auth/hooks";
 import { formatNumber } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n-hooks";
 
-import { PAGE_SIZE, useWorklist } from "../api";
+import { PAGE_SIZE, useAwaitingTests, useWorklist } from "../api";
 import { StageBadge } from "../components/badges";
 import { LabNav } from "../components/LabNav";
 import { parseWorklistSearch, WORKLIST_FILTERS, type WorklistSearch } from "../lib/search";
@@ -75,6 +77,12 @@ function Worklist({ title }: { title: string }) {
   const q = search.q ?? "";
   const page = search.page ?? 1;
   const worklist = useWorklist(status, q, page);
+  const awaiting = useAwaitingTests(q, usePermission("lab.collect_sample"));
+  const queryClient = useQueryClient();
+  const onReleased = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ["lab", "worklist"] }),
+    [queryClient],
+  );
 
   const setSearch = (next: WorklistSearch) => {
     void navigate({ to: "/lab", search: parseWorklistSearch({ ...next }), replace: true });
@@ -206,6 +214,7 @@ function Worklist({ title }: { title: string }) {
           data-testid="worklist-search"
         />
       </div>
+      <AwaitingConfirmationPanel lines={awaiting.data} onReleased={onReleased} />
       {worklist.isError ? (
         <AlertCard variant="danger" title={t("errors:title")}>
           {translateError(worklist.error)}

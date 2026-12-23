@@ -84,7 +84,6 @@ from apps.pharmacy.models import (
 )
 from apps.visits.models import Visit
 from domain import margin
-from domain import service_line as dsl
 from domain import stock as ds
 from domain.audit import Approval
 from domain.errors import DomainError
@@ -442,7 +441,8 @@ def _active_authorization() -> Exists:
 def dispense_worklist(*, visit: Visit | None = None) -> QuerySet[ServiceLine]:
     """Drug and consumable lines that may be dispensed now (FEATURES 4.3, 8.3).
 
-    Paid (settled) or perform-first authorized, not yet performed or cancelled, with
+    Paid (settled, with money the center accepts: ``orders.money_accepted``) or perform-first
+    authorized, not yet performed or cancelled, with
     ``dispensed`` (base units already given) and ``remaining`` annotated.
     """
     qs = (
@@ -450,7 +450,7 @@ def dispense_worklist(*, visit: Visit | None = None) -> QuerySet[ServiceLine]:
             kind__in=DISPENSABLE_KINDS,
             fulfilment_status__in=[FulfilmentStatus.PENDING, FulfilmentStatus.IN_PROGRESS],
         )
-        .filter(Q(billing_status=BillingStatus.SETTLED) | _active_authorization())
+        .filter(_orders().money_accepted(stock=True) | Q(_active_authorization()))
         .annotate(
             dispensed=Coalesce(
                 Sum("dispense_lines__qty_base"), Value(Decimal(0)), output_field=DecimalField()
@@ -951,21 +951,6 @@ class _Planned:
     qty_base: int
 
 
-def _eligible(line: ServiceLine) -> bool:
-    """``domain.service_line.can_enter_worklist`` with the authorization as locked and
-    reloaded by ``orders.lock_lines`` (a revoked one no longer counts)."""
-    auth = line.authorization if line.authorization_id is not None else None
-    try:
-        status = dsl.LineStatus(
-            dsl.BillingStatus(line.billing_status),
-            dsl.FulfilmentStatus(line.fulfilment_status),
-            authorized=auth is not None and auth.revoked_at is None,
-        )
-    except DomainError:  # started work whose authorization was revoked behind its back
-        return False
-    return dsl.can_enter_worklist(status)
-
-
 def dispense(
     *,
     visit: Visit,
@@ -985,6 +970,7 @@ def dispense(
         DomainError: ``STORE_CANNOT_DISPENSE``, ``DISPENSE_EMPTY``, ``DUPLICATE_LINE``,
             ``LINE_NOT_ON_VISIT``, ``LINE_NOT_DISPENSABLE``, ``ITEM_NOT_STOCKED``,
             ``LINE_NOT_ELIGIBLE`` (not paid nor authorized, or already performed/cancelled),
+            ``LINE_AWAITING_CONFIRMATION`` (its transfer is not confirmed yet, ADR 0033),
             ``DISPENSE_EXCEEDS_LINE`` (more than the line's units still billed and not
             given), ``STOCK_INSUFFICIENT``, ``BATCH_EXPIRED``, ``BATCH_UNKNOWN``,
             ``OVERRIDE_QUANTITY_MISMATCH``, ``REASON_REQUIRED``, ``UNIT_UNKNOWN``,
@@ -1022,14 +1008,7 @@ def dispense(
                 raise DomainError(
                     "ITEM_NOT_STOCKED", "The service has no stock item", line_id=line_id
                 )
-            if not _eligible(line):
-                raise DomainError(
-                    "LINE_NOT_ELIGIBLE",
-                    "The line is not paid nor authorized, or is already closed",
-                    line_id=line_id,
-                    billing=line.billing_status,
-                    fulfilment=line.fulfilment_status,
-                )
+            _orders().require_dispensable(line)
             items[line_id] = item
 
         balances = _lock_balances([st.pk], {it.pk for it in items.values()})

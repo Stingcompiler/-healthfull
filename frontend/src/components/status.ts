@@ -5,6 +5,7 @@ import {
   CircleDashed,
   Clock3,
   FileText,
+  Hourglass,
   Wallet,
   XCircle,
   type LucideIcon,
@@ -17,7 +18,12 @@ import {
  */
 export const SERVICE_LINE_STATES = ["requested", "invoiced", "paid", "performed", "cancelled"] as const;
 export const VERIFICATION_STATES = ["pending_verification", "confirmed", "rejected"] as const;
-export const STATUSES = [...SERVICE_LINE_STATES, ...VERIFICATION_STATES] as const;
+/**
+ * A paid line whose transfer nobody confirmed, where the policy asks for confirmed money
+ * (ADR 0033). Not a state of its own: the server says it beside the line's state.
+ */
+export const AWAITING_CONFIRMATION = "awaiting_confirmation";
+export const STATUSES = [...SERVICE_LINE_STATES, ...VERIFICATION_STATES, AWAITING_CONFIRMATION] as const;
 
 export type ServiceLineState = (typeof SERVICE_LINE_STATES)[number];
 export type VerificationState = (typeof VERIFICATION_STATES)[number];
@@ -58,9 +64,19 @@ export const STATUS_STYLES: Record<Status, StatusStyle> = {
     className: "bg-state-attention-bg text-state-attention-fg",
     dotClassName: "bg-state-attention",
   },
+  awaiting_confirmation: {
+    icon: Hourglass,
+    className: "bg-state-attention-bg text-state-attention-fg",
+    dotClassName: "bg-state-attention",
+  },
   confirmed: { icon: BadgeCheck, className: "bg-success-bg text-success-fg", dotClassName: "bg-success" },
   rejected: { icon: Ban, className: "bg-danger-bg text-danger-fg", dotClassName: "bg-danger" },
 };
+
+/** The badge of a service line: its state, or that it waits for its transfer to be confirmed. */
+export function lineStatus(line: { state: ServiceLineState; awaiting_confirmation: boolean }): Status {
+  return line.awaiting_confirmation ? AWAITING_CONFIRMATION : line.state;
+}
 
 export function isStatus(value: string): value is Status {
   return (STATUSES as readonly string[]).includes(value);

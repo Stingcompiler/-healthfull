@@ -281,6 +281,8 @@
     "estimatedCostHint": "Only doctors with the permission see it.",
     "sessionIdle": "Sign out after inactivity (minutes)",
     "range": "Enter a number from {{min}} to {{max}}.",
+    "confirmedMoney": "Services that wait for the transfer to be confirmed",
+    "confirmedMoneyHint": "Protects against forged transfer notices. The services you choose do not start, and their drugs are not handed over, while they are paid by a bank transfer, QR or card payment that a supervisor or accountant has not confirmed. Cash and the payer's share never wait. Leave all empty to work as before.",
     "drugPrices": "Drug prices",
     "drugPricesHint": "Used to suggest selling prices from cost on the Cost and price screen. No price changes by itself.",
     "targetMarkup": "Target markup on cost (%)",

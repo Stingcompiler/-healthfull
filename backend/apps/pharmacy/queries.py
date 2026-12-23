@@ -9,7 +9,7 @@ units, variances and reorder suggestions come from ``apps.pharmacy.services``,
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -22,6 +22,7 @@ from apps.billing.models import CreditNoteLine, DocumentStatus, Invoice
 from apps.catalog import services as catalog
 from apps.catalog.models import PriceList, Service
 from apps.core.models import Policy, ReasonCode, User
+from apps.orders import services as orders
 from apps.orders.models import PrescriptionDetail, ServiceLine
 from apps.patients import services as patients
 from apps.patients.models import Patient
@@ -389,7 +390,7 @@ def _prescription(line: ServiceLine) -> dict[str, Any] | None:
     }
 
 
-def _queue_line(line: ServiceLine, item: Item | None) -> dict[str, Any]:
+def _queue_line(line: ServiceLine, item: Item | None, kinds: Collection[str]) -> dict[str, Any]:
     return {
         "id": line.pk,
         "service": _name(line.service),
@@ -400,7 +401,7 @@ def _queue_line(line: ServiceLine, item: Item | None) -> dict[str, Any]:
         "quantity": int(line.quantity),
         "dispensed": int(getattr(line, "dispensed", 0)),
         "remaining": max(int(getattr(line, "remaining", 0)), 0),
-        "authorized": line.billing_status != "settled",
+        "authorized": orders.needs_authorization(line, kinds=kinds),
         "started": line.fulfilment_status == "in_progress",
         "ordered_at": line.ordered_at,
         "note": line.order_note,
@@ -452,6 +453,7 @@ def queue(*, q: str | None = None) -> list[dict[str, Any]]:
         )
     }
     out = []
+    kinds = orders.confirmed_money_kinds()
     for visit_id in order:
         group = by_visit[visit_id]
         visit = group[0].visit
@@ -462,7 +464,7 @@ def queue(*, q: str | None = None) -> list[dict[str, Any]]:
                 "visit_type": visit.visit_type,
                 "created_at": visit.created_at,
                 "patient": _patient(visit.patient),
-                "lines": [_queue_line(ln, stock_items.get(ln.service_id)) for ln in group],
+                "lines": [_queue_line(ln, stock_items.get(ln.service_id), kinds) for ln in group],
             }
         )
     return out
@@ -505,9 +507,10 @@ def dispense_visit(
     ):
         balances[bl.item_id].append(bl)
     out_lines = []
+    kinds = orders.confirmed_money_kinds()
     for line in lines:
         item = stock_items.get(line.service_id)
-        row = _queue_line(line, item)
+        row = _queue_line(line, item, kinds)
         rows = balances.get(item.pk, []) if item is not None else []
         stock = [ds.BatchStock(bl.batch_id, bl.batch.expiry_date, int(bl.qty_base)) for bl in rows]
         available = sum(b.on_hand for b in ds.fefo_order(stock, on))

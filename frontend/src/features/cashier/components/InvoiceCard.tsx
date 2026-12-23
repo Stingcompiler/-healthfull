@@ -11,6 +11,7 @@ import { KbdCombo } from "@/components/Kbd";
 import { MoneyText } from "@/components/MoneyText";
 import { AlertCard } from "@/components/AlertCard";
 import { ReasonDialog } from "@/components/ReasonDialog";
+import { lineStatus } from "@/components/status";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -246,13 +247,21 @@ export function InvoiceCard({
               payerShare: line.payer_share,
               patientShare: line.patient_share,
               outstanding: approved ? line.outstanding : null,
-              status: line.state,
+              status: lineStatus(line),
               needsDecision: line.excluded || (line.requires_pre_approval && !line.pre_approval_ref),
               actions: isDraft ? <LineActions actions={rowActions(line)} name={names.name(line.service)} /> : null,
             };
           })}
         />
       )}
+
+      {invoice.lines.some((line) => line.awaiting_confirmation) ? (
+        <div className="px-4 md:px-5" data-testid="invoice-awaiting">
+          <AlertCard variant="warning" title={t("invoice.awaitingTitle")}>
+            {t("invoice.awaitingBody")}
+          </AlertCard>
+        </div>
+      ) : null}
 
       {lineError ? (
         <div className="px-4 md:px-5">

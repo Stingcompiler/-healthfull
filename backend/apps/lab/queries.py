@@ -7,7 +7,7 @@ turnaround come from ``apps.lab.services`` and ``domain.lab``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -31,6 +31,7 @@ from apps.lab.models import (
     Sample,
     ValueType,
 )
+from apps.orders import services as orders
 from apps.orders.models import FulfilmentStatus, ServiceLine
 from apps.patients.models import Patient
 from domain import lab as dlab
@@ -168,9 +169,13 @@ def version_json(version: ResultVersion, by_id: dict[int, int]) -> dict[str, Any
     }
 
 
-def _authorized(line: ServiceLine) -> bool:
+def _authorized(line: ServiceLine, kinds: Collection[str] | None = None) -> bool:
     auth = line.authorization
-    return auth is not None and auth.revoked_at is None and line.billing_status != "settled"
+    return (
+        auth is not None
+        and auth.revoked_at is None
+        and orders.needs_authorization(line, kinds=kinds)
+    )
 
 
 # --- work list -------------------------------------------------------------------------------
@@ -228,7 +233,9 @@ def _result_set(line: ServiceLine) -> ResultSet | None:
         return None
 
 
-def _row(line: ServiceLine, expected: dict[int, int]) -> tuple[dlab.Stage, dict[str, Any]]:
+def _row(
+    line: ServiceLine, expected: dict[int, int], kinds: Collection[str]
+) -> tuple[dlab.Stage, dict[str, Any]]:
     test = line.service.lab_test
     rs = _result_set(line)
     versions: list[ResultVersion] = list(rs.versions.all()) if rs is not None else []
@@ -251,7 +258,7 @@ def _row(line: ServiceLine, expected: dict[int, int]) -> tuple[dlab.Stage, dict[
         "stage": str(stage),
         "ordered_at": line.ordered_at,
         "ordered_by": user_json(line.ordered_by),
-        "authorized": _authorized(line),
+        "authorized": _authorized(line, kinds),
         "sample": sample_json(sample) if sample is not None else None,
         "critical": critical,
         "due_at": due,
@@ -264,7 +271,8 @@ def worklist(*, status: str, q: str | None, page: int, page_size: int) -> dict[s
     open_qs = _search(_rows_qs(services.worklist()), q).prefetch_related(_VERSIONS)
     lines = list(open_qs)
     expected = _expected(ln.service.lab_test for ln in lines)
-    staged = [_row(line, expected) for line in lines]
+    kinds = orders.confirmed_money_kinds()
+    staged = [_row(line, expected, kinds) for line in lines]
     counts = dict.fromkeys(("to_collect", "to_receive", "to_enter", "to_approve"), 0)
     for stage, _ in staged:
         if str(stage) in counts:
@@ -297,7 +305,8 @@ def _approved_page(
         for ln in _rows_qs(ServiceLine.objects.filter(pk__in=ids)).prefetch_related(_VERSIONS)
     }
     done_expected = _expected(ln.service.lab_test for ln in loaded.values())
-    result["items"] = [_row(loaded[i], done_expected)[1] for i in ids]
+    kinds = orders.confirmed_money_kinds()
+    result["items"] = [_row(loaded[i], done_expected, kinds)[1] for i in ids]
     return result
 
 
@@ -385,10 +394,11 @@ def _companions(line: ServiceLine, test: LabTest) -> list[dict[str, Any]]:
     )
     rows = [o for o in others if o.service.lab_test.sample_type == test.sample_type]
     expected = _expected(o.service.lab_test for o in rows)
+    kinds = orders.confirmed_money_kinds()
     return [
         {"line_id": o.pk, "test": test_ref_json(o.service.lab_test)}
         for o in rows
-        if _row(o, expected)[0] is dlab.Stage.TO_COLLECT
+        if _row(o, expected, kinds)[0] is dlab.Stage.TO_COLLECT
     ]
 
 

@@ -1,9 +1,10 @@
 import { Pill, ScanLine } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AlertCard } from "@/components/AlertCard";
+import { AwaitingConfirmationPanel } from "@/components/AwaitingConfirmationPanel";
 import { PosStatusBar } from "@/components/PosStatusBar";
 import { DateText } from "@/components/DateText";
 import { EmptyState } from "@/components/EmptyState";
@@ -17,7 +18,7 @@ import { usePermission } from "@/lib/auth/hooks";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useShortcut } from "@/lib/hooks/use-shortcut";
 
-import { queueQuery, usePharmacyOptions, useQueue } from "../api";
+import { queueQuery, useAwaitingDispense, usePharmacyOptions, useQueue } from "../api";
 import { LabeledField, QtyText, StoreSelect } from "../components/common";
 import { DispenseDialog } from "../components/DispenseDialog";
 import { PharmacyNav } from "../components/PharmacyNav";
@@ -45,6 +46,11 @@ export function PharmacyPage() {
   // Type-ahead: the list narrows while typing.
   const query = useDebouncedValue(input.trim(), 350);
   const queue = useQueue(query);
+  const awaiting = useAwaitingDispense(query, canDispense);
+  const onReleased = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ["pharmacy", "queue"] }),
+    [queryClient],
+  );
 
   useReturnsShortcut();
   useShortcut(
@@ -123,6 +129,8 @@ export function PharmacyPage() {
         <p className="text-xs text-muted md:col-span-2">{t("queue.scanHint")}</p>
       </div>
 
+      <AwaitingConfirmationPanel lines={awaiting.data} onReleased={onReleased} />
+
       {queue.isError ? (
         <AlertCard variant="danger" title={t("errors:title")}>
           {translateError(queue.error)}
@@ -136,7 +144,10 @@ export function PharmacyPage() {
         <EmptyState
           icon={<Pill />}
           title={query ? t("queue.noMatch") : t("queue.empty")}
-          description={query ? t("queue.noMatchHint") : t("queue.emptyHint")}
+          description={
+            // The panel above already says why the scanned patient is not in the list.
+            query ? (awaiting.data?.length ? undefined : t("queue.noMatchHint")) : t("queue.emptyHint")
+          }
         />
       ) : (
         <ul className="grid gap-3" aria-label={t("queue.listLabel")} data-testid="queue-list">

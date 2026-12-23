@@ -61,6 +61,7 @@ __all__ = [
     "payer_totals",
     "require_editable",
     "require_seen_total",
+    "unconfirmed_positions",
     "void",
 ]
 
@@ -472,6 +473,36 @@ def invoice_position(
         outstanding=total_due - applied,
         over_allocation=remaining,
     )
+
+
+def unconfirmed_positions(position: InvoicePosition, pending: Decimal) -> frozenset[int]:
+    """Lines of ``position`` settled only thanks to ``pending`` money (ADR 0033).
+
+    ``pending`` is the net amount the invoice holds from transfers nobody confirmed yet.
+    Confirmed money fills the lines in line order, as all money does, so a line is listed
+    exactly when it would fall back to unpaid if every pending transfer were rejected. A line
+    the patient owes nothing on (covered by a payer, or free) is never listed.
+
+    Raises:
+        DomainError: ``INVALID_AMOUNT`` when ``pending`` is negative or above the allocated
+            total.
+    """
+    unconfirmed = require_non_negative(pending, "pending")
+    if unconfirmed > position.allocated:
+        raise DomainError(
+            "INVALID_AMOUNT",
+            "Pending money cannot exceed the money on the invoice",
+            pending=str(unconfirmed),
+            allocated=str(position.allocated),
+        )
+    left = position.allocated - unconfirmed
+    out: set[int] = set()
+    for lp in sorted(position.lines, key=lambda x: x.position):
+        covered = min(left, lp.patient_due)
+        left -= covered
+        if lp.settled and covered < lp.patient_due:
+            out.add(lp.position)
+    return frozenset(out)
 
 
 def credit_release(before: InvoicePosition, after: InvoicePosition) -> Decimal:

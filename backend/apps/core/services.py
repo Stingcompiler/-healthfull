@@ -1791,6 +1791,7 @@ _POLICY_FIELDS = {
     "claims_second_approver",
     "target_markup_percent",
     "suggested_price_step",
+    "confirmed_money_kinds",
 }
 
 
@@ -1807,7 +1808,7 @@ def update_policy(actor: User, **fields: Any) -> Policy:
     _check_fields(fields, _POLICY_FIELDS, "policy")
     # A client that does not send a newer switch (older screens) keeps its value; only the
     # target markup has an empty value of its own (no target).
-    for attr in ("claims_second_approver", "suggested_price_step"):
+    for attr in ("claims_second_approver", "suggested_price_step", "confirmed_money_kinds"):
         if attr in fields and fields[attr] is None:
             fields.pop(attr)
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="policy"):
@@ -1817,6 +1818,8 @@ def update_policy(actor: User, **fields: Any) -> Policy:
             setattr(current, attr, value)
         if isinstance(current.perform_first_roles, list):
             current.perform_first_roles = sorted(set(current.perform_first_roles))
+        if isinstance(current.confirmed_money_kinds, list):
+            current.confirmed_money_kinds = sorted(set(current.confirmed_money_kinds))
         if isinstance(current.discount_limit_percent, dict):
             current.discount_limit_percent = dict(sorted(current.discount_limit_percent.items()))
         current.full_clean()
