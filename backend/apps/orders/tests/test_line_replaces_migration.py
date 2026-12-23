@@ -4,16 +4,14 @@ the line it replaced, from the note that named it, and nothing else changes."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any
 
 import pytest
 from django.apps import apps
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 
 from apps.billing import services as billing
 from apps.catalog.tests.seeding import restore_reference_data
 from apps.core.tests import builders as b
+from apps.core.tests.migrating import latest, migrate
 from apps.orders.models import ServiceLine
 from apps.payments.tests import fin
 
@@ -22,17 +20,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 BEFORE = [("orders", "0004_line_guard_void_admission_nights")]
 
 
-def _migrate(targets: Any) -> None:
-    MigrationExecutor(connection).migrate(targets)
-
-
 @pytest.fixture(autouse=True)
 def _seed() -> Iterator[None]:
     restore_reference_data()
     fin.seed()
-    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     yield
-    _migrate(latest)
+    migrate(latest())
 
 
 def test_corrected_lines_are_linked_and_a_typed_note_is_not_trusted() -> None:
@@ -53,16 +46,15 @@ def test_corrected_lines_are_linked_and_a_typed_note_is_not_trusted() -> None:
     fin.order(v, doctor, svc, note=f"replaces line {line.pk}")
     assert ServiceLine.objects.filter(replaces__isnull=False).count() == 1
 
-    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     events = apps.get_model("orders", "ServiceLineEvent")
     rows = "SELECT id, order_note, billing_status, updated_at FROM orders_serviceline ORDER BY id"
     before, history = b.sql(rows), events.objects.count()
-    _migrate(BEFORE)
+    migrate(BEFORE)
     columns = b.sql(
         "SELECT column_name FROM information_schema.columns WHERE table_name = 'orders_serviceline'"
     )
     assert ("replaces_id",) not in columns
-    _migrate(latest)
+    migrate(latest())
 
     assert dict(
         ServiceLine.objects.filter(replaces__isnull=False).values_list("pk", "replaces")

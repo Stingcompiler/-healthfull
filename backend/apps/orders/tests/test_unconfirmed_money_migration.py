@@ -9,13 +9,12 @@ from typing import Any
 
 import pytest
 from django.apps import apps
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 
 from apps.billing import services as billing
 from apps.catalog.tests.seeding import restore_reference_data
 from apps.core.models import Policy
 from apps.core.tests import builders as b
+from apps.core.tests.migrating import latest, migrate
 from apps.ops import integrity
 from apps.orders import services as orders
 from apps.orders.models import ServiceLine
@@ -29,17 +28,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 BEFORE = [("orders", "0005_line_replaces")]
 
 
-def _migrate(targets: Any) -> None:
-    MigrationExecutor(connection).migrate(targets)
-
-
 @pytest.fixture(autouse=True)
 def _seed() -> Iterator[None]:
     restore_reference_data()
     fin.seed()
-    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     yield
-    _migrate(latest)
+    migrate(latest())
 
 
 def test_lines_paid_by_unconfirmed_money_are_marked_and_nothing_else_changes() -> None:
@@ -101,12 +95,11 @@ def test_lines_paid_by_unconfirmed_money_are_marked_and_nothing_else_changes() -
     assert {forged.pk, second.pk, insured.pk, done.pk} <= marked
     assert not marked & {unpaid.pk, cash_line.pk, confirmed.pk, rejected.pk, credited.pk}
 
-    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     events = apps.get_model("orders", "ServiceLineEvent")
     rows = "SELECT id, billing_status, fulfilment_status, updated_at FROM orders_serviceline"
     before, history = sorted(b.sql(rows)), events.objects.count()
-    _migrate(BEFORE)
-    _migrate(latest)
+    migrate(BEFORE)
+    migrate(latest())
 
     assert (
         set(ServiceLine.objects.filter(unconfirmed_money=True).values_list("pk", flat=True))
