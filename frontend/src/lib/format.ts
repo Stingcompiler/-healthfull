@@ -56,19 +56,21 @@ export interface MoneyFormatOptions {
   currency?: boolean;
   /** Always show + for positive amounts (e.g. deltas). */
   signed?: boolean;
+  /** More decimals when the amount has them (a unit cost is kept to four). Default 2. */
+  maxDecimals?: number;
   digits?: DigitStyle;
 }
 
 const moneyFormatters = new Map<string, Intl.NumberFormat>();
 
-function moneyFormatter(locale: string, currency: boolean, signed: boolean): Intl.NumberFormat {
-  const key = `${locale}|${String(currency)}|${String(signed)}`;
+function moneyFormatter(locale: string, currency: boolean, signed: boolean, maxDecimals: number): Intl.NumberFormat {
+  const key = `${locale}|${String(currency)}|${String(signed)}|${String(maxDecimals)}`;
   let nf = moneyFormatters.get(key);
   if (!nf) {
     nf = new Intl.NumberFormat(locale, {
       ...(currency ? { style: "currency", currency: CURRENCY, currencyDisplay: "symbol" } : {}),
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: maxDecimals,
       signDisplay: signed ? "exceptZero" : "auto",
     });
     moneyFormatters.set(key, nf);
@@ -77,10 +79,10 @@ function moneyFormatter(locale: string, currency: boolean, signed: boolean): Int
 }
 
 export function formatMoney(value: MoneyInput, language: Language, options: MoneyFormatOptions = {}): string {
-  const { currency = true, signed = false, digits } = options;
+  const { currency = true, signed = false, maxDecimals = 2, digits } = options;
   const locale = localeFor(language, digits);
   const decimal = toDecimalString(value) as Intl.StringNumericLiteral;
-  return moneyFormatter(locale, currency, signed).format(decimal);
+  return moneyFormatter(locale, currency, signed, maxDecimals).format(decimal);
 }
 
 export function formatNumber(value: number, language: Language, options: Intl.NumberFormatOptions = {}): string {

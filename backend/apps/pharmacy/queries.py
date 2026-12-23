@@ -20,11 +20,12 @@ from django.utils import timezone
 from api.pagination import paginate
 from apps.billing.models import CreditNoteLine, DocumentStatus, Invoice
 from apps.catalog import services as catalog
-from apps.catalog.models import Service
+from apps.catalog.models import PriceList, Service
 from apps.core.models import Policy, ReasonCode, User
 from apps.orders.models import PrescriptionDetail, ServiceLine
 from apps.patients import services as patients
 from apps.patients.models import Patient
+from apps.pharmacy import costing
 from apps.pharmacy import services as ps
 from apps.pharmacy.models import (
     Dispense,
@@ -43,6 +44,7 @@ from apps.pharmacy.models import (
 from apps.visits.models import Visit
 from domain import stock as ds
 from domain.errors import DomainError
+from domain.margin import PriceStatus
 from domain.money import q as money_q
 
 __all__ = [
@@ -54,11 +56,14 @@ __all__ = [
     "dispense_visit",
     "expiry",
     "item_detail",
+    "item_margin",
     "items",
     "low_stock",
+    "margins",
     "options",
     "queue",
     "receipt_detail",
+    "receipt_price_warnings",
     "receipts",
     "returnable_dispense",
     "returnable_dispenses",
@@ -235,6 +240,19 @@ def suppliers() -> list[dict[str, Any]]:
 # --- items ------------------------------------------------------------------------------------
 
 
+def _matching_items(q: str) -> QuerySet[Item]:
+    """The items a search names: name, brand, service code or barcode. As a subquery."""
+    term = q.strip()
+    return Item.objects.filter(
+        Q(generic_name__icontains=term)
+        | Q(generic_name_ar__icontains=term)
+        | Q(brand_name__icontains=term)
+        | Q(service__code__iexact=term)
+        | Q(barcode=term)
+        | Q(units__barcode=term)
+    )
+
+
 def items(
     *,
     q: str | None,
@@ -249,15 +267,7 @@ def items(
     if term:
         # Match in a subquery: joining the pack units next to the on-hand Sum would count each
         # balance once per unit.
-        matching = Item.objects.filter(
-            Q(generic_name__icontains=term)
-            | Q(generic_name_ar__icontains=term)
-            | Q(brand_name__icontains=term)
-            | Q(service__code__iexact=term)
-            | Q(barcode=term)
-            | Q(units__barcode=term)
-        ).values("pk")
-        qs = qs.filter(pk__in=matching)
+        qs = qs.filter(pk__in=_matching_items(term).values("pk"))
     if active is not None:
         qs = qs.filter(active=active)
     rows = [_item_row(it) for it in qs]
@@ -739,6 +749,156 @@ def receipts(*, status: str | None, q: str | None, page: int, page_size: int) ->
     result = paginate(qs, page, page_size)
     result["items"] = [receipt_detail(r.pk) for r in result["items"]]
     return result
+
+
+# --- cost against price (ADR 0032) ------------------------------------------------------------
+
+
+def _price_list(plist: PriceList, version_id: int) -> dict[str, Any]:
+    return {**_name(plist), "version_id": version_id}
+
+
+def _list_margin(row: costing.ListMargin) -> dict[str, Any]:
+    check = row.check
+    return {
+        "price": None if row.price is None else _money(row.price),
+        "status": str(check.status),
+        "margin_percent": None if check.margin_percent is None else str(check.margin_percent),
+        "markup_percent": None if check.markup_percent is None else str(check.markup_percent),
+        "suggested_price": None if row.suggested is None else _money(row.suggested),
+    }
+
+
+def _item_cost(cost: costing.ItemCost) -> dict[str, Any]:
+    def shown(value: Decimal | None) -> str | None:
+        return None if value is None else _cost(value)
+
+    return {
+        "on_hand": cost.on_hand,
+        "latest_cost": shown(cost.latest),
+        "latest_cost_on": cost.latest_on,
+        "highest_cost_on_hand": shown(cost.highest_on_hand),
+        "cost": shown(cost.reference),
+    }
+
+
+def _percent(value: Decimal | None) -> str | None:
+    return None if value is None else str(value)
+
+
+def margins(
+    *,
+    price_list_id: int | None,
+    status: str | None,
+    q: str | None,
+    page: int,
+    page_size: int,
+) -> dict[str, Any]:
+    """Every active item's cost against its price on one list (the cash list by default), the
+    least profitable first. ``below_cost_lists`` names every list that loses money on it.
+
+    Raises:
+        PriceList.DoesNotExist: a list that is not active or has no prices yet (404).
+    """
+    qs = Item.objects.filter(active=True, service__active=True).select_related("service")
+    if (q or "").strip():
+        qs = qs.filter(pk__in=_matching_items(q or "").values("pk"))
+    # One read gives the prices and the version they are of: the client sends that version back
+    # when it applies new prices, and it must be the one these prices were judged on.
+    now = timezone.now()
+    items = list(qs.order_by("generic_name", "id"))
+    lists = catalog.prices_in_effect([it.service_id for it in items], at=now)
+    rows = costing.item_margins(items, at=now, prices=lists)
+    if price_list_id is None:
+        chosen = lists[0] if lists else None
+    else:
+        chosen = next((pl for pl in lists if pl.price_list.pk == price_list_id), None)
+        if chosen is None:
+            raise PriceList.DoesNotExist
+    counts = dict.fromkeys((str(s) for s in PriceStatus), 0)
+    found = []
+    for row in rows:
+        shown = next(
+            (r for r in row.lists if chosen and r.price_list.pk == chosen.price_list.pk), None
+        )
+        if shown is None:
+            continue
+        counts[str(shown.check.status)] += 1
+        if status is None or shown.check.status == status:
+            found.append((row, shown))
+    found.sort(key=lambda pair: _loss_first(pair[1]))
+    target = costing.price_target()
+    result = paginate(found, page, page_size)
+    result["items"] = [
+        {
+            "item_id": row.item.pk,
+            "item_name": _item_name(row.item),
+            "item_name_ar": _item_name_ar(row.item),
+            "service_id": row.item.service_id,
+            "service_code": row.item.service.code,
+            "base_unit_name_ar": row.item.base_unit_name_ar,
+            "base_unit_name_en": row.item.base_unit_name_en,
+            "below_cost_lists": [_name(pl) for pl in row.losing_lists],
+            **_item_cost(row.cost),
+            **_list_margin(shown),
+        }
+        for row, shown in result["items"]
+    ]
+    return {
+        **result,
+        "price_list": _price_list(chosen.price_list, chosen.version_id) if chosen else None,
+        "price_lists": [_price_list(pl.price_list, pl.version_id) for pl in lists],
+        "counts": counts,
+        "target_markup_percent": _percent(target.markup),
+        "suggested_price_step": _money(target.step),
+    }
+
+
+#: Order of the margin list: what loses money, then what is not known, then the rest.
+_STATUS_ORDER = (
+    PriceStatus.ZERO_PRICE,
+    PriceStatus.BELOW_COST,
+    PriceStatus.NO_COST,
+    PriceStatus.NO_PRICE,
+    PriceStatus.BELOW_TARGET,
+    PriceStatus.OK,
+)
+
+
+def _loss_first(row: costing.ListMargin) -> tuple[int, Decimal]:
+    return _STATUS_ORDER.index(row.check.status), row.check.markup_percent or Decimal(0)
+
+
+def item_margin(item_id: int) -> dict[str, Any]:
+    """One item's cost against its price on every active list."""
+    [row] = costing.item_margins([Item.objects.get(pk=item_id)])
+    return {
+        **_item_cost(row.cost),
+        "lists": [
+            {"price_list": _price_list(r.price_list, r.version_id), **_list_margin(r)}
+            for r in row.lists
+        ],
+        "target_markup_percent": _percent(costing.price_target().markup),
+    }
+
+
+def receipt_price_warnings(receipt_id: int) -> list[dict[str, Any]]:
+    """Lines of a receipt (draft or posted) that cost more than a list sells them for now."""
+    receipt = GoodsReceipt.objects.get(pk=receipt_id)
+    return [
+        {
+            "line_id": w.line.pk,
+            "item_id": w.line.item_id,
+            "item_name": _item_name(w.line.item),
+            "item_name_ar": _item_name_ar(w.line.item),
+            "base_unit_name_ar": w.line.item.base_unit_name_ar,
+            "base_unit_name_en": w.line.item.base_unit_name_en,
+            "unit_cost": _cost(w.line.unit_cost),
+            "price": _money(w.row.price or Decimal(0)),
+            "price_list": _name(w.row.price_list),
+        }
+        for w in costing.receipt_warnings(receipt)
+    ]
 
 
 def adjustment_detail(adjustment_id: int) -> dict[str, Any]:

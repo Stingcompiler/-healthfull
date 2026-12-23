@@ -7,6 +7,8 @@ import { ExpiryPage } from "./pages/ExpiryPage";
 import { ItemPage } from "./pages/ItemPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { LowStockPage } from "./pages/LowStockPage";
+import { marginSearch } from "./lib/margin-search";
+import { MarginsPage } from "./pages/MarginsPage";
 import { PharmacyPage } from "./pages/PharmacyPage";
 import { ReceiptsPage } from "./pages/ReceiptsPage";
 import { ReturnsPage } from "./pages/ReturnsPage";
@@ -34,6 +36,12 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
   });
   const expiry = createRoute({ getParentRoute: () => parent, path: "/pharmacy/expiry", component: ExpiryPage });
   const lowStock = createRoute({ getParentRoute: () => parent, path: "/pharmacy/low-stock", component: LowStockPage });
+  const margins = createRoute({
+    getParentRoute: () => parent,
+    path: "/pharmacy/margins",
+    validateSearch: marginSearch,
+    component: MarginsPage,
+  });
   const returns = createRoute({ getParentRoute: () => parent, path: "/pharmacy/returns", component: ReturnsPage });
   return [
     index,
@@ -47,6 +55,7 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     transfers,
     expiry,
     lowStock,
+    margins,
     returns,
   ] as const;
 }

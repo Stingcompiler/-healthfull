@@ -68,6 +68,13 @@ _ENTRIES: tuple[NotificationKind, ...] = (
         holders_of="pharmacy.receive_goods",
         links=(Link("/pharmacy/low-stock", "pharmacy.view"),),
     ),
+    # A posted goods receipt costs more than a price list sells for (ADR 0032): whoever may
+    # change prices decides; the sale is never blocked.
+    NotificationKind(
+        "prices_below_cost",
+        holders_of="catalog.manage_prices",
+        links=(Link("/pharmacy/margins", "pharmacy.view"),),
+    ),
     NotificationKind(
         "transfers_pending_overdue",
         roles=VERIFIERS,

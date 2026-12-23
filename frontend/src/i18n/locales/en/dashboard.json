@@ -25,7 +25,8 @@
     "requested_not_invoiced": "orders not invoiced since yesterday or earlier",
     "performed_by_authorization": "services performed today before payment, by authorization",
     "expiring_stock": "batches expiring within 30 days",
-    "low_stock": "items at or below their minimum stock"
+    "low_stock": "items at or below their minimum stock",
+    "prices_below_cost": "Items sold below what they cost"
   },
   "charts": {
     "collectionsTitle": "Collections, last 14 days",

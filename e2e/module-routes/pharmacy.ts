@@ -152,6 +152,9 @@ export const routes: readonly AppRoute[] = [
     },
     ready: (page) => page.getByTestId("returnable-dispense").first(),
   }),
+  appRoute("pharmacy-margins", "/pharmacy/margins", {
+    ready: (page) => firstRow(page, "margin-row"),
+  }),
   appRoute("pharmacy-low-stock", "/pharmacy/low-stock", {
     ready: (page) => firstRow(page, "low-stock-row"),
   }),

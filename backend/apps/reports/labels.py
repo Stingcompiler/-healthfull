@@ -14,6 +14,7 @@ Lang = Literal["ar", "en"]
 LABELS: dict[str, tuple[str, str]] = {
     # --- reports -------------------------------------------------------------------------------
     "report.revenue": ("الإيراد اليومي", "Daily revenue"),
+    "report.gross_margin": ("هامش ربح الأدوية والمستلزمات", "Gross margin of drugs and supplies"),
     "report.shift_variances": ("فروق الورديات", "Shift variances"),
     "report.pending_transfers": ("التحويلات المعلقة", "Pending transfers"),
     "report.adjustments": ("الخصومات والإلغاءات والاستردادات", "Discounts, cancellations, refunds"),
@@ -49,10 +50,18 @@ LABELS: dict[str, tuple[str, str]] = {
     "section.by_authorizer": ("حسب المصرح", "By authorizer"),
     "section.by_store": ("حسب المخزن", "By store"),
     "section.items": ("الأصناف", "Items"),
+    "section.by_price_list": ("حسب قائمة الأسعار", "By price list"),
     "section.batches": ("التشغيلات", "Batches"),
     "section.tests": ("الفحوصات", "Tests"),
     # --- columns -------------------------------------------------------------------------------
     "column.date": ("التاريخ", "Date"),
+    "column.price_list": ("قائمة الأسعار", "Price list"),
+    "column.units": ("الوحدات المباعة", "Units sold"),
+    "column.sales": ("المبيعات", "Sales"),
+    "column.cost": ("التكلفة", "Cost"),
+    "column.gross_margin": ("هامش الربح", "Gross margin"),
+    "column.margin_percent": ("الهامش %", "Margin %"),
+    "column.sales_without_cost": ("مبيعات بلا تكلفة مسجلة", "Sales with no recorded cost"),
     "column.department": ("القسم", "Department"),
     "column.doctor": ("الطبيب", "Doctor"),
     "column.gross": ("الإجمالي", "Gross"),
@@ -163,6 +172,12 @@ LABELS: dict[str, tuple[str, str]] = {
     "metric.gross": ("إجمالي المفوتر", "Gross billed"),
     "metric.discount": ("الخصومات", "Discounts"),
     "metric.credited": ("إشعارات دائنة", "Credit notes"),
+    "metric.margin_sales": ("المبيعات المصروفة", "Sales of items given"),
+    "metric.margin_cost": ("تكلفة الأصناف المصروفة", "Cost of items given"),
+    "metric.gross_margin": ("هامش الربح", "Gross margin"),
+    "metric.margin_percent": ("نسبة الهامش من المبيعات", "Margin as % of sales"),
+    "metric.sales_without_cost": ("مبيعات بلا تكلفة مسجلة", "Sales with no recorded cost"),
+    "metric.cost_not_billed": ("تكلفة صُرفت ولم تفوتر بعد", "Cost given, not billed yet"),
     "metric.net_revenue": ("صافي الإيراد", "Net revenue"),
     "metric.payer_share": ("حصة الجهات (مستحق)", "Payer share (receivable)"),
     "metric.patient_share": ("حصة المرضى", "Patient share"),
@@ -270,6 +285,34 @@ LABELS: dict[str, tuple[str, str]] = {
         "Only the first {rows} rows are shown; narrow the period to see the rest.",
     ),
     "export.to": ("إلى", "to"),
+    # --- notes ---------------------------------------------------------------------------------
+    "note.margin_scope": (
+        "المبيعات: صافي الفواتير المعتمدة بعد الخصم والإشعارات الدائنة، للوحدات التي صُرفت فقط."
+        " التكلفة: تكلفة التشغيلات المصروفة فعلًا ناقص ما أُرجع.",
+        "Sales are approved invoices net of discounts and credit notes, for units already given."
+        " Cost is that of the batches actually given, less returns.",
+    ),
+    "note.margin_not_expenses": (
+        "هذا ليس صافي الربح: لا يشمل المرتبات ولا الإيجار ولا الكهرباء ولا أي مصروفات أخرى، ولا"
+        " المخزون المنتهي أو التالف أو المفقود، ولا إيراد الخدمات الأخرى.",
+        "This is not net profit: it leaves out salaries, rent, electricity and every other"
+        " expense, expired, damaged or lost stock, and the income of other services.",
+    ),
+    "note.margin_when": (
+        "الدواء المدفوع الذي لم يُصرف يُحسب عند صرفه، والإشعار الدائن أو الإرجاع يُحسب في فترة"
+        " تسجيله ولا يغيّر الفترات السابقة.",
+        "A paid item not yet given counts when it is given. A credit note or a return counts in"
+        " the period it was recorded in and never changes earlier periods.",
+    ),
+    "note.margin_without_cost": (
+        "المبيعات من تشغيلات بلا تكلفة مسجلة تظهر وحدها ولا تدخل في الهامش.",
+        "Sales from batches with no recorded cost are shown apart and are not in the margin.",
+    ),
+    "note.margin_payer_share": (
+        "حصص جهات التغطية ضمن المبيعات وهي مستحقات لم تُقبض بعد، وما ترفضه الجهة لا يُخصم هنا.",
+        "Payer shares are part of sales and are receivables, not cash; amounts a payer rejects"
+        " are not taken off here.",
+    ),
 }
 
 

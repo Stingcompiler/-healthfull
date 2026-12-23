@@ -76,6 +76,9 @@ class ReportOut(Schema):
     sections: list[ReportSectionOut]
     departments: list[ReportOptionOut]
     users: list[ReportOptionOut]
+    notes: list[ReportNameOut] = Field(
+        ..., description="What the figures include and leave out; show them with the report."
+    )
     max_rows: int
     generated_at: datetime
 

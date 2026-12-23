@@ -41,6 +41,7 @@ from apps.orders.models import BillingStatus, FulfilmentStatus, ServiceLine
 from apps.payments import services as payments
 from apps.payments.models import BANK_METHODS, Payment, Refund, RefundStatus, Shift, ShiftStatus
 from apps.payments.models import Verification as PaymentVerification
+from apps.pharmacy import costing
 from apps.pharmacy import queries as pharmacy_queries
 from apps.pharmacy.models import (
     CountStatus,
@@ -1798,6 +1799,9 @@ def dashboard(*, today: date | None = None) -> Dashboard:
     low = pharmacy_queries.low_stock(store_id=None)
     if low:
         alerts.append(Alert("low_stock", "warning", len(low), None, None))
+    losing = costing.items_below_cost()
+    if losing:
+        alerts.append(Alert("prices_below_cost", "danger", losing, None, None))
     if oldest > 3:
         out.metrics.append(Metric("oldest_pending_age", oldest, "days", tone="danger"))
     out.alerts = alerts

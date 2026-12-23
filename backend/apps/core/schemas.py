@@ -657,6 +657,12 @@ class PolicyOut(Schema):
     claims_second_approver: bool = Field(
         ..., description="Claims rebills and write-offs need a second person (ADR 0018)"
     )
+    target_markup_percent: Decimal | None = Field(
+        ..., description="Markup over cost that prices should reach; null = no target (ADR 0032)"
+    )
+    suggested_price_step: Decimal = Field(
+        ..., description="Suggested prices are rounded up to a multiple of this"
+    )
     updated_at: datetime | None
 
 
@@ -672,6 +678,21 @@ class PolicyIn(Schema):
     perform_first_roles: list[RoleCode] = Field(..., max_length=12)
     claims_second_approver: bool | None = Field(
         None, description="Omitted or null keeps the current value"
+    )
+    target_markup_percent: Decimal | None = Field(
+        None,
+        gt=0,
+        le=1000,
+        max_digits=6,
+        decimal_places=2,
+        description="Omitted keeps the current value; null removes the target",
+    )
+    suggested_price_step: Decimal | None = Field(
+        None,
+        gt=0,
+        le=100000,
+        decimal_places=2,
+        description="Omitted or null keeps the current value",
     )
 
 

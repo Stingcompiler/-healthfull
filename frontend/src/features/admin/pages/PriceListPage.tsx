@@ -59,6 +59,7 @@ import {
   type PriceItemFilters,
 } from "../api";
 import { AdminPage, QueryState } from "../components/AdminPage";
+import { LaterVersionNotice } from "../components/LaterVersionNotice";
 import { ListEmpty } from "../components/ListEmpty";
 import { FilterBar, FilterSelect } from "../components/Filters";
 import { DateField } from "../components/DateField";
@@ -74,9 +75,9 @@ import {
   type ServiceKind,
   type VersionOut,
 } from "../types";
+import { PRICE, PRICE_STEPS } from "../prices";
 import { KindBadge } from "./CatalogPage";
 
-const PRICE = /^[0-9٠-٩۰-۹]+([.٫][0-9٠-٩۰-۹]{1,2})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function PriceListPage() {
@@ -779,21 +780,6 @@ function StartNowDialog({ version, list, onClose }: { version: VersionOut; list:
   );
 }
 
-/** A version planned before this change still replaces it on its day: say so. */
-function LaterVersionNotice({ list, except }: { list: PriceListOut; except?: number }) {
-  const { t } = useTranslation("admin");
-  const startOf = useVersionStart();
-  const later = list.versions
-    .filter((v) => v.status === "scheduled" && v.id !== except)
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
-  if (!later) return null;
-  return (
-    <AlertCard variant="info" title={t("prices.laterTitle", { date: startOf(later) })}>
-      {t("prices.laterText")}
-    </AlertCard>
-  );
-}
-
 function basedOnStart(
   version: VersionOut,
   list: PriceListOut,
@@ -893,8 +879,6 @@ function NewVersionDialog({ list, onClose }: { list: PriceListOut; onClose: (cre
 
 // --- Bulk percentage update with preview ------------------------------------------------------
 
-const STEPS = ["0.01", "1", "5", "10", "50", "100", "500", "1000"] as const;
-
 const bulkSchema = z
   .object({
     percent: z
@@ -904,7 +888,7 @@ const bulkSchema = z
     start: z.enum(["date", "now"]),
     effective_from: z.string(),
     reason: z.string().trim().max(300),
-    step: z.enum(STEPS),
+    step: z.enum(PRICE_STEPS),
     mode: z.enum(["half_up", "up", "down"]),
     kinds: z.record(z.string(), z.boolean()),
     note: z.string().max(300),
@@ -1084,7 +1068,7 @@ function BulkDialog({ list, onClose }: { list: PriceListOut; onClose: (created?:
           control={form.control}
           name="step"
           label={t("admin:prices.step")}
-          options={STEPS.map((s) => ({ value: s, label: s }))}
+          options={PRICE_STEPS.map((s) => ({ value: s, label: s }))}
         />
         <SelectField
           control={form.control}

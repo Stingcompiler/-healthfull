@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useReport } from "../api";
 import { isReportKey, type ReportKey } from "../catalog";
 import { ReportCell } from "../components/ReportCell";
+import { ReportNotes } from "../components/ReportNotes";
 import { isNumeric } from "../lib/cells";
 import type { ReportSearch } from "../lib/search";
 import type { Report } from "../types";
@@ -95,6 +96,7 @@ function ReportDocument({ report }: { report: Report }) {
           ))}
         </dl>
       ) : null}
+      <ReportNotes notes={report.notes} />
       {report.sections.map((section) => (
         <section key={section.key} className="flex break-inside-avoid-page flex-col gap-1">
           <h2 className="text-sm font-semibold">{pickName(section.label, language)}</h2>

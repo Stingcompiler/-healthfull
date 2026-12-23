@@ -57,6 +57,7 @@ from domain.money import CENT, HUNDRED, ZERO
 
 __all__ = [
     "EffectivePrice",
+    "ListPrices",
     "ResolvedCoverage",
     "bulk_percentage_update",
     "create_version",
@@ -68,6 +69,7 @@ __all__ = [
     "lock_lists_for_pricing",
     "lock_versions_for_pricing",
     "price_list_for",
+    "prices_in_effect",
     "resolve_coverage",
     "set_prices",
     "start_version_now",
@@ -82,6 +84,15 @@ class EffectivePrice:
     price_list: PriceList
     version: PriceListVersion
     unit_price: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class ListPrices:
+    """Prices of one list in effect at a moment (``{service_id: unit_price}``)."""
+
+    price_list: PriceList
+    version_id: int
+    prices: Mapping[int, Decimal]
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +179,24 @@ def lock_versions_for_pricing(version_ids: Collection[int]) -> None:
 def version_prices(version: PriceListVersion) -> dict[int, Decimal]:
     """``{service_id: unit_price}`` of one version."""
     return dict(PriceItem.objects.filter(version=version).values_list("service_id", "unit_price"))
+
+
+def prices_in_effect(service_ids: Collection[int], *, at: datetime) -> list[ListPrices]:
+    """Prices of ``service_ids`` on every active list with a version in effect at ``at``: the
+    default cash list first, then by code. Two queries however many lists and services."""
+    versions = sorted(
+        PriceListVersion.objects.filter(price_list__active=True, starts_at__lte=at)
+        .select_related("price_list")
+        .order_by("price_list_id", "-starts_at")
+        .distinct("price_list_id"),
+        key=lambda v: (not v.price_list.is_default, v.price_list.code),
+    )
+    prices: dict[int, dict[int, Decimal]] = {v.pk: {} for v in versions}
+    for version_id, service_id, price in PriceItem.objects.filter(
+        version_id__in=list(prices), service_id__in=set(service_ids)
+    ).values_list("version_id", "service_id", "unit_price"):
+        prices[version_id][service_id] = price
+    return [ListPrices(v.price_list, v.pk, prices[v.pk]) for v in versions]
 
 
 def effective_price(
@@ -340,6 +369,7 @@ def derive_version(
     start_now: bool = False,
     reason: str = "",
     note: str = "",
+    seen_version_id: int | None = None,
     now: datetime | None = None,
 ) -> PriceListVersion:
     """A new version copying the one effective at its start with ``changes`` applied.
@@ -347,9 +377,11 @@ def derive_version(
     ``changes`` maps service id to its new price, or None to drop the service from the list.
     A list without any version yet starts from an empty snapshot. The base is read under the
     price list lock, so two derivations on one list never build on a stale base.
+    ``seen_version_id`` is the version in effect whose prices a person reviewed: once another
+    one is in effect, the change is refused instead of overwriting prices nobody looked at.
 
     Raises:
-        DomainError: the errors of :func:`create_version`.
+        DomainError: ``PRICE_BASE_CHANGED`` and the errors of :func:`create_version`.
     """
     _require_one_start(effective_from, start_now)
     with transaction.atomic():
@@ -363,6 +395,10 @@ def derive_version(
             if exc.code != "NO_EFFECTIVE_PRICE_LIST":
                 raise
             base = None
+        if seen_version_id is not None:
+            in_effect = pricing.effective_version(_versions(price_list), moment)
+            if in_effect.version_id != seen_version_id:
+                raise _base_changed()
         prices = version_prices(base) if base is not None else {}
         for service_id, price in changes.items():
             if price is None:
@@ -1190,6 +1226,37 @@ def apply_bulk_update(
         service_ids=service_ids,
         kinds=kinds,
         note=note,
+        now=now,
+    )
+    return get_version(version.pk, now=now)
+
+
+def apply_reviewed_prices(
+    actor: User,
+    price_list_id: int,
+    *,
+    prices: Mapping[int, Decimal],
+    seen_version_id: int,
+    effective_from: date | None = None,
+    start_now: bool = False,
+    reason: str = "",
+    note: str = "",
+    now: datetime | None = None,
+) -> VersionRow:
+    """One new version with the prices a person reviewed, e.g. those suggested from cost (ADR
+    0032): :func:`derive_version`, so it starts, locks and is audited like any other version.
+    Every price not in ``prices`` is copied. Sent twice, the second is refused: the first is in
+    effect by then, or already holds the date.
+    """
+    version = derive_version(
+        PriceList.objects.get(pk=price_list_id),
+        changes={sid: price for sid, price in prices.items()},  # noqa: C416 (key variance)
+        effective_from=effective_from,
+        start_now=start_now,
+        reason=reason,
+        note=note,
+        seen_version_id=seen_version_id,
+        actor=actor,
         now=now,
     )
     return get_version(version.pk, now=now)

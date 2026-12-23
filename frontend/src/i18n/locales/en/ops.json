@@ -386,6 +386,8 @@
       "stock_low": "An item reached its minimum: {{onHand}} left (minimum {{min}})",
       "stock_low_summary_one": "{{count}} item is at or below its minimum stock",
       "stock_low_summary_other": "{{count}} items are at or below their minimum stock",
+      "prices_below_cost_one": "Receipt {{number, bidi}}: one item costs more than it sells for",
+      "prices_below_cost_other": "Receipt {{number, bidi}}: {{count}} items cost more than they sell for",
       "transfers_pending_overdue_one": "{{count}} transfer pending more than {{days}} days",
       "transfers_pending_overdue_other": "{{count}} transfers pending more than {{days}} days",
       "transfer_rejected": "Transfer {{number, bidi}} was rejected ({{amount}})",

@@ -450,6 +450,26 @@ def test_policy_update_and_validation(client: ApiClient) -> None:
     )
 
 
+def test_target_markup_is_unset_until_chosen_and_kept_by_older_screens(client: ApiClient) -> None:
+    """ADR 0032: null is "no target", and a client that does not know the field never clears it."""
+    before = _put(client, "/api/core/policy", _policy_body()).json()
+    assert (before["target_markup_percent"], before["suggested_price_step"]) == (None, "1.00")
+    chosen = _policy_body(target_markup_percent="30", suggested_price_step="50")
+    body = _put(client, "/api/core/policy", chosen).json()
+    assert (body["target_markup_percent"], body["suggested_price_step"]) == ("30.00", "50.00")
+    older = _put(client, "/api/core/policy", _policy_body()).json()
+    assert (older["target_markup_percent"], older["suggested_price_step"]) == ("30.00", "50.00")
+    cleared = _put(client, "/api/core/policy", _policy_body(target_markup_percent=None)).json()
+    assert (cleared["target_markup_percent"], cleared["suggested_price_step"]) == (None, "50.00")
+    for bad in ({"target_markup_percent": 0}, {"target_markup_percent": 1001}):
+        _error(_put(client, "/api/core/policy", _policy_body(**bad)), 422, "VALIDATION_ERROR")
+    _error(
+        _put(client, "/api/core/policy", _policy_body(suggested_price_step=0)),
+        422,
+        "VALIDATION_ERROR",
+    )
+
+
 # --- Departments, rooms, doctors and schedules ----------------------------------------------
 
 

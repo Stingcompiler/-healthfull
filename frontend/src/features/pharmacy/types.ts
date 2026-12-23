@@ -49,6 +49,20 @@ export type PharmacySaleIn = S["PharmacySaleIn"];
 export type SaleInvoice = S["InvoiceOut"];
 export type ApproverIn = S["ApproverIn"];
 
+export type StockMargin = S["StockMarginOut"];
+export type StockItemMargin = S["StockItemMarginOut"];
+export type ReceiptPriceWarning = S["ReceiptPriceWarningOut"];
+export type PriceStatus = StockMargin["status"];
+/** Every status, the ones to act on first. */
+export const PRICE_STATUSES = [
+  "below_cost",
+  "zero_price",
+  "below_target",
+  "no_price",
+  "no_cost",
+  "ok",
+] as const satisfies readonly PriceStatus[];
+
 export type ReceiptStatus = GoodsReceipt["status"];
 export type AdjustmentStatus = StockAdjustment["status"];
 export type CountStatus = StockCount["status"];

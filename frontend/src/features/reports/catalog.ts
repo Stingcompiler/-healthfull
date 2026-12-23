@@ -19,6 +19,7 @@ import {
   ReceiptText,
   Scale,
   ShieldCheck,
+  TrendingUp,
   Users,
   Wallet,
 } from "lucide-react";
@@ -30,11 +31,20 @@ export interface CatalogEntry {
   key: string;
   area: ReportAreaKey;
   permission: string;
+  /** Further codes the report needs (the gross margin sets stock cost against finance). */
+  also?: readonly string[];
   icon: LucideIcon;
 }
 
 export const REPORT_CATALOG = [
   { key: "revenue", area: "finance", permission: "reports.view_finance", icon: Banknote },
+  {
+    key: "gross_margin",
+    area: "finance",
+    permission: "reports.view_finance",
+    also: ["reports.view_stock"],
+    icon: TrendingUp,
+  },
   { key: "shift_variances", area: "finance", permission: "reports.view_finance", icon: Scale },
   { key: "pending_transfers", area: "finance", permission: "reports.view_finance", icon: Hourglass },
   { key: "adjustments", area: "finance", permission: "reports.view_finance", icon: ReceiptText },
@@ -54,6 +64,11 @@ export const REPORT_CATALOG = [
   { key: "visits", area: "visits", permission: "reports.view_visits", icon: Users },
   { key: "lab_turnaround", area: "lab", permission: "reports.view_lab", icon: FlaskConical },
 ] as const satisfies readonly CatalogEntry[];
+
+/** Every code a report needs (its own and the further ones). */
+export function reportPermissions(entry: CatalogEntry): string[] {
+  return [entry.permission, ...(entry.also ?? [])];
+}
 
 export type ReportKey = (typeof REPORT_CATALOG)[number]["key"];
 

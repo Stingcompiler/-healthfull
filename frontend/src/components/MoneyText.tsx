@@ -9,6 +9,8 @@ export interface MoneyTextProps {
   currency?: boolean;
   /** Prefix positive values with +. */
   signed?: boolean;
+  /** Show up to this many decimals (a unit cost has four). Default 2. */
+  maxDecimals?: number;
   /** Color negative values as danger (credit notes, refunds). */
   toneNegative?: boolean;
   className?: string;
@@ -22,9 +24,16 @@ export interface MoneyTextProps {
  * direction so the symbol sits where Arabic readers expect it. Never does
  * arithmetic.
  */
-export function MoneyText({ value, currency = true, signed = false, toneNegative = false, className }: MoneyTextProps) {
+export function MoneyText({
+  value,
+  currency = true,
+  signed = false,
+  maxDecimals,
+  toneNegative = false,
+  className,
+}: MoneyTextProps) {
   const language = useLanguage();
-  const text = formatMoney(value, language, { currency, signed });
+  const text = formatMoney(value, language, { currency, signed, maxDecimals });
   const negative = isNegativeAmount(value);
   return (
     <bdi

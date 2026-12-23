@@ -103,6 +103,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 5.13 | Package or bundle pricing (e.g. antenatal package) | P2 |
 | 5.14 | Doctor fee share per service (percentage or fixed) computed per invoice, with a monthly doctor statement | P2 |
 | 5.15 | Two payers sharing the same line | Later |
+| 5.16 | Target markup policy (unset by default) with suggested drug prices, rounded up for cash; reviewed by a person and applied as one new price list version (ADR 0032) | V1 |
 
 ## 6. Payments, cashier, and bank transfers
 
@@ -150,6 +151,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 8.12 | Purchase orders and supplier management | P2 |
 | 8.13 | Excel import of items, batches, opening stock, with preview | V1 |
 | 8.14 | Drug interaction checks | Later |
+| 8.15 | Cost against price per item and price list (latest and dearest on-hand cost, margin, markup); below-cost warnings on the item, at goods receipt and to the manager, never blocking a sale (ADR 0032) | V1 |
 
 ## 9. Laboratory
 
@@ -209,6 +211,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 12.12 | Doctor statements (fee share) | P2 |
 | 12.13 | Government reporting exports in DHIS2-compatible format | P2 |
 | 12.14 | Cloud owner dashboard across branches (read-only, one-way replication) | P2 |
+| 12.15 | Gross margin on drugs and supplies: frozen sales against the cost of the batches given, by price list and item (ADR 0032) | V1 |
 
 ## 13. Administration and configuration
 

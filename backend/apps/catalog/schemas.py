@@ -369,6 +369,21 @@ class PriceChangesIn(Schema):
     items: list[PriceChangeIn] = Field(..., min_length=1, max_length=2000)
 
 
+class ReviewedPriceIn(Schema):
+    service_id: int
+    unit_price: MoneyIn
+
+
+class ReviewedPricesIn(VersionStartIn):
+    """Prices a person reviewed (and may have edited) to apply as one new version."""
+
+    items: list[ReviewedPriceIn] = Field(..., min_length=1, max_length=2000)
+    seen_version_id: int = Field(
+        ..., description="The version in effect whose prices were reviewed; another by then: 409"
+    )
+    note: str = Field("", max_length=300)
+
+
 class BulkUpdateIn(VersionStartIn):
     percent: PercentIn = Field(..., description="e.g. 10 for +10%, -5 for -5%")
     step: MoneyIn = Field("0.01", description="Round new prices to a multiple of this")

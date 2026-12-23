@@ -1021,6 +1021,7 @@ def create_replacement(line: ServiceLine, *, approval: Approval, actor: User) ->
         pre_approval_ref=line.pre_approval_ref,
         order_source=line.order_source,
         order_note=f"replaces line {line.pk}"[:500],
+        replaces=line,
         ordered_by=actor,
         billing_status=str(new.billing),
         fulfilment_status=str(new.fulfilment),

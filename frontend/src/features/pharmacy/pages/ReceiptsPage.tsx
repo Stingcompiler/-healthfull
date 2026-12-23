@@ -36,6 +36,7 @@ import {
 import { DocStatusBadge, ErrorAlert, LabeledField, QtyText, StoreSelect } from "../components/common";
 import { ItemPicker } from "../components/pickers";
 import { PharmacyNav } from "../components/PharmacyNav";
+import { ReceiptPriceWarnings } from "../components/ReceiptPriceWarnings";
 import { parseCost, parseWhole } from "../lib/qty";
 import { useNames } from "../lib/use-names";
 import type { GoodsReceipt, GoodsReceiptLineIn, ReceiptStatus, StockItemListItem } from "../types";
@@ -235,7 +236,9 @@ export function ReceiptsPage() {
           const updated = await action.mutateAsync({ receiptId: confirm.receipt.id, action: confirm.action });
           if (viewing?.id === updated.id) setViewing(updated);
         }}
-      />
+      >
+        {confirm?.action === "post" ? <ReceiptPriceWarnings receiptId={confirm.receipt.id} /> : null}
+      </ConfirmDialog>
     </div>
   );
 }
@@ -301,6 +304,7 @@ function ReceiptDialog({
               <span>{t("receipts.total")}</span>
               <MoneyText value={receipt.total_cost} />
             </p>
+            {receipt.status === "cancelled" ? null : <ReceiptPriceWarnings receiptId={receipt.id} />}
             {receipt.posted_by ? (
               <p className="text-sm text-muted">
                 {t("receipts.postedBy", { name: names.person(receipt.posted_by) })}{" "}

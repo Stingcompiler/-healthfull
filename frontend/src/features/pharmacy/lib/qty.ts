@@ -34,6 +34,14 @@ export function parseSigned(raw: string): number | null {
 
 const COST = /^\d+(\.\d{1,4})?$/;
 
+const PRICE = /^\d+(\.\d{1,2})?$/;
+
+/** A selling price with up to two decimals as the API takes it, or null. */
+export function parsePrice(raw: string): string | null {
+  const value = normalizeDigits(raw).replace("٫", ".");
+  return PRICE.test(value) ? value : null;
+}
+
 /** A cost with up to four decimals as the API takes it, or null. */
 export function parseCost(raw: string): string | null {
   const value = normalizeDigits(raw).replace("٫", ".");

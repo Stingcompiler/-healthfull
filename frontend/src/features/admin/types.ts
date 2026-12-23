@@ -68,6 +68,7 @@ export type VersionIn = S["VersionIn"];
 export type PriceItemOut = S["PriceItemOut"];
 export type PriceChangeIn = S["PriceChangeIn"];
 export type BulkUpdateIn = S["BulkUpdateIn"];
+export type ReviewedPricesIn = S["ReviewedPricesIn"];
 export type BulkPreviewOut = S["BulkPreviewOut"];
 export type PayerListOut = S["PayerListOut"];
 export type PayerOut = S["PayerOut"];

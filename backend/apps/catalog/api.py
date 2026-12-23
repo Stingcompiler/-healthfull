@@ -47,6 +47,7 @@ from apps.catalog.schemas import (
     PriceListIn,
     PriceListOut,
     PriceListPatch,
+    ReviewedPricesIn,
     ServiceIn,
     ServiceListParams,
     ServiceOut,
@@ -376,6 +377,35 @@ def apply_bulk_update(
         reason=payload.reason,
         base_version_id=payload.base_version_id,
         **_bulk_args(payload),
+    )
+    return Status(201, row)
+
+
+@catalog_router.post(
+    "/price-lists/{price_list_id}/reviewed-prices",
+    response={201: VersionOut, **_WRITE},
+    operation_id="catalog_apply_reviewed_prices",
+    summary="Create one new version (dated or now) from prices a person reviewed",
+    description=(
+        "Every other price is copied; no existing version changes. 409 PRICE_BASE_CHANGED when "
+        "seen_version_id is no longer in effect, PRICE_VERSION_START_REQUIRED, REASON_REQUIRED "
+        "(start_now), PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, INVALID_PRICE, "
+        "INVALID_AMOUNT, SERVICE_UNKNOWN, PRICE_LIST_INACTIVE."
+    ),
+)
+@require_perm("catalog.manage_prices")
+def apply_reviewed_prices(
+    request: HttpRequest, price_list_id: int, payload: ReviewedPricesIn
+) -> Status[Any]:
+    row = services.apply_reviewed_prices(
+        _actor(request),
+        price_list_id,
+        prices={item.service_id: money(item.unit_price) for item in payload.items},
+        seen_version_id=payload.seen_version_id,
+        effective_from=payload.effective_from,
+        start_now=payload.start_now,
+        reason=payload.reason,
+        note=payload.note,
     )
     return Status(201, row)
 

@@ -15,6 +15,7 @@ import type {
   PackUnitIn,
   PackUnitPatch,
   PharmacySaleIn,
+  PriceStatus,
   ReceiptStatus,
   StockAdjustmentIn,
   StockItemIn,
@@ -46,11 +47,24 @@ export const pharmacyKeys = {
   lowStock: (storeId: number | undefined) => ["pharmacy", "low-stock", storeId] as const,
   saleServices: (q: string) => ["pharmacy", "sale-services", q] as const,
   saleCustomers: (q: string) => ["pharmacy", "sale-customers", q] as const,
+  margins: (filters: MarginFilters) => ["pharmacy", "margins", filters] as const,
+  itemMargin: (itemId: number) => ["pharmacy", "item-margin", itemId] as const,
+  receiptWarnings: (receiptId: number) => ["pharmacy", "receipt-warnings", receiptId] as const,
   returns: (q: string, page: number) => ["pharmacy", "returns", q, page] as const,
 };
 
 /** Page size of the pharmacy lists. */
 export const PAGE_SIZE = 25;
+/** The margin list is worked through page by page: longer pages, fewer steps. */
+export const MARGIN_PAGE_SIZE = 50;
+
+export interface MarginFilters {
+  q: string;
+  /** Undefined: the server's default, the cash list. */
+  priceListId?: number;
+  status?: PriceStatus;
+  page: number;
+}
 
 // --- reads ------------------------------------------------------------------------------------
 
@@ -108,6 +122,51 @@ export function useItem(itemId: number) {
   return useQuery({
     queryKey: pharmacyKeys.item(itemId),
     queryFn: () => unwrap(api.GET("/api/pharmacy/items/{item_id}", { params: { path: { item_id: itemId } } })),
+  });
+}
+
+/** Items' cost against their price on one list (needs pharmacy.view and catalog.view_prices). */
+export function useMargins(filters: MarginFilters) {
+  return useQuery({
+    queryKey: pharmacyKeys.margins(filters),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/pharmacy/margins", {
+          params: {
+            query: {
+              q: filters.q || null,
+              price_list_id: filters.priceListId ?? null,
+              status: filters.status ?? null,
+              page: filters.page,
+              page_size: MARGIN_PAGE_SIZE,
+            },
+          },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useItemMargin(itemId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: pharmacyKeys.itemMargin(itemId),
+    queryFn: () => unwrap(api.GET("/api/pharmacy/items/{item_id}/margin", { params: { path: { item_id: itemId } } })),
+    enabled,
+  });
+}
+
+/** Lines of a receipt that cost more than a list sells them for: shown, never a barrier. */
+export function useReceiptWarnings(receiptId: number | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: pharmacyKeys.receiptWarnings(receiptId ?? 0),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/pharmacy/receipts/{receipt_id}/price-warnings", {
+          params: { path: { receipt_id: receiptId ?? 0 } },
+        }),
+      ),
+    enabled: enabled && receiptId !== undefined,
+    staleTime: 0,
   });
 }
 

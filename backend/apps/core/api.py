@@ -825,7 +825,8 @@ def get_policy(request: HttpRequest) -> Policy:
 )
 @require_perm("core.manage_settings")
 def update_policy(request: HttpRequest, payload: PolicyIn) -> Policy:
-    return services.update_policy(_current_user(request), **payload.dict())
+    # Omitted fields keep their value: an older screen must not clear a newer setting.
+    return services.update_policy(_current_user(request), **payload.dict(exclude_unset=True))
 
 
 # --- Departments, rooms, doctors ----------------------------------------------------------

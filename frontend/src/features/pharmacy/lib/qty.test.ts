@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeDigits, parseCost, parseSigned, parseWhole } from "./qty";
+import { normalizeDigits, parseCost, parsePrice, parseSigned, parseWhole } from "./qty";
 
 describe("pharmacy quantities", () => {
   it("reads Arabic-Indic digits", () => {
@@ -21,6 +21,12 @@ describe("pharmacy quantities", () => {
     expect(parseSigned("−4")).toBe(-4);
     expect(parseSigned("7")).toBe(7);
     expect(parseSigned("0")).toBeNull();
+  });
+
+  it("reads selling prices with up to two decimals", () => {
+    expect(parsePrice("١٥٠٠٫٥")).toBe("1500.5");
+    expect(parsePrice("2,500.75")).toBe("2500.75");
+    for (const bad of ["", "2.505", "-5", "12x"]) expect(parsePrice(bad)).toBeNull();
   });
 
   it("reads costs with up to four decimals", () => {

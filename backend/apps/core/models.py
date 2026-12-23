@@ -20,10 +20,12 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.core.db import money_field
 from apps.core.roles import ROLE_CODES
 from domain import public_site as public_site_rules
 from domain.errors import DomainError
 from domain.lockout import LockState, is_locked
+from domain.pricing import MAX_INCREASE_PERCENT
 from domain.throttle import WindowState
 
 
@@ -607,6 +609,22 @@ class Policy(SingletonModel):
             "recording user (FEATURES 11.5, ADR 0018)."
         ),
     )
+    target_markup_percent = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MAX_INCREASE_PERCENT)],
+        help_text=(
+            "Markup over cost that drug and supply prices should reach; empty = no target, so "
+            "only prices below cost are pointed out (FEATURES 5.16, ADR 0032)."
+        ),
+    )
+    suggested_price_step = money_field(
+        default=Decimal("1.00"),
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Suggested prices are rounded up to a multiple of this (cash notes).",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(SingletonModel.Meta):
@@ -635,6 +653,17 @@ class Policy(SingletonModel):
             models.CheckConstraint(
                 condition=models.Q(partial_dispense_remainder__in=PartialDispenseRemainder.values),
                 name="core_policy_partial_dispense_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(target_markup_percent__isnull=True)
+                | models.Q(
+                    target_markup_percent__gt=0, target_markup_percent__lte=MAX_INCREASE_PERCENT
+                ),
+                name="core_policy_target_markup_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(suggested_price_step__gt=0),
+                name="core_policy_suggested_step_positive",
             ),
         ]
 

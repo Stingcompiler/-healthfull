@@ -565,6 +565,7 @@ def test_full_credit_of_performed_line_and_rebill_correction(doctor, cashier, su
     (replacement,) = outcome.replacements
     assert (replacement.billing_status, replacement.fulfilment_status) == ("unbilled", "performed")
     assert replacement.authorization is not None
+    assert replacement.replaces == line
     assert replacement.performed_by == doctor
     with mock.patch("django.utils.timezone.now", return_value=timezone.now() + timedelta(days=1)):
         fixed = fin.invoice(visit, cashier, [replacement])
@@ -590,6 +591,7 @@ def test_rebill_of_a_cancelled_line_is_a_fresh_request(doctor, cashier, supervis
     (replacement,) = outcome.replacements
     assert (replacement.billing_status, replacement.fulfilment_status) == ("unbilled", "pending")
     assert replacement.authorization is None
+    assert replacement.replaces == line
     assert outcome.deallocated == D("0.00")
     assert not Allocation.objects.exists()
 

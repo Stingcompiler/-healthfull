@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from apps.reports import queries
+from apps.reports import gross_margin, queries
 from apps.reports.kit import DefaultRange, FilterName, Filters, Report
 
 Area = Literal["finance", "exceptions", "payers", "stock", "visits", "lab"]
@@ -25,6 +25,9 @@ class ReportSpec:
     filters: tuple[FilterName, ...]
     default: DefaultRange
     run: Callable[[Filters], Report]
+    #: Further codes the reader must hold: a report that sets cost against sales needs both the
+    #: finance and the stock one (ADR 0032).
+    also: tuple[str, ...] = ()
 
 
 REPORTS: dict[str, ReportSpec] = {
@@ -37,6 +40,15 @@ REPORTS: dict[str, ReportSpec] = {
             ("dates", "department"),
             "today",
             queries.revenue,
+        ),
+        ReportSpec(
+            "gross_margin",
+            "finance",
+            "reports.view_finance",
+            ("dates",),
+            "month",
+            gross_margin.gross_margin,
+            also=("reports.view_stock",),
         ),
         ReportSpec(
             "shift_variances",

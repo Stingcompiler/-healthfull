@@ -20980,6 +20980,42 @@
           "show_estimated_cost": {
             "title": "Show Estimated Cost",
             "type": "boolean"
+          },
+          "suggested_price_step": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted or null keeps the current value",
+            "title": "Suggested Price Step"
+          },
+          "target_markup_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,7}0*$)\\d{0,4}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps the current value; null removes the target",
+            "title": "Target Markup Percent"
           }
         },
         "required": [
@@ -21055,6 +21091,25 @@
             "title": "Show Estimated Cost",
             "type": "boolean"
           },
+          "suggested_price_step": {
+            "description": "Suggested prices are rounded up to a multiple of this",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Suggested Price Step",
+            "type": "string"
+          },
+          "target_markup_percent": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Markup over cost that prices should reach; null = no target (ADR 0032)",
+            "title": "Target Markup Percent"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -21080,6 +21135,8 @@
           "session_idle_minutes",
           "perform_first_roles",
           "claims_second_approver",
+          "target_markup_percent",
+          "suggested_price_step",
           "updated_at"
         ],
         "title": "PolicyOut",
@@ -26377,6 +26434,67 @@
         "title": "ReceiptOut",
         "type": "object"
       },
+      "ReceiptPriceWarningOut": {
+        "description": "One receipt line whose cost is above what one list sells the item for.",
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "integer"
+          },
+          "price": {
+            "examples": [
+              "150.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Price",
+            "type": "string"
+          },
+          "price_list": {
+            "$ref": "#/components/schemas/PharmacyNameOut"
+          },
+          "unit_cost": {
+            "examples": [
+              "2.5000"
+            ],
+            "pattern": "^[0-9]+\\.[0-9]{4}$",
+            "title": "Unit Cost",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "item_id",
+          "item_name",
+          "item_name_ar",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "unit_cost",
+          "price",
+          "price_list"
+        ],
+        "title": "ReceiptPriceWarningOut",
+        "type": "object"
+      },
       "ReferralCancelIn": {
         "properties": {
           "reason": {
@@ -27446,6 +27564,14 @@
             "title": "Metrics",
             "type": "array"
           },
+          "notes": {
+            "description": "What the figures include and leave out; show them with the report.",
+            "items": {
+              "$ref": "#/components/schemas/ReportNameOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/ReportSectionOut"
@@ -27475,6 +27601,7 @@
           "sections",
           "departments",
           "users",
+          "notes",
           "max_rows",
           "generated_at"
         ],
@@ -28057,6 +28184,87 @@
           "returns"
         ],
         "title": "ReturnableLineOut",
+        "type": "object"
+      },
+      "ReviewedPriceIn": {
+        "properties": {
+          "service_id": {
+            "title": "Service Id",
+            "type": "integer"
+          },
+          "unit_price": {
+            "examples": [
+              "15000",
+              "2500.50"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "unit_price"
+        ],
+        "title": "ReviewedPriceIn",
+        "type": "object"
+      },
+      "ReviewedPricesIn": {
+        "description": "Prices a person reviewed (and may have edited) to apply as one new version.",
+        "properties": {
+          "effective_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A day from tomorrow on (today only for a list's first version)",
+            "title": "Effective From"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedPriceIn"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "description": "Why the prices change now",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "seen_version_id": {
+            "description": "The version in effect whose prices were reviewed; another by then: 409",
+            "title": "Seen Version Id",
+            "type": "integer"
+          },
+          "start_now": {
+            "default": false,
+            "description": "Take effect at once, at the server's time; needs a reason",
+            "title": "Start Now",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "seen_version_id"
+        ],
+        "title": "ReviewedPricesIn",
         "type": "object"
       },
       "RevokeIn": {
@@ -30685,6 +30893,98 @@
         "title": "StockItemIn",
         "type": "object"
       },
+      "StockItemListMarginOut": {
+        "properties": {
+          "margin_percent": {
+            "anyOf": [
+              {
+                "examples": [
+                  "20.0"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profit as % of the price",
+            "title": "Margin Percent"
+          },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "examples": [
+                  "20.0"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profit as % of the cost",
+            "title": "Markup Percent"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_list": {
+            "$ref": "#/components/schemas/StockPriceListOut"
+          },
+          "status": {
+            "enum": [
+              "no_price",
+              "no_cost",
+              "zero_price",
+              "below_cost",
+              "below_target",
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reaches the target markup, rounded up; null when met or no target",
+            "title": "Suggested Price"
+          }
+        },
+        "required": [
+          "price",
+          "status",
+          "margin_percent",
+          "markup_percent",
+          "suggested_price",
+          "price_list"
+        ],
+        "title": "StockItemListMarginOut",
+        "type": "object"
+      },
       "StockItemListOut": {
         "properties": {
           "active": {
@@ -30812,6 +31112,104 @@
           "units"
         ],
         "title": "StockItemListOut",
+        "type": "object"
+      },
+      "StockItemMarginOut": {
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The higher of the two: judges the prices",
+            "title": "Cost"
+          },
+          "highest_cost_on_hand": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dearest usable batch",
+            "title": "Highest Cost On Hand"
+          },
+          "latest_cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last purchase with a cost",
+            "title": "Latest Cost"
+          },
+          "latest_cost_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Cost On"
+          },
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/StockItemListMarginOut"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "on_hand": {
+            "description": "Usable base units in every store",
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "target_markup_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Markup Percent"
+          }
+        },
+        "required": [
+          "on_hand",
+          "latest_cost",
+          "latest_cost_on",
+          "highest_cost_on_hand",
+          "cost",
+          "lists",
+          "target_markup_percent"
+        ],
+        "title": "StockItemMarginOut",
         "type": "object"
       },
       "StockItemOut": {
@@ -31133,6 +31531,358 @@
           }
         },
         "title": "StockItemPatch",
+        "type": "object"
+      },
+      "StockMarginCountsOut": {
+        "properties": {
+          "below_cost": {
+            "title": "Below Cost",
+            "type": "integer"
+          },
+          "below_target": {
+            "title": "Below Target",
+            "type": "integer"
+          },
+          "no_cost": {
+            "title": "No Cost",
+            "type": "integer"
+          },
+          "no_price": {
+            "title": "No Price",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "zero_price": {
+            "title": "Zero Price",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "no_price",
+          "no_cost",
+          "zero_price",
+          "below_cost",
+          "below_target",
+          "ok"
+        ],
+        "title": "StockMarginCountsOut",
+        "type": "object"
+      },
+      "StockMarginOut": {
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "below_cost_lists": {
+            "description": "Every active list that sells it below cost, whichever list is shown",
+            "items": {
+              "$ref": "#/components/schemas/PharmacyNameOut"
+            },
+            "title": "Below Cost Lists",
+            "type": "array"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The higher of the two: judges the prices",
+            "title": "Cost"
+          },
+          "highest_cost_on_hand": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dearest usable batch",
+            "title": "Highest Cost On Hand"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "latest_cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2.5000"
+                ],
+                "pattern": "^[0-9]+\\.[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last purchase with a cost",
+            "title": "Latest Cost"
+          },
+          "latest_cost_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Cost On"
+          },
+          "margin_percent": {
+            "anyOf": [
+              {
+                "examples": [
+                  "20.0"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profit as % of the price",
+            "title": "Margin Percent"
+          },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "examples": [
+                  "20.0"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profit as % of the cost",
+            "title": "Markup Percent"
+          },
+          "on_hand": {
+            "description": "Usable base units in every store",
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "service_code": {
+            "title": "Service Code",
+            "type": "string"
+          },
+          "service_id": {
+            "title": "Service Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "no_price",
+              "no_cost",
+              "zero_price",
+              "below_cost",
+              "below_target",
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reaches the target markup, rounded up; null when met or no target",
+            "title": "Suggested Price"
+          }
+        },
+        "required": [
+          "price",
+          "status",
+          "margin_percent",
+          "markup_percent",
+          "suggested_price",
+          "on_hand",
+          "latest_cost",
+          "latest_cost_on",
+          "highest_cost_on_hand",
+          "cost",
+          "item_id",
+          "item_name",
+          "item_name_ar",
+          "service_id",
+          "service_code",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "below_cost_lists"
+        ],
+        "title": "StockMarginOut",
+        "type": "object"
+      },
+      "StockMarginPageOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/StockMarginCountsOut",
+            "description": "Items by status, before that filter"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockMarginOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "price_list": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockPriceListOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: no list has prices yet"
+          },
+          "price_lists": {
+            "description": "Active lists with prices",
+            "items": {
+              "$ref": "#/components/schemas/StockPriceListOut"
+            },
+            "title": "Price Lists",
+            "type": "array"
+          },
+          "suggested_price_step": {
+            "examples": [
+              "150.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Suggested Price Step",
+            "type": "string"
+          },
+          "target_markup_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Markup Percent"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size",
+          "price_list",
+          "price_lists",
+          "counts",
+          "target_markup_percent",
+          "suggested_price_step"
+        ],
+        "title": "StockMarginPageOut",
+        "type": "object"
+      },
+      "StockPriceListOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "The version in effect these prices come from",
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name_ar",
+          "name_en",
+          "version_id"
+        ],
+        "title": "StockPriceListOut",
         "type": "object"
       },
       "StockServiceOptionOut": {
@@ -38450,6 +39200,104 @@
           }
         ],
         "summary": "Create a new version (dated or now) with prices changed by a percentage",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/price-lists/{price_list_id}/reviewed-prices": {
+      "post": {
+        "description": "Every other price is copied; no existing version changes. 409 PRICE_BASE_CHANGED when seen_version_id is no longer in effect, PRICE_VERSION_START_REQUIRED, REASON_REQUIRED (start_now), PRICE_VERSION_BACKDATED, PRICE_VERSION_DATE_TAKEN, INVALID_PRICE, INVALID_AMOUNT, SERVICE_UNKNOWN, PRICE_LIST_INACTIVE.",
+        "operationId": "catalog_apply_reviewed_prices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "price_list_id",
+            "required": true,
+            "schema": {
+              "title": "Price List Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewedPricesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create one new version (dated or now) from prices a person reviewed",
         "tags": [
           "catalog"
         ]
@@ -62508,6 +63356,94 @@
         ]
       }
     },
+    "/api/pharmacy/items/{item_id}/margin": {
+      "get": {
+        "description": "Needs pharmacy.view and catalog.view_prices.",
+        "operationId": "pharmacy_get_item_margin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockItemMarginOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "One item's cost against its price on every active list",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
     "/api/pharmacy/items/{item_id}/stock-card": {
       "get": {
         "operationId": "pharmacy_get_stock_card",
@@ -62809,6 +63745,165 @@
           }
         ],
         "summary": "Rename a pack unit or change its barcode and flags (the factor stays)",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/margins": {
+      "get": {
+        "description": "Needs pharmacy.view and catalog.view_prices. Default list: the cash one.",
+        "operationId": "pharmacy_list_margins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price List Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "no_price",
+                    "no_cost",
+                    "zero_price",
+                    "below_cost",
+                    "below_target",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockMarginPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Items' cost against their price on one list, the least profitable first",
         "tags": [
           "pharmacy"
         ]
@@ -63620,6 +64715,98 @@
           }
         ],
         "summary": "Post a draft receipt: its batches enter the store",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/receipts/{receipt_id}/price-warnings": {
+      "get": {
+        "description": "Needs pharmacy.view and catalog.view_prices.",
+        "operationId": "pharmacy_list_receipt_price_warnings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "title": "Receipt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptPriceWarningOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Receipt lines that cost more than a list sells for (never blocks posting)",
         "tags": [
           "pharmacy"
         ]
@@ -68170,6 +69357,333 @@
           }
         ],
         "summary": "Today at a glance for the manager: collection, pending transfers, queue, alerts",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/gross_margin": {
+      "get": {
+        "operationId": "reports_get_gross_margin",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Gross margin of drugs and supplies",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/gross_margin/export": {
+      "get": {
+        "operationId": "reports_export_gross_margin",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "ar",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Gross margin of drugs and supplies as an Excel workbook (.xlsx attachment)",
         "tags": [
           "reports"
         ]

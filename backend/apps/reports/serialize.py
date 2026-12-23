@@ -120,6 +120,7 @@ def report_json(spec: ReportSpec, report: Report) -> dict[str, Any]:
         ],
         "departments": [_option(o) for o in report.departments],
         "users": [_option(o) for o in report.users],
+        "notes": [labels.name(f"note.{key}") for key in report.notes],
         "max_rows": MAX_ROWS,
         "generated_at": report.generated_at,
     }
