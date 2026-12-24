@@ -26,6 +26,8 @@ views of the same thing and reports where they differ (``domain.integrity``):
   account, and every receipt posted since the accounts started made its debt (ADR 0036).
 * ``vouchers``: every paid or reversed voucher moved its amount on the money account it was paid
   from (or came back to), and per category EXPENSE equals the vouchers that stand (ADR 0036).
+* ``refunds``: every paid refund, by drawer or bank, is what the ledger posted for it, and a
+  transfer the bank returned nets to nothing (ADR 0038).
 * ``search_locale``: the database's locale lets ``pg_trgm`` see Arabic letters, so Arabic
   spelling variants score above the duplicate threshold (``apps.patients.search_locale``;
   under a ``C`` locale fuzzy search and duplicate warnings silently find nothing).
@@ -69,6 +71,9 @@ from apps.payments.models import (
     MoneyOutKind,
     MoneyRoute,
     Payment,
+    Refund,
+    RefundMethod,
+    RefundStatus,
     Shift,
     ShiftStatus,
     Verification,
@@ -388,6 +393,41 @@ def check_vouchers() -> CheckResult:
     return result
 
 
+def check_refunds() -> CheckResult:
+    """Every refund's money, by drawer or bank, is what the ledger posted for it; a transfer the
+    bank returned nets to nothing (ADR 0038)."""
+    result = CheckResult("refunds")
+    paid = Refund.objects.filter(status=RefundStatus.PAID)
+    result.checked = paid.count()
+    moved: dict[Any, Decimal] = {
+        (pk, "CASH"): -amount
+        for pk, amount in paid.filter(method=RefundMethod.CASH).values_list("pk", "amount")
+    }
+    for source_id, total in (
+        MoneyOut.objects.filter(kind=MoneyOutKind.REFUND)
+        .order_by()
+        .values("source_id")
+        .annotate(t=Sum("amount"))
+        .values_list("source_id", "t")
+    ):
+        moved[(source_id, "BANK")] = -total
+    posted: dict[Any, Decimal] = {
+        (source_id, code): (d or ZERO) - (c or ZERO)
+        for source_id, code, d, c in JournalLine.objects.filter(
+            entry__source_type__in=[SourceType.REFUND, SourceType.REFUND_REVERSAL]
+        )
+        .exclude(account__code="PATIENT_CREDIT")
+        .order_by()
+        .values("entry__source_id", "account__code")
+        .annotate(d=Sum("debit"), c=Sum("credit"))
+        .values_list("entry__source_id", "account__code", "d", "c")
+    }
+    for m in compare_amounts(moved, posted):
+        refund_id, code = m.key
+        result.add(f"refund {refund_id}: paid {m.expected} on {code}, the ledger {m.actual}")
+    return result
+
+
 CHECKS: dict[str, Callable[[], CheckResult]] = {
     "ledger_balanced": check_ledger_balanced,
     "invoice_positions": check_invoice_positions,
@@ -399,6 +439,7 @@ CHECKS: dict[str, Callable[[], CheckResult]] = {
     "doctor_payables": check_doctor_payables,
     "supplier_accounts": check_supplier_accounts,
     "vouchers": check_vouchers,
+    "refunds": check_refunds,
     "search_locale": check_search_locale,
 }
 

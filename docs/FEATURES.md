@@ -115,13 +115,14 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 6.4 | Pending transfers never count as confirmed collection; separate report with age in days | V1 |
 | 6.5 | Payment allocation: one payment across several invoices, several payments on one invoice, unallocated remainder to patient balance | V1 |
 | 6.6 | Partial payment allowed only if center policy permits; otherwise lines stay unpaid and do not reach work lists | V1 |
-| 6.7 | Refund document: opened only from a cancelled paid line or credit note, supervisor approval, paid from the current shift | V1 |
+| 6.7 | Refund document: opened only from a cancelled paid line or credit note, supervisor approval, paid in cash from the current shift or by bank transfer (6.14) | V1 |
 | 6.8 | Rejected transfer after shift close: reversal entry in the current shift, invoice returns to outstanding, alert to manager | V1 |
 | 6.9 | Receipt printing (thermal and A4) with QR of receipt number for verification | V1 |
 | 6.10 | Bank statement import (Excel/CSV) with auto-matching of references to pending transfers: columns mapped per bank, graded matches a person confirms, transfers the statement lacks and deposits nobody claimed (ADR 0034) | P2 |
 | 6.11 | Direct bank API confirmation | Later (no public API verified) |
 | 6.12 | Confirmed money before performing: a policy lists the service kinds that do not start, or leave the pharmacy, on a transfer nobody confirmed; the desks say why the line waits, confirming releases it, perform-first is the only exception (ADR 0033) | V1 |
 | 6.13 | Expenses and payment vouchers: categories, payee, reason and document; requested, approved, paid from an open drawer, the safe or the bank; supplier payments and approved doctor statements are paid the same way; reversed, never edited; drawer payouts enter expected cash and the shift report (ADR 0036) | V1 |
+| 6.14 | Refund by bank transfer: the same document and approval as 6.7, sent to an account named in the request, with a warning when it is not the payer's; one person sends it and records the bank and a unique reference; never touches a drawer; a returned transfer is reversed with a reason; printed receipt for cash and transfer (ADR 0038) | V1 |
 
 ## 7. Shifts and cash control
 
@@ -264,7 +265,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | Receptionist | Register, find, merge-flag patients; create visits; book appointments (if V1?); print tokens |
 | Doctor | See summary and alerts; write note; order tests, procedures, drugs; see statuses and results; refer |
 | Cashier | Build invoice from orders; apply coverage; collect cash and transfers; allocate; print receipt; open and close shift |
-| Cashier supervisor / accountant | Confirm transfers; approve refunds, discounts above limit, credit notes; review shifts; run claims |
+| Cashier supervisor / accountant | Confirm transfers; approve refunds and send them by bank transfer; discounts above limit, credit notes; review shifts; run claims |
 | Pharmacist | Dispense from paid prescriptions; receive goods; adjust and count stock; walk-in sales |
 | Lab technician | Receive samples; enter results |
 | Lab supervisor | Approve and amend results |

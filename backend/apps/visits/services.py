@@ -1933,16 +1933,22 @@ def timeline(visit: Visit, *, include_financial: bool = True) -> list[TimelineEv
                     {"number": cn.number, "patient_total": str(cn.patient_total)},
                 )
             )
-        for refund in Refund.objects.filter(
-            Q(credit_note__invoice__visit=visit) | Q(service_line__visit=visit)
-        ).distinct():
+        for refund in (
+            Refund.objects.select_related("reversal")
+            .filter(Q(credit_note__invoice__visit=visit) | Q(service_line__visit=visit))
+            .distinct()
+        ):
             events.append(
                 TimelineEvent(
                     refund.requested_at,
                     "refund",
                     refund.pk,
                     refund.requested_by_id,
-                    {"amount": str(refund.amount), "status": refund.status},
+                    {
+                        "amount": str(refund.amount),
+                        "status": "returned" if hasattr(refund, "reversal") else refund.status,
+                        "method": refund.method,
+                    },
                 )
             )
     admission = Admission.objects.filter(visit=visit).first()

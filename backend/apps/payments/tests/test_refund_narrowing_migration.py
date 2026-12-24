@@ -20,7 +20,7 @@ migration = importlib.import_module("apps.payments.migrations.0005_refund_cash_f
 def _drop_new_constraints() -> None:
     """Let old-shaped rows in, as they could exist before the migration (rolled back after)."""
     with connection.cursor() as cursor:
-        for name in ("payments_refund_from_credit_note", "payments_refund_cash_only"):
+        for name in ("payments_refund_from_credit_note", "payments_refund_bank_in_money"):
             cursor.execute(f"ALTER TABLE payments_refund DROP CONSTRAINT {name}")
         cursor.execute("ALTER TABLE payments_refund DROP CONSTRAINT payments_refund_method_valid")
 

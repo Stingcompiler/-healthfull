@@ -39,6 +39,8 @@ APPEND_ONLY = {
     ("payments", "Allocation"),
     ("payments", "BankMatch"),
     ("payments", "MoneyOut"),
+    ("payments", "RefundRecipient"),
+    ("payments", "RefundReversal"),
     ("payables", "SupplierAccountsStart"),
     ("payables", "VoucherReversal"),
     ("payables", "VoucherBill"),
@@ -140,6 +142,11 @@ PROTECTION_TRIGGERS = [
     ("payables_supplierentry", "entry_guard"),
     ("payables_suppliermatch", "append_only"),
     ("payables_suppliermatch", "match_within_open"),
+    # ... a refund by transfer has its own money, and is returned once (ADR 0038)
+    ("payments_refund", "refund_money"),
+    ("payments_refundrecipient", "append_only"),
+    ("payments_refundreversal", "append_only"),
+    ("payments_refundreversal", "refund_reversal_money"),
     # ... stock leaves only for paid or authorized, still billed units (invariants 1 and 5)
     ("pharmacy_dispenseline", "dispense_line_eligible"),
     # ... frozen prices keep their version (invariant 6) ...
@@ -151,6 +158,8 @@ PROTECTION_TRIGGERS = [
     ("payments_allocation", "truncate_guard"),
     ("payments_bankmatch", "truncate_guard"),
     ("payments_moneyout", "truncate_guard"),
+    ("payments_refundrecipient", "truncate_guard"),
+    ("payments_refundreversal", "truncate_guard"),
     ("payables_supplierentry", "truncate_guard"),
     ("ledger_journalline", "truncate_guard"),
     ("pharmacy_stockmove", "truncate_guard"),
@@ -216,6 +225,7 @@ ADMIN_EXEMPT = {
     "core.LoginThrottle",
     "payments.BankDeposit",
     "payments.BankStatementRow",
+    "payments.RefundRecipient",  # a stranger's name and account (ADR 0038)
 }
 
 

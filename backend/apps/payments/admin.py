@@ -13,6 +13,7 @@ from apps.payments.models import (
     MoneyOut,
     Payment,
     Refund,
+    RefundReversal,
     Shift,
     ShiftReview,
     Till,
@@ -87,6 +88,12 @@ class RefundAdmin(ReadOnlyAdmin[Refund]):
     list_display = ("number", "patient", "amount", "method", "status", "requested_at", "paid_at")
     list_filter = ("status", "method")
     search_fields = ("number", "patient__file_no")
+
+
+@admin.register(RefundReversal)
+class RefundReversalAdmin(ReadOnlyAdmin[RefundReversal]):
+    list_display = ("refund", "reason", "approved_by", "approved_at")
+    search_fields = ("refund__number",)
 
 
 @admin.register(MoneyOut)

@@ -3,6 +3,8 @@
 ``cashier_screens``: the cashier queues and shift screens with data in them, for the
 responsive matrix (see its summary).
 
+``refund_transfer_screens``: refunds by bank transfer in every state.
+
 ``cashier_payer``: a payer that pays 70% of the cash price of every line, so a 10,000 service
 (``PRC-ECG``) splits exactly 7,000 payer / 3,000 patient, the split the cashier specs check.
 The seeded payers price from discounted lists (``AMAN`` = cash x 0.90), so none of them gives
@@ -32,8 +34,8 @@ from apps.catalog.models import (
 )
 from apps.core.e2e.fixtures import Json, Params, fixture, run_nested
 from apps.core.models import Role, User, UserRole
+from apps.payments import refund_transfers, statements
 from apps.payments import services as payments
-from apps.payments import statements
 from apps.payments.models import (
     Bank,
     BankStatement,
@@ -41,6 +43,7 @@ from apps.payments.models import (
     HandoverDestination,
     Payment,
     Refund,
+    RefundMethod,
     RefundStatus,
     Shift,
     ShiftStatus,
@@ -297,3 +300,91 @@ def bank_statement_screens(p: Params) -> Json:
             actor=actor,
         )
     return {"bank": bank.code}
+
+
+@fixture(
+    "refund_requested",
+    summary=(
+        "The first line of a paid `invoice` (id) credited by the cashier and approved by the "
+        "supervisor, with the cash refund it opens requested by the cashier. Returns the refund id."
+    ),
+    params=("invoice",),
+)
+def refund_requested(p: Params) -> Json:
+    cashier = p.actor("cashier")
+    inv = p.invoice()
+    note = billing.create_credit_note(
+        inv, [(_first_line(inv), 1)], actor=cashier, reason="SERVICE_CANCELLED"
+    )
+    outcome = billing.approve_credit_note(
+        note, actor=p.user("approver", "cashsup"), open_refund=True, refund_requested_by=cashier
+    )
+    if outcome.refund is None:  # pragma: no cover - the invoice is paid
+        raise DomainError("REFUND_SOURCE_INVALID", "The invoice was not paid")
+    return {"refund": outcome.refund.pk}
+
+
+#: The longest texts the refund screens must fit on a phone.
+REFUND_TO = refund_transfers.To(
+    "عبدالرحمن محمد عثمان إبراهيم عبدالقادر البشير",
+    "Bank of Khartoum, Omdurman Libya Market branch",
+    "SD21 0400 0000 1234 5678 9012",
+    "حساب شقيق المريض الأكبر لأن المريض لا يملك حساباً بنكياً، and he brought his identity card",
+)
+
+
+@fixture(
+    "refund_transfer_screens",
+    summary=(
+        "Refunds by bank transfer with long names, one in each state: requested, approved, being "
+        "sent, paid, and returned by the bank. Built once (idempotent). Returns the ids by state."
+    ),
+    params=(),
+)
+def refund_transfer_screens(p: Params) -> Json:
+    requester = p.actor(SCREENS_ACTOR)
+    supervisor, accountant = p.user("approver", "cashsup"), p.user("sender", "accountant")
+    # Workers resolve their routes at the same time: one builds, the others read.
+    list(User.objects.select_for_update().filter(pk=requester.pk).values_list("pk", flat=True))
+    steps = ("requested", "approved", "sending", "paid", "returned")
+    made = Refund.objects.filter(
+        requested_by=requester, method=RefundMethod.BANK_TRANSFER, reason_note__in=steps
+    )
+    ids = dict(made.values_list("reason_note", "pk"))
+    for step in steps:
+        if step in ids:
+            continue
+        reached = steps.index(step)
+        inv = _paid_invoice(requester.username)
+        note = billing.create_credit_note(
+            inv, [(_first_line(inv), 1)], actor=requester, reason="SERVICE_CANCELLED"
+        )
+        billing.approve_credit_note(note, actor=accountant, open_refund=False)
+        refund = refund_transfers.request_transfer(
+            inv.patient,
+            payments.refund_source_available(note),
+            credit_note=note,
+            to=REFUND_TO,
+            actor=requester,
+            reason="SERVICE_CANCELLED",
+            note=step,
+        )
+        if reached >= 1:
+            payments.approve_refund(refund, actor=supervisor)
+        if reached >= 2:
+            refund_transfers.start_sending(refund.pk, actor=accountant)
+        if reached >= 3:
+            refund_transfers.complete_sending(
+                refund.pk,
+                bank=Bank.objects.get(code="BOK"),
+                reference=f"FT26SCREEN-00012345678901-{refund.pk}",
+                actor=accountant,
+            )
+        if reached >= 4:
+            refund_transfers.reverse_transfer(
+                refund.pk,
+                reason="The bank returned it: رقم الحساب لا يطابق اسم صاحب الحساب المسجل لديهم",
+                actor=supervisor,
+            )
+        ids[step] = refund.pk
+    return ids

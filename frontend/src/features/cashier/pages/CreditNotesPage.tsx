@@ -76,7 +76,7 @@ export function CreditNotesPage() {
           setApproving(cn);
         },
       });
-    const openRefund = cn.refunds.some((r) => r.status === "requested" || r.status === "approved");
+    const openRefund = cn.refunds.some((r) => ["requested", "approved", "sending"].includes(r.status));
     if (canRefund && cn.status === "approved" && isPositiveAmount(cn.refundable) && !openRefund)
       out.push({
         label: t("refunds.request"),

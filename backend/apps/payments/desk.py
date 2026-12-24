@@ -16,7 +16,7 @@ from typing import Any
 from apps.billing.models import CreditNote
 from apps.core.models import User
 from apps.patients.models import Patient
-from apps.payments import queries
+from apps.payments import queries, refund_transfers
 from apps.payments import services as pay
 from apps.payments.approvals import ApproverLogin, resolve_approver
 from apps.payments.models import Bank, CashHandover, Payment, Refund, Shift, Till
@@ -177,30 +177,73 @@ def request_refund(
     amount: Decimal,
     reason: str,
     note: str,
+    to: refund_transfers.To | None = None,
 ) -> dict[str, Any]:
-    """Open a refund request from credit a credit note created (FEATURES 6.7)."""
+    """Open a refund request from credit a credit note created (FEATURES 6.7): in cash, or by
+    bank transfer ``to`` an account (6.14)."""
     cn = CreditNote.objects.get(pk=credit_note_id)
     patient = Patient.objects.get(pk=patient_id if patient_id is not None else cn.patient_id)
-    refund = pay.request_refund(
-        patient, amount, credit_note=cn, actor=actor, reason=reason, note=note
-    )
-    return queries.refund_detail(refund.pk)
+    if to is None:
+        refund = pay.request_refund(
+            patient, amount, credit_note=cn, actor=actor, reason=reason, note=note
+        )
+    else:
+        refund = refund_transfers.request_transfer(
+            patient, amount, credit_note=cn, to=to, actor=actor, reason=reason, note=note
+        )
+    return queries.refund_detail(refund.pk, viewer=actor)
 
 
 def approve_refund(refund_id: int, *, actor: User, note: str) -> dict[str, Any]:
     pay.approve_refund(Refund.objects.get(pk=refund_id), actor=actor, note=note)
-    return queries.refund_detail(refund_id)
+    return queries.refund_detail(refund_id, viewer=actor)
 
 
 def reject_refund(refund_id: int, *, actor: User, note: str) -> dict[str, Any]:
     pay.reject_refund(Refund.objects.get(pk=refund_id), actor=actor, note=note)
-    return queries.refund_detail(refund_id)
+    return queries.refund_detail(refund_id, viewer=actor)
 
 
 def pay_refund(refund_id: int, *, actor: User) -> dict[str, Any]:
     """Pay an approved refund in cash from the actor's open shift."""
     pay.pay_refund(Refund.objects.get(pk=refund_id), actor=actor)
-    return queries.refund_detail(refund_id)
+    return queries.refund_detail(refund_id, viewer=actor)
+
+
+def change_refund_method(
+    refund_id: int, *, actor: User, to: refund_transfers.To | None
+) -> dict[str, Any]:
+    """Replace a refund not paid yet by one paid the other way; returns the new request."""
+    new = refund_transfers.change_method(refund_id, to=to, actor=actor)
+    return queries.refund_detail(new.pk, viewer=actor)
+
+
+def start_refund_transfer(refund_id: int, *, actor: User) -> dict[str, Any]:
+    refund_transfers.start_sending(refund_id, actor=actor)
+    return queries.refund_detail(refund_id, viewer=actor)
+
+
+def complete_refund_transfer(
+    refund_id: int, *, actor: User, bank: str, reference: str, transfer_date: date | None
+) -> dict[str, Any]:
+    refund_transfers.complete_sending(
+        refund_id,
+        bank=_bank(bank),
+        reference=reference,
+        transfer_date=transfer_date,
+        actor=actor,
+    )
+    return queries.refund_detail(refund_id, viewer=actor)
+
+
+def release_refund_transfer(refund_id: int, *, actor: User, note: str) -> dict[str, Any]:
+    refund_transfers.release_sending(refund_id, note=note, actor=actor)
+    return queries.refund_detail(refund_id, viewer=actor)
+
+
+def reverse_refund_transfer(refund_id: int, *, actor: User, note: str) -> dict[str, Any]:
+    refund_transfers.reverse_transfer(refund_id, reason=note, actor=actor)
+    return queries.refund_detail(refund_id, viewer=actor)
 
 
 # --- handovers -------------------------------------------------------------------------------

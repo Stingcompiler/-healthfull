@@ -3,9 +3,9 @@
 Hypothesis draws a list of actions (uniformly) with a seed each: order, invoice (with an
 insurance split) and pay; deposit cash or a transfer; spend credit; confirm or reject a
 transfer (also after its shift closed); perform, authorize or cancel a line; credit one unit;
-approve or pay a refund; dispense (in parts, closing a remainder); hand cash over (to the
-safe, the bank, a supervisor or the next shift) and receive or cancel it; merge the two
-patients' files; close the shift and open the next; switch the partial-payment policy. A
+approve, pay, send, change or return a refund; dispense (in parts, closing a remainder); hand
+cash over (to the safe, the bank, a supervisor or the next shift) and receive or cancel it; merge
+the two patients' files; close the shift and open the next; switch the partial-payment policy. A
 refused call (``DomainError``) must leave nothing behind; a database error (trigger or
 constraint) fails the test. After every action:
 
@@ -37,7 +37,7 @@ from typing import Any
 
 import pytest
 from django.db import connection, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -48,6 +48,7 @@ from apps.core.tests import builders as b
 from apps.ledger import services as ledger
 from apps.orders import services as orders
 from apps.orders.models import ServiceLine
+from apps.payments import refund_transfers as rt
 from apps.payments import services as pay
 from apps.payments.models import Allocation, Bank, CashHandover, Payment, Refund, Shift
 from apps.payments.tests import fin
@@ -239,7 +240,10 @@ class Engine:
 
     def refund(self, r: random.Random) -> None:
         open_refunds = list(
-            Refund.objects.filter(status__in=["requested", "approved"]).order_by("id")
+            Refund.objects.filter(
+                Q(status__in=["requested", "approved", "sending"])
+                | Q(method="bank_transfer", status="paid", reversal=None)
+            ).order_by("id")
         )
         if not open_refunds:
             return
@@ -247,8 +251,33 @@ class Engine:
         if refund.status == "requested":
             approver = r.choice([self.supervisor, self.accountant])  # never the requester
             self._try("approve_refund", lambda: pay.approve_refund(refund, actor=approver))
-        else:
+        elif refund.status == "paid":
+            self._try(
+                "reverse_refund",
+                lambda: rt.reverse_transfer(refund.pk, reason="back", actor=self.supervisor),
+            )
+        elif r.random() < 0.3:
+            to = None if refund.method != "cash" else rt.To("Any Name", "Any Bank", "1234", "x")
+            self._try(
+                "change_method", lambda: rt.change_method(refund.pk, to=to, actor=self.cashier)
+            )
+        elif refund.method == "cash":
             self._try("pay_refund", lambda: pay.pay_refund(refund, actor=self.cashier))
+        elif refund.status == "approved":
+            self._try("start_sending", lambda: rt.start_sending(refund.pk, actor=self.accountant))
+        elif r.random() < 0.3:
+            self._try(
+                "release_sending",
+                lambda: rt.release_sending(refund.pk, note="no", actor=self.accountant),
+            )
+        else:
+            bank = Bank.objects.get(code="BOK")
+            self._try(
+                "complete_sending",
+                lambda: rt.complete_sending(
+                    refund.pk, bank=bank, reference=f"OUT{next(_refs)}", actor=self.accountant
+                ),
+            )
 
     def dispense(self, r: random.Random) -> None:
         lines = [ln for ln in ps.dispense_worklist() if ln.remaining > 0]  # type: ignore[attr-defined]
@@ -337,9 +366,9 @@ class Engine:
             allocated = Allocation.objects.filter(payment__patient=patient).aggregate(
                 s=Sum("amount")
             )["s"] or D(0)
-            refunded = Refund.objects.filter(patient=patient, status="paid").aggregate(
-                s=Sum("amount")
-            )["s"] or D(0)
+            refunded = Refund.objects.filter(
+                patient=patient, status="paid", reversal=None
+            ).aggregate(s=Sum("amount"))["s"] or D(0)
             assert pay.credit_balance(patient) == paid - allocated - refunded
         lines = ServiceLine.objects.in_bulk()
         for inv in Invoice.objects.filter(status="approved"):

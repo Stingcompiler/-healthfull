@@ -42,8 +42,10 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   batch is never suggested, dispensed or transferred to a dispensing store, and the database
   refuses it. Temperature readings per store with limits; an excursion proposes holding the
   affected cold items.
-- [ ] **G8 Refund by bank transfer.** Supersedes ADR 0024's cash-only rule: still from a credit note
+- [x] **G8 Refund by bank transfer** (ADR 0038). Supersedes ADR 0024's cash-only rule: still from a credit note
   only, with approval; bank and unique reference recorded; posted to BANK, never to drawer cash.
+  The request names the recipient, with a warning when it is not the payer; one person at a time
+  sends it; a transfer the bank returned is reversed today with a reason.
 
 Not built, on purpose: tax and electronic invoicing. Published reports oblige only dealings with
 government; none mentions clinics or sales to patients, and no technical specification was found.

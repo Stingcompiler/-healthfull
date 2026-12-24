@@ -472,8 +472,24 @@ def _released(cn: CreditNote) -> Decimal:
     return -(total or ZERO)
 
 
+def _refund_ref(refund: Any) -> dict[str, Any]:
+    return {
+        "id": refund.pk,
+        "number": refund.number,
+        "status": refund.status,
+        "method": refund.method,
+        "returned": hasattr(refund, "reversal"),
+        "amount": _m(refund.amount),
+    }
+
+
 def credit_note_json(cn: CreditNote) -> dict[str, Any]:
-    refunds = list(_payment_models().Refund.objects.filter(credit_note=cn).order_by("id"))
+    refunds = list(
+        _payment_models()
+        .Refund.objects.select_related("reversal")
+        .filter(credit_note=cn)
+        .order_by("id")
+    )
     released = _released(cn)
     return {
         "id": cn.pk,
@@ -509,10 +525,7 @@ def credit_note_json(cn: CreditNote) -> dict[str, Any]:
             }
             for cl in cn.lines.select_related("invoice_line__service").order_by("line_no")
         ],
-        "refunds": [
-            {"id": r.pk, "number": r.number, "status": r.status, "amount": _m(r.amount)}
-            for r in refunds
-        ],
+        "refunds": [_refund_ref(r) for r in refunds],
     }
 
 
@@ -559,16 +572,7 @@ def credit_outcome_json(outcome: billing.CreditOutcome) -> dict[str, Any]:
     return {
         "credit_note": credit_note_detail(outcome.credit_note.pk),
         "deallocated": _m(outcome.deallocated),
-        "refund": (
-            {
-                "id": refund.pk,
-                "number": refund.number,
-                "status": refund.status,
-                "amount": _m(refund.amount),
-            }
-            if refund is not None
-            else None
-        ),
+        "refund": (_refund_ref(refund) if refund is not None else None),
         "replacement_line_ids": [ln.pk for ln in outcome.replacements],
     }
 

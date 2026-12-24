@@ -7,7 +7,7 @@ balanced), ``invoice_positions`` (AR_PATIENT per invoice = its document position
 ``payer_receivables`` (AR_PAYER per payer = claims documents), ``shift_cash`` (CASH per shift =
 expected cash, zero once closed), ``doctor_payables`` (DOCTOR_PAYABLE per doctor = approved
 statements less payouts), ``supplier_accounts`` (SUPPLIER_PAYABLE per supplier = its account,
-receipts have their debts), ``vouchers`` (paid vouchers have their money and posting),
+receipts have their debts), ``vouchers`` and ``refunds`` (what was paid has its money and posting),
 ``stock`` (never negative, balances = sum of moves) and ``allocations`` (no orphan
 allocations). Exit status 0 when everything matches, 1 otherwise.
 Runs in one read-only snapshot; safe while the application is in use, as the app role.

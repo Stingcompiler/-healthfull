@@ -318,7 +318,8 @@ def later_allocation_limit(
 
 
 def spendable_credit(credit_balance: Decimal, pending_unallocated: Iterable[Decimal]) -> Decimal:
-    """Patient credit that may be spent or refunded: the balance less pending money."""
+    """Patient credit that may be spent or refunded: the balance less pending money. The caller
+    gives the balance without what a refund being sent has already promised (ADR 0038)."""
     balance = require_money(credit_balance, "credit_balance")
     pending = sum((require_non_negative(p, "pending") for p in pending_unallocated), ZERO)
     return max(balance - pending, ZERO)
@@ -340,7 +341,7 @@ def refund_source_available(deallocated: Iterable[Decimal], refunds: Iterable[De
     """Credit a credit note created (its de-allocation rows, negative) less live refunds of it.
 
     ``deallocated`` are the signed de-allocation amounts the note wrote; ``refunds`` the
-    amounts of its refunds that are not rejected.
+    amounts of its refunds that are neither rejected nor returned by the bank.
     """
     created = -sum((require_money(a, "deallocation") for a in deallocated), ZERO)
     used = sum((require_positive(r, "refund") for r in refunds), ZERO)
@@ -353,7 +354,7 @@ def validate_refund(
     """A refund is limited by the credit its credit note created and by spendable credit.
 
     It needs a supervisor's :class:`~domain.audit.Approval` (invariant 4); the service checks
-    the permission and pays it in cash from the current shift.
+    the permission and pays it in cash or by bank transfer.
     """
     if not isinstance(approval, Approval):
         raise TypeError("validate_refund() needs an Approval")

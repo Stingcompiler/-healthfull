@@ -465,7 +465,8 @@
       "online_booking_requested": "طلب حجز جديد عبر الإنترنت بانتظار التأكيد",
       "online_booking_cancelled_by_patient": "ألغى صاحب الحجز حجزاً تم عبر الإنترنت",
       "other": "إشعار جديد",
-      "voucher_waiting": "سند الصرف {{number, bidi}} ينتظر الاعتماد"
+      "voucher_waiting": "سند الصرف {{number, bidi}} ينتظر الاعتماد",
+      "refund_to_send": "الاسترداد {{number, bidi}} معتمد وينتظر التحويل البنكي"
     }
   }
 }

@@ -326,6 +326,8 @@ class RefundRefOut(Schema):
     id: int
     number: str
     status: str
+    method: str
+    returned: bool = Field(..., description="Its bank transfer came back")
     amount: MoneyStr
 
 

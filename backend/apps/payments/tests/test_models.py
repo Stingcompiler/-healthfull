@@ -219,8 +219,8 @@ def test_refund_needs_a_credit_note_and_a_reason() -> None:
             )
 
 
-def test_refund_is_paid_in_cash_only_raw_sql_too() -> None:
-    """The service pays refunds in cash from a shift; the schema allows nothing else (ADR 0024)."""
+def test_a_refund_never_carries_a_bank_itself_raw_sql_too() -> None:
+    """Cash or bank transfer only, and the bank and reference stand in its money (ADR 0038)."""
     inv = b.approved_invoice()
     cn = b.draft_credit_note(inv)
     bank = b.bank("RFB")
@@ -243,9 +243,10 @@ def test_refund_is_paid_in_cash_only_raw_sql_too() -> None:
         ]
 
     with b.as_app_role():
-        b.sql_rejects(insert, params("bank_transfer", bank.pk, "TRX-1"), "payments_refund")
-        b.sql_rejects(insert, params("cash", bank.pk, ""), "payments_refund_cash_only")
-        b.sql_rejects(insert, params("cash", None, "TRX-1"), "payments_refund_cash_only")
+        b.sql_rejects(insert, params("card", None, ""), "payments_refund_method_valid")
+        for method in ("cash", "bank_transfer"):
+            b.sql_rejects(insert, params(method, bank.pk, ""), "payments_refund_bank_in_money")
+            b.sql_rejects(insert, params(method, None, "TRX-1"), "payments_refund_bank_in_money")
         b.sql(insert, params("cash", None, ""))
     assert Refund.objects.filter(credit_note=cn, method="cash").count() == 1
 

@@ -29,6 +29,7 @@ import { DepartmentChart } from "../components/DepartmentChart";
 const ALERT_KEYS = [
   "awaiting_confirmation",
   "stale_transfers",
+  "refunds_to_send",
   "unreviewed_variances",
   "paid_not_performed",
   "requested_not_invoiced",

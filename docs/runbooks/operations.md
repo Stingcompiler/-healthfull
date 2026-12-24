@@ -186,6 +186,7 @@ anything, and the app role may run it during opening hours) and checks:
 | `doctor_payables` | what the ledger owes each doctor equals the shares on their approved statements less what vouchers paid of them (ADR 0035, 0036) |
 | `supplier_accounts` | what the ledger owes each supplier equals the entries of its account; every receipt posted since the accounts started has its debt at the receipt's value; no debt is settled beyond its amount and no advance used twice (ADR 0036) |
 | `vouchers` | the money each voucher moved, and took back, equals its ledger entries on the drawer, safe or bank; expenses agree by category (ADR 0036) |
+| `refunds` | what each patient refund paid out, from a drawer or by bank transfer, equals its ledger entries; a transfer the bank returned nets to nothing (ADR 0038) |
 | `unconfirmed_money` | the lines marked as settled only by unconfirmed transfers are exactly those the pending transfers settle (ADR 0033); a wrong mark either holds a paid patient back or lets a service start on money nobody saw |
 | `search_locale` | the database locale lets Arabic names be compared (two Arabic spelling variants score above the duplicate threshold); a failure means the database was created with a `C` locale and Arabic fuzzy search and duplicate warnings find nothing: see [install.md, Database locale](install.md#database-locale--لغة-قاعدة-البيانات). Not a data problem, nothing to back up first |
 

@@ -1,9 +1,10 @@
-"""Money leaving the center other than a patient's cash refund (FEATURES 6.13, ADR 0036).
+"""Money leaving the center other than a patient's cash refund (FEATURES 6.13, 6.14; ADR 0036,
+0038).
 
 The one place that takes money out of a drawer, the safe or the bank and puts it back when a
 payout is reversed. It knows nothing of what is paid: the caller owns the document (a payment
-voucher), its approval and its ledger entry, and calls :func:`pay` or :func:`take_back` inside
-its own transaction.
+voucher, or a refund by bank transfer), its approval and its ledger entry, and calls :func:`pay`
+or :func:`take_back` inside its own transaction.
 
 * A drawer: the payer's own open shift, locked like a refund, and never more than the cash
   expected in it. The row then lowers (or raises) that shift's expected cash.
@@ -12,8 +13,8 @@ its own transaction.
 * The safe: no check of what it holds; the center has never recorded a starting balance for it
   (ADR 0006 (i)).
 
-A new kind of payout (a refund by bank transfer, work order G8) adds its ``MoneyOutKind`` and
-posts with ``domain.ledger``: money leaves ``MoneyRoute`` the same way whatever it pays for.
+A new kind of payout adds its ``MoneyOutKind`` and posts with ``domain.ledger``: money leaves
+``MoneyRoute`` the same way whatever it pays for.
 
 Lock order: the shift comes first, so call :func:`lock_drawer` (or :func:`lock_return`) before
 locking the document and hand the shift over.

@@ -40,6 +40,7 @@ SOURCE_TYPES: dict[dl.SourceType, str] = {
     dl.SourceType.TRANSFER_CONFIRMATION: DbSourceType.TRANSFER_CONFIRM,
     dl.SourceType.TRANSFER_REJECTION: DbSourceType.TRANSFER_REJECT,
     dl.SourceType.REFUND: DbSourceType.REFUND,
+    dl.SourceType.REFUND_REVERSAL: DbSourceType.REFUND_REVERSAL,
     dl.SourceType.SHIFT_VARIANCE: DbSourceType.SHIFT_CLOSE,
     dl.SourceType.PAYER_REBILL: DbSourceType.CLAIM_REBILL,
     dl.SourceType.PAYER_WRITE_OFF: DbSourceType.CLAIM_WRITEOFF,

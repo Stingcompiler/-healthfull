@@ -23,6 +23,7 @@ from apps.billing.schemas import BillingUserRefOut, NameOut
 from apps.core.models import User
 from apps.payments import banks, desk, queries, statement_queries, statements
 from apps.payments.approvals import ApproverLogin
+from apps.payments.refund_transfers import To
 from apps.payments.schemas import (
     AllocateIn,
     AllocationIn,
@@ -43,7 +44,12 @@ from apps.payments.schemas import (
     ReceiptCheckOut,
     ReceiptOut,
     RefundIn,
+    RefundMethodCode,
+    RefundMethodIn,
+    RefundNoteIn,
     RefundOut,
+    RefundRecipientIn,
+    RefundSentIn,
     RefundStatusCode,
     RejectIn,
     RejectionOut,
@@ -672,9 +678,30 @@ def confirm_with_deposit(request: HttpRequest, deposit_id: int, payload: Deposit
 )
 @require_perm("payments.view")
 def list_refunds(
-    request: HttpRequest, params: Query[PageParams], status: RefundStatusCode | None = None
+    request: HttpRequest,
+    params: Query[PageParams],
+    status: RefundStatusCode | None = None,
+    method: RefundMethodCode | None = None,
 ) -> Any:
-    return queries.refunds(status=status, q=params.q, page=params.page, page_size=params.page_size)
+    return queries.refunds(
+        viewer=_user(request),
+        status=status,
+        method=method,
+        q=params.q,
+        page=params.page,
+        page_size=params.page_size,
+    )
+
+
+@payments_router.get(
+    "/refunds/{refund_id}",
+    response={200: RefundOut, **_READ},
+    operation_id="payments_refund",
+    summary="One refund, to follow or print",
+)
+@require_perm("payments.view")
+def get_refund(request: HttpRequest, refund_id: int) -> Any:
+    return queries.refund_detail(refund_id, viewer=_user(request))
 
 
 @payments_router.post(
@@ -694,8 +721,81 @@ def request_refund(request: HttpRequest, payload: RefundIn) -> Any:
             amount=money(payload.amount),
             reason=payload.reason,
             note=payload.note,
+            to=_recipient(payload.recipient),
         ),
     )
+
+
+def _recipient(payload: RefundRecipientIn | None) -> To | None:
+    if payload is None:
+        return None
+    return To(payload.name, payload.bank_name, payload.account, payload.explanation)
+
+
+@payments_router.post(
+    "/refunds/{refund_id}/change-method",
+    response={201: RefundOut, **_READ},
+    operation_id="payments_change_refund_method",
+    summary="Replace a refund not paid yet by a new request paid the other way",
+)
+@require_perm("payments.request_refund")
+def change_refund_method(request: HttpRequest, refund_id: int, payload: RefundMethodIn) -> Any:
+    return Status(
+        201,
+        desk.change_refund_method(
+            refund_id, actor=_user(request), to=_recipient(payload.recipient)
+        ),
+    )
+
+
+@payments_router.post(
+    "/refunds/{refund_id}/start-transfer",
+    response={200: RefundOut, **_READ},
+    operation_id="payments_start_refund_transfer",
+    summary="Take an approved refund to the bank: nobody else can pay it meanwhile",
+)
+@require_perm("payments.send_refund")
+def start_refund_transfer(request: HttpRequest, refund_id: int) -> Any:
+    return desk.start_refund_transfer(refund_id, actor=_user(request))
+
+
+@payments_router.post(
+    "/refunds/{refund_id}/complete-transfer",
+    response={200: RefundOut, **_READ},
+    operation_id="payments_complete_refund_transfer",
+    summary="Record the bank and reference of a refund that was sent",
+)
+@require_perm("payments.send_refund")
+def complete_refund_transfer(request: HttpRequest, refund_id: int, payload: RefundSentIn) -> Any:
+    return desk.complete_refund_transfer(
+        refund_id,
+        actor=_user(request),
+        bank=payload.bank,
+        reference=payload.reference,
+        transfer_date=payload.transfer_date,
+    )
+
+
+@payments_router.post(
+    "/refunds/{refund_id}/release-transfer",
+    response={200: RefundOut, **_READ},
+    operation_id="payments_release_refund_transfer",
+    summary="Nothing was sent: the refund waits again, with the reason",
+)
+@require_perm("payments.send_refund")
+def release_refund_transfer(request: HttpRequest, refund_id: int, payload: RefundNoteIn) -> Any:
+    return desk.release_refund_transfer(refund_id, actor=_user(request), note=payload.note)
+
+
+@payments_router.post(
+    "/refunds/{refund_id}/reverse",
+    response={200: RefundOut, **_READ},
+    operation_id="payments_reverse_refund",
+    summary="The bank returned the transfer: the money is the patient's credit again, today",
+)
+@require_perm("payments.approve_refund")
+def reverse_refund(request: HttpRequest, refund_id: int, payload: RefundNoteIn) -> Any:
+    return desk.reverse_refund_transfer(refund_id, actor=_user(request), note=payload.note)
 
 
 @payments_router.post(

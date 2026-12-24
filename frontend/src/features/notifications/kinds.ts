@@ -25,6 +25,7 @@ export const KNOWN_KINDS = [
   "backup_stale",
   "integrity_failed",
   "voucher_waiting",
+  "refund_to_send",
   "batch_held",
   "temperature_excursion",
   "temperature_reading_due",
@@ -43,6 +44,7 @@ export type NotificationTarget =
   | { to: "/pharmacy/temperature" }
   | { to: "/cashier/transfers" }
   | { to: "/cashier/review" }
+  | { to: "/cashier/refunds"; search: { status: "approved" } }
   | { to: "/payables/vouchers" }
   | { to: "/administration/system" }
   | { to: "/visits/online-bookings" };
@@ -71,7 +73,9 @@ export function notificationParams(note: AppNotification, language: Language): R
     hours: formatNumber(num(p.hours), language),
     onHand: formatNumber(num(p.on_hand), language),
     min: formatNumber(num(p.min_stock), language),
-    number: str(p.payment_number ?? p.shift_number ?? p.receipt_number ?? p.voucher_number ?? p.number),
+    number: str(
+      p.payment_number ?? p.shift_number ?? p.receipt_number ?? p.voucher_number ?? p.refund_number ?? p.number,
+    ),
     amount: p.amount != null ? formatMoney(str(p.amount), language) : "",
     variance: p.variance != null ? formatMoney(str(p.variance), language, { signed: true }) : "",
     critical,
@@ -111,6 +115,7 @@ export const NOTIFICATION_LINKS: Readonly<Record<KnownKind, readonly Notificatio
   shift_variance: [{ route: "/cashier/review", permission: "payments.review_shift" }],
   shift_review_pending: [{ route: "/cashier/review", permission: "payments.review_shift" }],
   voucher_waiting: [{ route: "/payables/vouchers", permission: "payables.view" }],
+  refund_to_send: [{ route: "/cashier/refunds", permission: "payments.view" }],
   backup_stale: [{ route: "/administration/system", permission: "ops.view_status" }],
   integrity_failed: [{ route: "/administration/system", permission: "ops.view_status" }],
   batch_held: [{ route: "/pharmacy/holds", permission: "pharmacy.view" }],
@@ -128,6 +133,9 @@ function targetOf(route: NotificationRoute, p: AppNotification["payload"]): Noti
       return p.visit_id != null ? { to: route, visitId: str(p.visit_id) } : null;
     case "/patients/$patientId":
       return p.patient_id != null ? { to: route, patientId: str(p.patient_id) } : null;
+    // The refund is already approved: open the list it waits in.
+    case "/cashier/refunds":
+      return { to: route, search: { status: "approved" } };
     default:
       return { to: route };
   }

@@ -21,6 +21,7 @@
     "open": "فتح",
     "awaiting_confirmation": "خدمات تنتظر تأكيد تحويلاتها",
     "stale_transfers": "تحويلات معلقة تجاوزت مدة التنبيه في السياسات",
+    "refunds_to_send": "استردادات معتمدة تنتظر التحويل البنكي",
     "unreviewed_variances": "فروق ورديات لم تراجع",
     "paid_not_performed": "خدمات مدفوعة لم تنفذ منذ الأمس أو قبله",
     "requested_not_invoiced": "طلبات لم تفوتر منذ الأمس أو قبله",

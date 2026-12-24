@@ -405,7 +405,8 @@
       "online_booking_requested": "A new online booking request waits for approval",
       "online_booking_cancelled_by_patient": "A booker cancelled an online booking",
       "other": "New notification",
-      "voucher_waiting": "Payment voucher {{number, bidi}} is waiting for approval"
+      "voucher_waiting": "Payment voucher {{number, bidi}} is waiting for approval",
+      "refund_to_send": "Refund {{number, bidi}} is approved and waiting to be sent by bank transfer"
     }
   }
 }
