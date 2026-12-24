@@ -63,12 +63,13 @@ Several checkouts (git worktrees) may run at once. Never hardcode DB names or po
 | `clinical` | Allergy, ChronicCondition, ClinicalNote, Diagnosis, Icd10Code, Vitals, Referral, OrderSet, NursingNote |
 | `orders` | ServiceLine (the stateful order line), PerformAuthorization |
 | `billing` | Invoice, InvoiceLine (frozen), CreditNote, CreditNoteLine |
-| `payments` | Shift, Payment, Allocation, Refund, CashHandover, BankStatement, BankDeposit, BankMatch |
+| `payments` | Shift, Payment, Allocation, Refund, MoneyOut, CashHandover, BankStatement, BankDeposit, BankMatch |
 | `ledger` | Account (fixed chart), JournalEntry, JournalLine |
 | `pharmacy` | Item, UnitConversion, Store, Batch, StockMove, Dispense, DispenseLine, GoodsReceipt(+Line), StockAdjustment, StockCount(+Line), Supplier |
 | `lab` | LabTest, LabParameter, ReferenceRange, Sample, ResultSet, ResultVersion, ResultValue |
 | `claims` | Claim, ClaimLine, PayerPayment, PayerPaymentAllocation |
 | `doctor_shares` | ShareRule (dated), PerformedBy (who performed a line the records do not say), DoctorStatement, StatementLine (ADR 0035) |
+| `payables` | SupplierAccountsStart (one row), SupplierEntry and SupplierMatch (what suppliers are owed), ExpenseCategory, PaymentVoucher(+VoucherBill) (ADR 0036) |
 | `reports` | no models; read-only query services |
 | `portal` | PortalAccessCode, portal auth |
 | `imports` | ImportJob, ImportRow (Excel preview/confirm) |
@@ -140,7 +141,9 @@ Rules:
 - Rejecting a transfer reverses its allocations (lines may return to `invoiced`), recovers credit it funded that was spent (newest first), and takes its amount out of patient credit. A confirmed transfer's remainder is covered by spendable credit only, never by pending money; a pending transfer's rejection recovers nothing (ADR 0015). What cannot be recovered (refunded in cash) stays as a negative credit balance (`uncovered`) and managers are notified. If the original shift is closed, the rejection books a negative payment linked to the original in the actor's current open shift; without one it is refused (`SHIFT_NOT_OPEN`), so a user with no till (an accountant) hands it to a supervisor with an open shift (ADR 0008).
 - Refund: cash only, from credit created by an approved credit note (less earlier refunds of it) and within spendable credit. The schema allows nothing else (`payments_refund_cash_only`, `payments_refund_from_credit_note`, ADR 0024). Requested by one person, approved by another (`SELF_APPROVAL_NOT_ALLOWED`, DB check), paid from the paying user's own open shift when its expected cash covers it. Overpayments are not refundable; they stay as credit.
 - Handover (`next_shift`, `safe`, `bank_deposit`, `supervisor`): at most the drawer's expected cash. Cash for the next shift is in transit until its cashier receives it; an unreceived handover may be cancelled with a reason while the sending shift is open. A shift cannot close while cash handed to it waits (`HANDOVER_PENDING`).
-- Shift close: expected cash = opening float + cash payments + payer cash − cash refunds paid − handovers out (not cancelled) + handovers in (received). Counted cash is entered; a non-zero variance needs a variance reason (and a note when the reason asks for one) and alerts managers. The report is frozen in `Shift.close_report` and served from it; a closed shift is immutable (trigger) and later effects show in the shift where they are booked. A manager other than the cashier reviews it.
+- Money out (ADR 0036): `payments/money_out.py` is the only way money leaves for a voucher: `pay` from the payer's own open drawer (at most its expected cash), the safe, or the bank (bank + reference, unique per bank after normalization), `take_back` to reverse it. One append-only `MoneyOut` row each, signed; a reversal is linked to its original and returns a transfer to its bank, cash to the safe or to an open shift.
+- Payment vouchers (`payables/vouchers.py`): requested → approved → paid, or rejected with a reason; the terms never change. Approval needs `payables.approve`, and someone other than the requester above `Policy.voucher_second_approval_above` (empty by default) and always for one's own doctor statement. A paid voucher is reversed today with a reason, never edited.
+- Shift close: expected cash = opening float + cash payments + payer cash − cash refunds paid − vouchers paid from the drawer + payouts returned to it − handovers out (not cancelled) + handovers in (received). Counted cash is entered; a non-zero variance needs a variance reason (and a note when the reason asks for one) and alerts managers. The report is frozen in `Shift.close_report` and served from it; a closed shift is immutable (trigger) and later effects show in the shift where they are booked. A manager other than the cashier reviews it.
 - Merged patient files (FEATURES 1.4): a merge moves no money. Balances, spendable credit and open invoices of a person sum all files; new money is taken on the surviving file only; refunds are opened per file the money came from.
 
 ### 4.7 Ledger (append-only double entry)
@@ -162,6 +165,10 @@ Fixed chart in `domain/ledger.py` and seeded `ledger.Account` rows (`apps/ledger
 | `CASH_OVER_SHORT` | shift variances | shift |
 | `DOCTOR_SHARE` | doctors' fee shares (expense) | doctor |
 | `DOCTOR_PAYABLE` | approved shares owed to doctors (liability) | doctor |
+| `SUPPLIER_PAYABLE` | owed to suppliers (liability; below zero: paid in advance) | supplier |
+| `STOCK_PURCHASES` | goods bought, on credit or paid; never an expense in a report | supplier |
+| `OPENING_BALANCE` | supplier balances from before the accounts started | |
+| `EXPENSE` | expenses paid | category |
 
 Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when there is one, the open shift it is booked in; late effects follow 4.6):
 - Invoice approved: Dr AR_PATIENT (patient share), Dr AR_PAYER (payer share), Dr DISCOUNT (discount) / Cr REVENUE (gross).
@@ -174,6 +181,8 @@ Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when
 - Shift closed: variance CASH vs CASH_OVER_SHORT, then the counted cash Dr CASH_SAFE / Cr CASH. An open shift's CASH equals its expected cash; a closed shift's CASH is zero.
 - Payer rejection rebilled: Dr AR_PATIENT / Cr AR_PAYER. Written off (a rejection or an accepted amount short-paid): Dr WRITE_OFF / Cr AR_PAYER. Payer payment (always fully allocated; no payer advance account): Dr BANK (transfer), BANK_PENDING (cheque) or CASH (recording user's open shift) / Cr AR_PAYER. Cheque cleared: Dr BANK / Cr BANK_PENDING. Reversed (bounced transfer or cheque): the opposite, from where the money sits; payer cash is never reversed.
 - Doctor statement approved: Dr DOCTOR_SHARE / Cr DOCTOR_PAYABLE for the month's shares (the opposite when more was taken back than earned). A draft posts nothing (ADR 0035).
+- Goods receipt posted once supplier accounts have started: Dr STOCK_PURCHASES / Cr SUPPLIER_PAYABLE; goods sent back: the opposite. Supplier opening balance: Dr OPENING_BALANCE / Cr SUPPLIER_PAYABLE (an advance: the opposite). A dispense, adjustment, count or write-off of stock posts nothing: cost of goods comes from `pharmacy.costing.cost_of_goods` only, so it is counted once (ADR 0036).
+- Voucher paid: Dr EXPENSE, SUPPLIER_PAYABLE or DOCTOR_PAYABLE / Cr CASH (shift), CASH_SAFE or BANK. Reversed: the opposite, today.
 
 `apps/ledger/services.post` is the only writer. JournalEntry and JournalLine are append-only; a deferred trigger refuses an entry with fewer than two lines or debits ≠ credits at commit; a line trigger checks the account's dimensions. Inventory is tracked by StockMove, not the money ledger.
 
@@ -188,16 +197,17 @@ Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when
 - Costs, prices and quantities are compared per base unit, by `domain/margin.py` only: margin % is over the price, markup % over the cost. A cost of 0 means "not recorded"; a missing price or cost is a status, never 0% or 100%. The cost that judges a price is the higher of the latest purchase and the dearest usable batch on hand (`pharmacy/costing.py`, ADR 0032). Below cost is a warning, never a refusal.
 - A batch received again carries the average cost of its units on hand and those received; the receipt move and every dispense line keep the cost of their own moment.
 - Cost leaves the API only behind `pharmacy.view` or a report code. Doctors, cashiers and patients never receive one.
+- Goods go back to a supplier as an adjustment tied to their receipt (reason `RETURNED_TO_SUPPLIER`, only from the receipt), at most what was received; approving it lowers the stock and the supplier's debt together (ADR 0036).
 - Stock decrements at dispense, never at invoicing.
 
 ### 4.9 Immutability, database guards and audit
 
 - `django-pgtrigger` guards (each raises `<CODE>: <message>`):
-  - Append-only: JournalEntry/Line, Allocation, StockMove, Dispense/DispenseLine/DispenseReturn, PayerPaymentAllocation, ShiftReview, PatientMerge, AuthEvent.
-  - Frozen by status: approved Invoice/InvoiceLine and CreditNote/CreditNoteLine (lines only under a draft parent), closed Shift, final Refund and rejected Payment, money fields of Payment and PayerPayment, approved/amended ResultVersion and its values, closed/void Claim, approved DoctorStatement and its lines, started ShareRule terms, posted stock documents, PriceListVersion/PriceItem once a frozen line used them.
+  - Append-only: JournalEntry/Line, Allocation, StockMove, Dispense/DispenseLine/DispenseReturn, PayerPaymentAllocation, MoneyOut, SupplierEntry, SupplierMatch, VoucherBill, SupplierAccountsStart, ShiftReview, PatientMerge, AuthEvent.
+  - Frozen by status: approved Invoice/InvoiceLine and CreditNote/CreditNoteLine (lines only under a draft parent), closed Shift, final Refund and rejected Payment, money fields of Payment and PayerPayment, approved/amended ResultVersion and its values, closed/void Claim, approved DoctorStatement and its lines, the terms of a PaymentVoucher, started ShareRule terms, posted stock documents, PriceListVersion/PriceItem once a frozen line used them.
   - Transition guards: `line_guard` (4.4), `claim_line_guard` (claim line edges, never claims more than accrued), `dispense_line_eligible` (4.8), `dispense_batch_not_expired` (a batch leaves through its expiry date, judged on the center's day of the dispense), `authorization_guard`, `payment_verification_forward`, `refund_forward`, `handover_guard`, `version_guard`.
   - `shift_must_be_open` on every row that names a shift; the deferred balance trigger on journal entries.
-  - `truncate_guard` on the 27 money, claim, doctor share, service-line, stock and lab result tables: `TRUNCATE` is refused unless the session role is a member of the table owner.
+  - `truncate_guard` on the 34 money, claim, doctor share, supplier account, service-line, stock and lab result tables: `TRUNCATE` is refused unless the session role is a member of the table owner.
   - `pgtrigger`'s ignore switch is replaced after every `migrate` by a function that never ignores a trigger.
 - Database roles: production runs the application as a non-owner role with DML grants only; the owner runs migrations. The table owner or a superuser can still truncate or disable triggers, so the guards hold only under that split (ADR 0006 (m); roles set up by `infra/db/`).
 - Verification: `manage.py integrity_check` (read-only snapshot, runs as the app role) re-derives what the guards protect: trial balance zero and every entry balanced, AR_PATIENT per invoice = document position, AR_PAYER per payer = claims documents, shift CASH = expected cash (zero once closed), stock never negative and balances = moves, no orphan allocations, `unconfirmed_money` = what pending transfers alone settle, DOCTOR_PAYABLE per doctor = approved statements. The restore drill (`infra/backup/restore-drill.sh`) runs it on every rebuilt database (ADR 0020). The `maintenance` loop runs it daily (`--daily`), records the result for the status page and alerts administrators and managers on findings (ADR 0021).

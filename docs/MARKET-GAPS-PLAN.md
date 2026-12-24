@@ -33,7 +33,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   or service), share earned on performed lines, basis billed or collected per rule; credit notes
   and rejected money reverse it in the current period; monthly statement, approved and frozen.
   Doctors still see no prices in the clinical screens.
-- [ ] **G6 Supplier debts and expenses.** Posted receipts owe the supplier; supplier opening
+- [x] **G6 Supplier debts and expenses (6.13, 8.16, 12.16)** (ADR 0036). Posted receipts owe the supplier; supplier opening
   balances, payments, aging. Expense categories and vouchers with approver and reason. Money out
   comes from the open shift, the safe or the bank, and enters expected cash and the shift report.
   Doctor statements of G5 are paid here. Operating result report (revenue, cost of goods, doctor

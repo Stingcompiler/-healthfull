@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ClipboardCheck,
   Clock3,
+  Coins,
   FileMinus,
   FileSpreadsheet,
   Landmark,
@@ -25,6 +26,7 @@ type CashierPath =
   | "/cashier/bank-statement"
   | "/cashier/credit-notes"
   | "/cashier/refunds"
+  | "/cashier/payouts"
   | "/cashier/perform-first"
   | "/cashier/review"
   | "/cashier/receipt-check";
@@ -38,6 +40,7 @@ interface CashierLink {
     | "bankStatement"
     | "creditNotes"
     | "refunds"
+    | "payouts"
     | "performFirst"
     | "review"
     | "receiptCheck";
@@ -58,6 +61,7 @@ const CASHIER_LINKS: readonly CashierLink[] = [
   },
   { to: "/cashier/credit-notes", key: "creditNotes", icon: FileMinus, permission: "billing.view" },
   { to: "/cashier/refunds", key: "refunds", icon: Undo2, permission: "payments.view" },
+  { to: "/cashier/payouts", key: "payouts", icon: Coins, permission: "payables.pay_from_drawer" },
   {
     to: "/cashier/perform-first",
     key: "performFirst",

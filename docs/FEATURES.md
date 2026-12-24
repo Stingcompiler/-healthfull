@@ -121,6 +121,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 6.10 | Bank statement import (Excel/CSV) with auto-matching of references to pending transfers: columns mapped per bank, graded matches a person confirms, transfers the statement lacks and deposits nobody claimed (ADR 0034) | P2 |
 | 6.11 | Direct bank API confirmation | Later (no public API verified) |
 | 6.12 | Confirmed money before performing: a policy lists the service kinds that do not start, or leave the pharmacy, on a transfer nobody confirmed; the desks say why the line waits, confirming releases it, perform-first is the only exception (ADR 0033) | V1 |
+| 6.13 | Expenses and payment vouchers: categories, payee, reason and document; requested, approved, paid from an open drawer, the safe or the bank; supplier payments and approved doctor statements are paid the same way; reversed, never edited; drawer payouts enter expected cash and the shift report (ADR 0036) | V1 |
 
 ## 7. Shifts and cash control
 
@@ -153,6 +154,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 8.13 | Excel import of items, batches, opening stock, with preview | V1 |
 | 8.14 | Drug interaction checks | Later |
 | 8.15 | Cost against price per item and price list (latest and dearest on-hand cost, margin, markup); below-cost warnings on the item, at goods receipt and to the manager, never blocking a sale (ADR 0032) | V1 |
+| 8.16 | Supplier accounts: posted receipts owe the supplier from the day a manager starts the accounts; opening balances, partial payments, payments over several receipts, advances, goods sent back, age of each debt, printed statement (ADR 0036) | V1 |
 
 ## 9. Laboratory
 
@@ -213,6 +215,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 12.13 | Government reporting exports in DHIS2-compatible format | P2 |
 | 12.14 | Cloud owner dashboard across branches (read-only, one-way replication) | P2 |
 | 12.15 | Gross margin on drugs and supplies: frozen sales against the cost of the batches given, by price list and item (ADR 0032) | V1 |
+| 12.16 | Operating result: revenue less cost of goods, doctor shares, expenses, write-offs and cash shortages, with what is left out stated on screen, print and Excel; expenses by category; supplier debts by age (ADR 0036) | V1 |
 
 ## 13. Administration and configuration
 

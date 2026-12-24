@@ -84,6 +84,7 @@ from apps.pharmacy.models import (
 )
 from apps.visits.models import Visit
 from domain import margin
+from domain import payables as dp
 from domain import stock as ds
 from domain.audit import Approval
 from domain.errors import DomainError
@@ -94,6 +95,7 @@ __all__ = [
     "DispenseRequest",
     "ExpiringBatch",
     "LowStockItem",
+    "ReceivedBatch",
     "StockCardRow",
     "add_count_line",
     "add_receipt_line",
@@ -119,9 +121,11 @@ __all__ = [
     "post_count",
     "post_receipt",
     "receive_transfer",
+    "received_batches",
     "record_count",
     "reject_adjustment",
     "request_adjustment",
+    "request_return",
     "return_dispense",
     "returned_quantity",
     "send_transfer",
@@ -132,6 +136,9 @@ __all__ = [
     "update_item",
     "update_unit",
 ]
+
+#: The stock-adjustment reason of goods sent back to their supplier.
+RETURNED_TO_SUPPLIER = "RETURNED_TO_SUPPLIER"
 
 DISPENSABLE_KINDS = (ServiceKind.DRUG, ServiceKind.CONSUMABLE)
 
@@ -803,13 +810,34 @@ def add_receipt_line(
         )
 
 
-def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = None) -> GoodsReceipt:
+def _payables() -> tuple[ModuleType, ModuleType]:
+    """The supplier accounts and the vouchers (``apps.payables`` imports this app)."""
+    return (
+        importlib.import_module("apps.payables.accounts"),
+        importlib.import_module("apps.payables.vouchers"),
+    )
+
+
+def post_receipt(
+    receipt: GoodsReceipt,
+    *,
+    actor: User,
+    today: date | None = None,
+    pay_on_delivery: bool = False,
+) -> GoodsReceipt:
     """Post a draft receipt: batches are found or created and stock is received.
 
     A batch received again at another cost takes the average over its units on hand and the
     units received (:func:`domain.margin.blended_cost`), so stock keeps its value and what is
     dispensed next carries a true cost; past moves keep theirs. Managers are told when the new
     costs are above a selling price; that never stops the receipt (ADR 0032).
+
+    Once supplier accounts have started the receipt owes its supplier its total; with
+    ``pay_on_delivery`` a voucher asks for that amount from the drawer at once (ADR 0036).
+
+    Raises:
+        DomainError: ``DOCUMENT_FINAL``, ``RECEIPT_EMPTY``, ``SUPPLIER_ACCOUNTS_NOT_STARTED``
+            (``pay_on_delivery`` before the accounts start).
     """
     on = today or timezone.localdate()
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="post receipt"):
@@ -867,6 +895,10 @@ def post_receipt(receipt: GoodsReceipt, *, actor: User, today: date | None = Non
         locked.posted_by = actor
         locked.posted_at = timezone.now()
         locked.save(update_fields=["total_cost", "status", "posted_by", "posted_at"])
+        accounts, vouchers = _payables()
+        entry = accounts.receipt_posted(locked, actor=actor)
+        if pay_on_delivery and locked.total_cost > 0:
+            vouchers.request_on_delivery(locked, entry, actor=actor)
         _notify_below_cost(locked)
     return locked
 
@@ -1159,14 +1191,20 @@ def request_adjustment(
     lines: Sequence[tuple[int, int, str]],
     actor: User,
     note: str = "",
+    receipt: GoodsReceipt | None = None,
 ) -> StockAdjustment:
     """Request a stock correction (FEATURES 8.6): ``lines`` of (batch id, signed base qty,
     note). Nothing moves until a supervisor approves it.
 
     A decrease larger than the batch's on-hand in the store is refused now
     (``STOCK_INSUFFICIENT``); approval checks again under the row locks (invariant 5).
+    ``receipt`` is set by :func:`request_return` only: goods sent back are always tied to it.
     """
     reason = resolve_reason(reason_code, "stock_adjust", note)
+    if (receipt is None) == (reason.code == RETURNED_TO_SUPPLIER):
+        raise DomainError(
+            "RETURN_NEEDS_RECEIPT", "Send goods back to a supplier from their receipt"
+        )
     if not lines:
         raise DomainError("ADJUSTMENT_EMPTY", "The adjustment has no lines")
     if not store.active:
@@ -1181,6 +1219,7 @@ def request_adjustment(
             number=next_number("ADJ"),
             store=store,
             reason_code=reason,
+            receipt=receipt,
             note=note,
             requested_by=actor,
         )
@@ -1202,6 +1241,105 @@ def request_adjustment(
     return adj
 
 
+# --- goods sent back to their supplier (ADR 0036) ---------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ReceivedBatch:
+    """What a posted receipt brought of one batch, and what of it was sent back."""
+
+    batch_id: int
+    item_id: int
+    received: int
+    total: Decimal
+    returned: int
+    waiting: int  # asked to go back, not approved yet
+
+    def returnable(self, on_hand: int) -> int:
+        """Units that may still be asked to go back, with ``on_hand`` in the store."""
+        return max(min(self.received - self.returned, on_hand) - self.waiting, 0)
+
+
+def received_batches(receipt: GoodsReceipt) -> dict[int, ReceivedBatch]:
+    """By batch: a receipt may bring one batch on several lines."""
+    brought = (
+        receipt.lines.filter(batch__isnull=False)
+        .order_by()
+        .values("batch_id", "item_id")
+        .annotate(units=Sum("qty_base"), total=Sum("line_total"))
+    )
+    back: dict[tuple[int, str], int] = {
+        (row["batch_id"], row["adjustment__status"]): -int(row["units"])
+        for row in StockAdjustmentLine.objects.filter(adjustment__receipt=receipt)
+        .order_by()
+        .values("batch_id", "adjustment__status")
+        .annotate(units=Sum("qty_base"))
+    }
+    return {
+        row["batch_id"]: ReceivedBatch(
+            batch_id=row["batch_id"],
+            item_id=row["item_id"],
+            received=int(row["units"]),
+            total=row["total"],
+            returned=back.get((row["batch_id"], AdjustmentStatus.APPROVED), 0),
+            waiting=back.get((row["batch_id"], AdjustmentStatus.DRAFT), 0),
+        )
+        for row in brought
+    }
+
+
+def request_return(
+    receipt: GoodsReceipt, *, lines: Sequence[tuple[int, int]], actor: User, note: str = ""
+) -> StockAdjustment:
+    """Ask to send goods of a posted receipt back to its supplier: ``lines`` of (batch id,
+    units). Approved like any stock correction; approval takes the units out of stock and
+    lowers what the center owes the supplier by what they cost on the receipt. Sending
+    everything back is how a posted receipt is cancelled.
+
+    Raises:
+        DomainError: ``RECEIPT_NOT_POSTED``, ``RETURN_EXCEEDS_RECEIPT``,
+            ``STOCK_INSUFFICIENT`` (some were dispensed), ``ADJUSTMENT_EMPTY``.
+    """
+    with transaction.atomic(), pghistory.context(user=actor.pk, reason="return to supplier"):
+        locked = GoodsReceipt.objects.select_for_update(no_key=True).get(pk=receipt.pk)
+        if locked.status != ReceiptStatus.POSTED:
+            raise DomainError("RECEIPT_NOT_POSTED", "Only goods of a posted receipt go back")
+        brought = received_batches(locked)
+        for batch_id, units in lines:
+            batch = brought.get(batch_id)
+            dp.returned_value(
+                batch.total if batch else Decimal(0),
+                batch.received if batch else 0,
+                batch.returned + batch.waiting if batch else 0,
+                _whole(units),
+            )
+        return request_adjustment(
+            store=locked.store,
+            reason_code=RETURNED_TO_SUPPLIER,
+            lines=[(batch_id, -int(units), "") for batch_id, units in lines],
+            actor=actor,
+            note=note,
+            receipt=locked,
+        )
+
+
+def _return_value(receipt: GoodsReceipt, lines: Iterable[StockAdjustmentLine]) -> Decimal:
+    """What goods about to go back cost on their receipt (the caller has not approved yet)."""
+    brought = received_batches(receipt)
+    return sum(
+        (
+            dp.returned_value(
+                brought[ln.batch_id].total,
+                brought[ln.batch_id].received,
+                brought[ln.batch_id].returned,
+                -int(ln.qty_base),
+            )
+            for ln in lines
+        ),
+        Decimal(0),
+    )
+
+
 def _decide(adjustment: StockAdjustment, actor: User) -> StockAdjustment:
     require_permission(actor, "pharmacy.approve_adjustment")
     locked = StockAdjustment.objects.select_for_update().get(pk=adjustment.pk)
@@ -1221,6 +1359,10 @@ def approve_adjustment(
         reason = locked.reason_code
         approval = Approval(actor.pk, timezone.now(), note or locked.note, reason.code)
         lines = list(locked.lines.order_by("id"))
+        receipt, back = None, Decimal(0)
+        if locked.receipt_id is not None:
+            receipt = GoodsReceipt.objects.select_for_update(no_key=True).get(pk=locked.receipt_id)
+            back = _return_value(receipt, lines)
         balances = _lock_balances([locked.store_id], {ln.item_id for ln in lines})
         current = _current(balances)
         moves = []
@@ -1244,6 +1386,8 @@ def approve_adjustment(
         locked.decided_at = approval.at
         locked.decision_note = note
         locked.save(update_fields=["status", "decided_by", "decided_at", "decision_note"])
+        if receipt is not None:
+            _payables()[0].goods_returned(locked, receipt, back, actor=actor)
     return locked
 
 

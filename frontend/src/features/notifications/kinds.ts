@@ -23,6 +23,7 @@ export const KNOWN_KINDS = [
   "shift_review_pending",
   "backup_stale",
   "integrity_failed",
+  "voucher_waiting",
   "online_booking_requested",
   "online_booking_cancelled_by_patient",
 ] as const;
@@ -36,6 +37,7 @@ export type NotificationTarget =
   | { to: "/pharmacy/margins" }
   | { to: "/cashier/transfers" }
   | { to: "/cashier/review" }
+  | { to: "/payables/vouchers" }
   | { to: "/administration/system" }
   | { to: "/visits/online-bookings" };
 
@@ -60,7 +62,7 @@ export function notificationParams(note: AppNotification, language: Language): R
     hours: formatNumber(num(p.hours), language),
     onHand: formatNumber(num(p.on_hand), language),
     min: formatNumber(num(p.min_stock), language),
-    number: str(p.payment_number ?? p.shift_number ?? p.receipt_number ?? p.number),
+    number: str(p.payment_number ?? p.shift_number ?? p.receipt_number ?? p.voucher_number ?? p.number),
     amount: p.amount != null ? formatMoney(str(p.amount), language) : "",
     variance: p.variance != null ? formatMoney(str(p.variance), language, { signed: true }) : "",
     critical,
@@ -94,6 +96,7 @@ export const NOTIFICATION_LINKS: Readonly<Record<KnownKind, readonly Notificatio
   patient_credit_negative: [{ route: "/patients/$patientId", permission: "patients.view" }],
   shift_variance: [{ route: "/cashier/review", permission: "payments.review_shift" }],
   shift_review_pending: [{ route: "/cashier/review", permission: "payments.review_shift" }],
+  voucher_waiting: [{ route: "/payables/vouchers", permission: "payables.view" }],
   backup_stale: [{ route: "/administration/system", permission: "ops.view_status" }],
   integrity_failed: [{ route: "/administration/system", permission: "ops.view_status" }],
   online_booking_requested: [{ route: "/visits/online-bookings", permission: "visits.manage_online_bookings" }],

@@ -289,7 +289,24 @@
       "phone": "Phone",
       "nameAr": "Name (Arabic)",
       "nameEn": "Name (English)"
-    }
+    },
+    "payOnDelivery": "The supplier is paid in cash on delivery",
+    "payOnDeliveryHint": "A drawer voucher for the whole amount is requested. A manager approves it and a cashier pays it.",
+    "owedNote": "Once posted, the amount is owed to the supplier.",
+    "supplierAccount": "The supplier's account",
+    "owed": "Still owed on this receipt",
+    "noDebt": "This receipt made no debt (it was posted before the supplier accounts started).",
+    "returns": "Goods sent back",
+    "returnUnits": "{{units}} units",
+    "return": "Send goods back",
+    "returnTitle": "Send back goods of {{number, bidi}}",
+    "returnHint": "A supervisor approves it as a stock adjustment; the stock and the supplier's debt then go down.",
+    "returnable": "Can go back",
+    "returnQty": "Quantity to send back",
+    "returnNote": "Reason",
+    "returnSubmit": "Request the return",
+    "returnNothing": "Write a quantity for at least one item, no more than can go back.",
+    "nothingReturnable": "Nothing of this receipt is left in the store."
   },
   "adjustments": {
     "title": "Stock adjustments",
@@ -322,7 +339,8 @@
       "batch": "Batch",
       "direction": "Change",
       "quantity": "Base units"
-    }
+    },
+    "fromReceipt": "Returned from receipt"
   },
   "counts": {
     "title": "Stock counts",

@@ -30,6 +30,18 @@ LABELS: dict[str, tuple[str, str]] = {
     "report.lab_turnaround": ("زمن إنجاز المعمل وحجمه", "Lab turnaround and volume"),
     "report.doctor_statements": ("كشوف نسب الأطباء", "Doctor statements"),
     "report.doctor_statement": ("كشف نسبة الطبيب", "Doctor statement"),
+    "report.operating_result": (
+        "نتيجة التشغيل",
+        "Operating result",
+    ),
+    "report.expenses": (
+        "المصروفات",
+        "Expenses",
+    ),
+    "report.supplier_debts": (
+        "ديون الموردين وأعمارها",
+        "Supplier debts by age",
+    ),
     # --- sections ------------------------------------------------------------------------------
     "section.by_day": ("حسب اليوم", "By day"),
     "section.by_department": ("حسب القسم", "By department"),
@@ -57,6 +69,30 @@ LABELS: dict[str, tuple[str, str]] = {
     "section.tests": ("الفحوصات", "Tests"),
     "section.by_service": ("حسب الخدمة", "By service"),
     "section.doctor_statements": ("الكشوف", "Statements"),
+    "section.result_lines": (
+        "النتيجة",
+        "The result",
+    ),
+    "section.result_by_month": (
+        "حسب الشهر",
+        "By month",
+    ),
+    "section.expenses_by_category": (
+        "المصروفات حسب البند",
+        "Expenses by category",
+    ),
+    "section.left_out": (
+        "أرقام لا تدخل في النتيجة",
+        "Figures not in the result",
+    ),
+    "section.expense_vouchers": (
+        "السندات المدفوعة والمعكوسة",
+        "Vouchers paid and reversed",
+    ),
+    "section.supplier_debts": (
+        "الموردون",
+        "Suppliers",
+    ),
     # --- columns -------------------------------------------------------------------------------
     "column.date": ("التاريخ", "Date"),
     "column.price_list": ("قائمة الأسعار", "Price list"),
@@ -180,6 +216,94 @@ LABELS: dict[str, tuple[str, str]] = {
     "column.share": ("نسبة الطبيب", "Doctor's share"),
     "column.amount_due": ("المستحق عن الكشف", "Due on the statement"),
     "column.owed_now": ("المستحق للطبيب الآن", "Owed to the doctor now"),
+    "column.result_line": (
+        "البند",
+        "Item",
+    ),
+    "column.revenue_percent": (
+        "% من الإيراد",
+        "% of revenue",
+    ),
+    "column.expense_percent": (
+        "% من المصروفات",
+        "% of expenses",
+    ),
+    "column.expense_category": (
+        "بند المصروف",
+        "Expense category",
+    ),
+    "column.billed": (
+        "الإيراد",
+        "Revenue",
+    ),
+    "column.goods_cost": (
+        "تكلفة البضاعة",
+        "Cost of goods",
+    ),
+    "column.doctor_shares": (
+        "نسب الأطباء",
+        "Doctor shares",
+    ),
+    "column.expenses": (
+        "المصروفات",
+        "Expenses",
+    ),
+    "column.losses": (
+        "مرفوضات وعجز أدراج",
+        "Rejections and drawer shortages",
+    ),
+    "column.operating_result": (
+        "نتيجة التشغيل",
+        "Operating result",
+    ),
+    "column.voucher_no": (
+        "رقم السند",
+        "Voucher",
+    ),
+    "column.payee": (
+        "المستلم",
+        "Paid to",
+    ),
+    "column.description": (
+        "البيان",
+        "Description",
+    ),
+    "column.paid_from": (
+        "من أين دُفع",
+        "Paid from",
+    ),
+    "column.requested_by": (
+        "طلبه",
+        "Requested by",
+    ),
+    "column.approved_by": (
+        "اعتمده",
+        "Approved by",
+    ),
+    "column.supplier": (
+        "المورد",
+        "Supplier",
+    ),
+    "column.phone": (
+        "الهاتف",
+        "Phone",
+    ),
+    "column.owed": (
+        "المستحق له",
+        "Owed",
+    ),
+    "column.advance": (
+        "رصيد مقدم لديه",
+        "Advance with them",
+    ),
+    "column.supplier_balance": (
+        "الصافي",
+        "Balance",
+    ),
+    "column.oldest_days": (
+        "أقدم دين (يوم)",
+        "Oldest debt (days)",
+    ),
     "column.statement_no": ("رقم الكشف", "Statement no."),
     "column.lines": ("السطور", "Lines"),
     "column.carried_in": ("مرحل من كشف سابق", "Carried in"),
@@ -272,6 +396,38 @@ LABELS: dict[str, tuple[str, str]] = {
     "metric.carried_in": ("مرحل من كشف سابق", "Carried in"),
     "metric.statement_net": ("الصافي", "Net"),
     "metric.amount_due": ("المستحق للطبيب", "Due to the doctor"),
+    "metric.result_revenue": (
+        "الإيراد",
+        "Revenue",
+    ),
+    "metric.result_spent": (
+        "التكاليف والمصروفات",
+        "Costs and expenses",
+    ),
+    "metric.operating_result": (
+        "نتيجة التشغيل",
+        "Operating result",
+    ),
+    "metric.result_percent": (
+        "النتيجة من الإيراد",
+        "Result as % of revenue",
+    ),
+    "metric.expenses_total": (
+        "صافي المصروفات",
+        "Net expenses",
+    ),
+    "metric.suppliers_owed": (
+        "المستحق للموردين",
+        "Owed to suppliers",
+    ),
+    "metric.suppliers_owed_old": (
+        "ديون أقدم من 60 يوماً",
+        "Debts older than 60 days",
+    ),
+    "metric.suppliers_advance": (
+        "أرصدة مقدمة لديهم",
+        "Advances with them",
+    ),
     "metric.carried_out": ("مرحل للكشف التالي", "Carried to the next statement"),
     # --- values --------------------------------------------------------------------------------
     "method.cash": ("نقد", "Cash"),
@@ -312,6 +468,74 @@ LABELS: dict[str, tuple[str, str]] = {
     "none.bank": ("بدون بنك", "No bank"),
     "doctor_statement.draft": ("مسودة", "Draft"),
     "doctor_statement.approved": ("معتمد", "Approved"),
+    "result.revenue": (
+        "الإيراد المفوتر الصافي",
+        "Net billed revenue",
+    ),
+    "result.cost_of_goods": (
+        "ناقصاً: تكلفة البضاعة المصروفة",
+        "Less: cost of goods given",
+    ),
+    "result.gross_result": (
+        "بعد تكلفة البضاعة",
+        "After the cost of goods",
+    ),
+    "result.doctor_shares": (
+        "ناقصاً: نسب الأطباء المعتمدة",
+        "Less: approved doctor shares",
+    ),
+    "result.expenses": (
+        "ناقصاً: المصروفات المدفوعة",
+        "Less: expenses paid",
+    ),
+    "result.write_offs": (
+        "ناقصاً: مرفوضات جهات التغطية المشطوبة",
+        "Less: payer rejections written off",
+    ),
+    "result.cash_short": (
+        "ناقصاً: عجز الأدراج بعد الزيادات",
+        "Less: drawer shortages net of overages",
+    ),
+    "result.operating_result": (
+        "نتيجة التشغيل",
+        "Operating result",
+    ),
+    "left_out.goods_lost": (
+        "بضاعة تالفة أو منتهية أو مفقودة أو ناقصة في الجرد (بالتكلفة)",
+        "Stock damaged, expired, lost or short in a count (at cost)",
+    ),
+    "left_out.cost_not_billed": (
+        "تكلفة بضاعة صُرفت ولم تُفوتر بعد (ضمن تكلفة البضاعة أعلاه)",
+        "Cost of goods given and not billed yet (inside the cost of goods above)",
+    ),
+    "left_out.sales_without_cost": (
+        "مبيعات أصناف بلا تكلفة مسجلة (إيرادها محسوب وتكلفتها غير معروفة)",
+        "Sales of items with no recorded cost (counted as revenue, their cost unknown)",
+    ),
+    "left_out.draft_shares": (
+        "نسب أطباء في كشوف لم تُعتمد بعد",
+        "Doctor shares on statements not approved yet",
+    ),
+    "left_out.goods_bought": (
+        "بضاعة وردت من الموردين ناقصاً المرتجع",
+        "Goods received from suppliers less returns",
+    ),
+    "left_out.suppliers_paid": (
+        "مدفوع للموردين ناقصاً المعكوس",
+        "Paid to suppliers less reversals",
+    ),
+    "route.drawer": (
+        "درج الكاشير",
+        "Cashier drawer",
+    ),
+    "route.safe": (
+        "الخزنة",
+        "Safe",
+    ),
+    "route.bank": (
+        "البنك",
+        "Bank",
+    ),
     # --- export --------------------------------------------------------------------------------
     "export.summary": ("الملخص", "Summary"),
     "export.period": ("الفترة", "Period"),
@@ -365,6 +589,58 @@ LABELS: dict[str, tuple[str, str]] = {
         " استُردت مبالغ بعد اعتماد كشفه.",
         "Owed now is the doctor's balance in the ledger today, whatever the period. It is negative"
         " when money was given back after their statement was approved.",
+    ),
+    "note.result_not_statutory": (
+        "هذا تقرير إداري للمالك وليس قائمة مالية نظامية: لا يشمل إهلاك الأجهزة ولا الضرائب"
+        " والزكاة ولا القروض، ولا يصلح للتقديم للجهات الرسمية.",
+        "This is a management guide for the owner, not a statutory financial statement: it"
+        " leaves out depreciation, taxes, zakat and loans, and is not meant for the"
+        " authorities.",
+    ),
+    "note.result_revenue": (
+        "الإيراد على أساس الفوترة كما في تقرير الإيراد: الفواتير المعتمدة في الفترة ناقصاً"
+        " الخصومات والإشعارات الدائنة، وتدخل فيه حصص جهات التغطية ولو لم تُقبض بعد.",
+        "Revenue is as billed, the same as in the revenue report: invoices approved in the"
+        " period less discounts and credit notes. Payer shares are in it even if not received"
+        " yet.",
+    ),
+    "note.result_cost_of_goods": (
+        "تكلفة البضاعة هي تكلفة ما صُرف للمرضى في الفترة ناقصاً ما أرجعوه، لا قيمة ما اشتُري."
+        " لذلك لا يُحسب الشراء ولا سداد الموردين مصروفاً مرة أخرى.",
+        "The cost of goods is that of what patients were given in the period less what they"
+        " returned, not what was bought. So buying stock and paying suppliers are not counted"
+        " again.",
+    ),
+    "note.result_doctor_shares": (
+        "نسب الأطباء من الكشوف المعتمدة للأشهر التي تنتهي داخل الفترة، سواء دُفعت أم لا. اختر"
+        " أشهراً كاملة واعتمد كشوفها حتى تكتمل النتيجة.",
+        "Doctor shares come from the approved statements of the months that end in the period,"
+        " paid or not. Choose whole months and approve their statements for a complete result.",
+    ),
+    "note.result_expenses": (
+        "المصروفات تُحسب يوم دفعها، والسند المعكوس يُخصم يوم عكسه. ما لم يُسجل سنداً لا يظهر هنا.",
+        "Expenses count on the day they are paid, and a reversed voucher is taken off on the"
+        " day it is reversed. What has no voucher does not show here.",
+    ),
+    "note.result_left_out": (
+        "البضاعة التالفة أو المنتهية أو المفقودة لا تُخصم من النتيجة، وتظهر قيمتها في الجدول"
+        " الأخير لتؤخذ في الحسبان.",
+        "Stock damaged, expired or lost is not taken off the result; the last table shows its"
+        " cost so it can be weighed.",
+    ),
+    "note.expenses_scope": (
+        "المصروفات المدفوعة في الفترة ناقصاً السندات المعكوسة فيها. سداد الموردين ونسب الأطباء"
+        " ليس مصروفاً هنا.",
+        "Expenses paid in the period less vouchers reversed in it. Paying suppliers and doctors"
+        " is not an expense here.",
+    ),
+    "note.supplier_debts_scope": (
+        "الأرصدة كما هي اليوم. عمر الدين من تاريخ فاتورة المورد، أو من يوم الاستلام إن لم يُكتب"
+        " تاريخها. البضاعة المستلمة قبل بدء حسابات الموردين لا تظهر إلا إذا أُدخلت رصيداً"
+        " افتتاحياً.",
+        "Balances as they stand today. A debt's age counts from the supplier's invoice date, or"
+        " the day of receipt when none was written. Goods received before the supplier accounts"
+        " started show only if entered as an opening balance.",
     ),
 }
 

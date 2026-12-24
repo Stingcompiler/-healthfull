@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -14,6 +15,7 @@ from domain.ledger import (
     Dim,
     JournalDraft,
     JournalLine,
+    MoneyRoute,
     RevenueLine,
     Side,
     SourceType,
@@ -28,8 +30,10 @@ from domain.ledger import (
     post_payment_received,
     post_refund,
     post_shift_variance,
+    post_supplier_debt,
     post_transfer_confirmed,
     post_transfer_rejected,
+    post_voucher,
     trial_balance,
 )
 from domain.money import ZERO
@@ -88,6 +92,11 @@ def test_chart_matches_architecture() -> None:
         # ADR 0035: what approved statements give the doctors, and what is still owed to them.
         A.DOCTOR_SHARE: {Dim.DOCTOR},
         A.DOCTOR_PAYABLE: {Dim.DOCTOR},
+        # ADR 0036: supplier accounts and expenses.
+        A.SUPPLIER_PAYABLE: {Dim.SUPPLIER},
+        A.OPENING_BALANCE: set(),
+        A.STOCK_PURCHASES: {Dim.SUPPLIER},
+        A.EXPENSE: {Dim.CATEGORY},
     }
     assert set(expected_dims) == set(Account)
     for account, dims in expected_dims.items():
@@ -244,3 +253,42 @@ def test_account_balance_uses_normal_side() -> None:
     assert account_balance([d], A.PATIENT_CREDIT) == Decimal("100.00")
     assert account_balance([d], A.PATIENT_CREDIT, patient=4) == 0
     assert trial_balance([d]) == {A.CASH: Decimal("100.00"), A.PATIENT_CREDIT: Decimal("-100.00")}
+
+
+@given(pos, st.sampled_from(list(MoneyRoute)))
+def test_a_voucher_and_its_reversal_cancel_out(amount: Decimal, route: MoneyRoute) -> None:
+    shift = 7 if route is MoneyRoute.DRAWER else None
+    cases: tuple[tuple[dict[str, Any], Account], ...] = (
+        ({"category_id": 1}, A.EXPENSE),
+        ({"supplier_id": 2}, A.SUPPLIER_PAYABLE),
+        ({"doctor_id": 3}, A.DOCTOR_PAYABLE),
+    )
+    for paid_for, account in cases:
+        paid = post_voucher(1, amount, route=route, shift_id=shift, **paid_for)
+        back = post_voucher(2, amount, route=route, shift_id=shift, reversal=True, **paid_for)
+        assert_balanced(paid)
+        assert {ln.account for ln in paid.lines} & MONEY_ACCOUNTS
+        assert next(ln.debit for ln in paid.lines if ln.account is account) == amount
+        assert set(trial_balance([paid, back]).values()) == {Decimal("0.00")}
+
+
+def test_a_voucher_pays_for_one_thing_from_an_open_drawer() -> None:
+    amount = Decimal("5.00")
+    with pytest.raises(DomainError) as exc:
+        post_voucher(1, amount, route=MoneyRoute.SAFE)
+    assert exc.value.code == "JOURNAL_DIMENSIONS_INVALID"
+    with pytest.raises(DomainError) as exc:
+        post_voucher(1, amount, route=MoneyRoute.DRAWER, category_id=1)
+    assert exc.value.code == "SHIFT_NOT_OPEN"
+
+
+@given(amounts, amounts, st.booleans())
+def test_supplier_debts_balance_and_goods_sent_back_undo_them(
+    bought: Decimal, back: Decimal, opening: bool
+) -> None:
+    entries = [
+        post_supplier_debt(1, 4, bought, opening=opening),
+        post_supplier_debt(2, 4, -back, opening=opening),
+    ]
+    assert account_balance(entries, A.SUPPLIER_PAYABLE, supplier=4) == bought - back
+    assert sum(trial_balance(entries).values(), Decimal(0)) == 0

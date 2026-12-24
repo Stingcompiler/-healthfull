@@ -2,7 +2,8 @@
 
 * A cashier has at most one open shift; money is taken and refunded only in an open shift.
 * Expected cash = opening float + confirmed cash in - cash refunds - cash handovers out
-  (+ handovers in, when a drawer receives cash from another shift).
+  (+ handovers in, when a drawer receives cash from another shift) - cash paid out by voucher
+  (+ what of it came back, ADR 0036).
 * The cashier enters counted cash; variance = counted - expected (positive = over). A
   non-zero variance needs an explanation. A closed shift never changes.
 * A later effect of a closed shift's money (a transfer rejected after close) posts to the
@@ -16,7 +17,7 @@ Error codes: ``SHIFT_NOT_OPEN``, ``SHIFT_CLOSED``, ``SHIFT_ALREADY_OPEN``,
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from decimal import Decimal
 from enum import StrEnum
 
@@ -56,14 +57,19 @@ class CashMovements:
     cash_refunds: Decimal
     handovers_out: Decimal = ZERO
     handovers_in: Decimal = ZERO
+    #: Vouchers paid from the drawer: suppliers, expenses, doctors (ADR 0036).
+    paid_out: Decimal = ZERO
+    #: Money of a reversed voucher put back into this drawer.
+    paid_back: Decimal = ZERO
 
     def __post_init__(self) -> None:
-        for name in ("opening_float", "cash_in", "cash_refunds", "handovers_out", "handovers_in"):
-            require_non_negative(getattr(self, name), name)
+        for f in fields(self):
+            require_non_negative(getattr(self, f.name), f.name)
 
 
 def expected_cash(m: CashMovements) -> Decimal:
-    return m.opening_float + m.cash_in - m.cash_refunds - m.handovers_out + m.handovers_in
+    came = m.opening_float + m.cash_in + m.handovers_in + m.paid_back
+    return came - m.cash_refunds - m.handovers_out - m.paid_out
 
 
 def variance(counted: Decimal, expected: Decimal) -> Decimal:
@@ -111,7 +117,7 @@ def validate_close(
 
 
 def ensure_cash_available(amount: Decimal, cash_on_hand: Decimal) -> None:
-    """Cash paid out (refund, handover) cannot exceed the drawer's expected cash."""
+    """Cash paid out (refund, handover, voucher) cannot exceed the drawer's expected cash."""
     if require_non_negative(amount, "amount") > cash_on_hand:
         raise DomainError(
             "CASH_INSUFFICIENT",

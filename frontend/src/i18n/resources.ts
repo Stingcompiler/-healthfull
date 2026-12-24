@@ -20,6 +20,7 @@ import arNav from "./locales/ar/nav.json";
 import arNursing from "./locales/ar/nursing.json";
 import arOps from "./locales/ar/ops.json";
 import arPatients from "./locales/ar/patients.json";
+import arPayables from "./locales/ar/payables.json";
 import arPharmacy from "./locales/ar/pharmacy.json";
 import arPortal from "./locales/ar/portal.json";
 import arReports from "./locales/ar/reports.json";
@@ -40,6 +41,7 @@ import enNav from "./locales/en/nav.json";
 import enNursing from "./locales/en/nursing.json";
 import enOps from "./locales/en/ops.json";
 import enPatients from "./locales/en/patients.json";
+import enPayables from "./locales/en/payables.json";
 import enPharmacy from "./locales/en/pharmacy.json";
 import enPortal from "./locales/en/portal.json";
 import enReports from "./locales/en/reports.json";
@@ -56,6 +58,7 @@ export const en = {
   visits: enVisits,
   clinic: enClinic,
   cashier: enCashier,
+  payables: enPayables,
   pharmacy: enPharmacy,
   lab: enLab,
   nursing: enNursing,
@@ -79,6 +82,7 @@ export const ar = {
   visits: arVisits,
   clinic: arClinic,
   cashier: arCashier,
+  payables: arPayables,
   pharmacy: arPharmacy,
   lab: arLab,
   nursing: arNursing,

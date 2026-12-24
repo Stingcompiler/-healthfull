@@ -37,6 +37,7 @@ import { DocStatusBadge, ErrorAlert, LabeledField, QtyText, StoreSelect } from "
 import { ItemPicker } from "../components/pickers";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { ReceiptPriceWarnings } from "../components/ReceiptPriceWarnings";
+import { PayOnDelivery, ReceiptSupplierSection } from "../components/ReceiptSupplier";
 import { parseCost, parseWhole } from "../lib/qty";
 import { useNames } from "../lib/use-names";
 import type { GoodsReceipt, GoodsReceiptLineIn, ReceiptStatus, StockItemListItem } from "../types";
@@ -56,6 +57,7 @@ export function ReceiptsPage() {
   const action = useReceiptAction();
   const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState<GoodsReceipt | null>(null);
+  const [payOnDelivery, setPayOnDelivery] = useState(false);
   const [confirm, setConfirm] = useState<{ receipt: GoodsReceipt; action: "post" | "cancel" } | null>(null);
 
   const actions = (r: GoodsReceipt): DataTableRowAction[] =>
@@ -221,7 +223,9 @@ export function ReceiptsPage() {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => {
-          if (!o) setConfirm(null);
+          if (o) return;
+          setConfirm(null);
+          setPayOnDelivery(false);
         }}
         title={
           confirm?.action === "post"
@@ -233,11 +237,20 @@ export function ReceiptsPage() {
         destructive={confirm?.action === "cancel"}
         onConfirm={async () => {
           if (!confirm) return;
-          const updated = await action.mutateAsync({ receiptId: confirm.receipt.id, action: confirm.action });
+          const updated = await action.mutateAsync({
+            receiptId: confirm.receipt.id,
+            action: confirm.action,
+            payOnDelivery,
+          });
           if (viewing?.id === updated.id) setViewing(updated);
         }}
       >
-        {confirm?.action === "post" ? <ReceiptPriceWarnings receiptId={confirm.receipt.id} /> : null}
+        {confirm?.action === "post" ? (
+          <>
+            <PayOnDelivery receiptId={confirm.receipt.id} checked={payOnDelivery} onChange={setPayOnDelivery} />
+            <ReceiptPriceWarnings receiptId={confirm.receipt.id} />
+          </>
+        ) : null}
       </ConfirmDialog>
     </div>
   );
@@ -305,6 +318,7 @@ function ReceiptDialog({
               <MoneyText value={receipt.total_cost} />
             </p>
             {receipt.status === "cancelled" ? null : <ReceiptPriceWarnings receiptId={receipt.id} />}
+            {receipt.status === "posted" ? <ReceiptSupplierSection receipt={receipt} /> : null}
             {receipt.posted_by ? (
               <p className="text-sm text-muted">
                 {t("receipts.postedBy", { name: names.person(receipt.posted_by) })}{" "}

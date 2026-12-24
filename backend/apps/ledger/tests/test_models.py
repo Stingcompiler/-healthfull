@@ -29,6 +29,10 @@ EXPECTED_CODES = {
     "CASH_SAFE",  # ADR 0006: cash in the safe or in transit between drawers
     "DOCTOR_SHARE",  # ADR 0035: what approved statements give the doctors
     "DOCTOR_PAYABLE",
+    "SUPPLIER_PAYABLE",  # ADR 0036: supplier accounts and expenses
+    "STOCK_PURCHASES",
+    "OPENING_BALANCE",
+    "EXPENSE",
 }
 
 
@@ -37,7 +41,9 @@ def test_chart_matches_architecture_and_migration_copy() -> None:
     migration = importlib.import_module("apps.ledger.migrations.0003_seed_accounts")
     added = importlib.import_module("apps.ledger.migrations.0005_seed_cash_safe")
     doctors = importlib.import_module("apps.ledger.migrations.0007_seed_doctor_accounts")
-    assert [tuple(row) for row in [*migration.CHART, *added.ADDED, *doctors.ADDED]] == [
+    payables = importlib.import_module("apps.ledger.migrations.0009_seed_payable_accounts")
+    seeded = [*migration.CHART, *added.ADDED, *doctors.ADDED, *payables.ADDED]
+    assert [tuple(row) for row in seeded] == [
         (a.code, a.name_ar, a.name_en, a.kind, a.normal_balance) for a in CHART
     ]
 

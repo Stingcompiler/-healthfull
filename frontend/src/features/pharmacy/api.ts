@@ -17,6 +17,7 @@ import type {
   PackUnitPatch,
   PharmacySaleIn,
   PriceStatus,
+  ReceiptReturnIn,
   ReceiptStatus,
   StockAdjustmentIn,
   StockItemIn,
@@ -52,6 +53,7 @@ export const pharmacyKeys = {
   margins: (filters: MarginFilters) => ["pharmacy", "margins", filters] as const,
   itemMargin: (itemId: number) => ["pharmacy", "item-margin", itemId] as const,
   receiptWarnings: (receiptId: number) => ["pharmacy", "receipt-warnings", receiptId] as const,
+  receiptSupplier: (receiptId: number) => ["pharmacy", "receipt-supplier", receiptId] as const,
   returns: (q: string, page: number) => ["pharmacy", "returns", q, page] as const,
 };
 
@@ -400,10 +402,46 @@ export function useCreateReceipt() {
 }
 
 export function useReceiptAction() {
-  return usePharmacyMutation(({ receiptId, action }: { receiptId: number; action: "post" | "cancel" }) =>
-    action === "post"
-      ? unwrap(api.POST("/api/pharmacy/receipts/{receipt_id}/post", { params: { path: { receipt_id: receiptId } } }))
-      : unwrap(api.POST("/api/pharmacy/receipts/{receipt_id}/cancel", { params: { path: { receipt_id: receiptId } } })),
+  return usePharmacyMutation(
+    ({
+      receiptId,
+      action,
+      payOnDelivery = false,
+    }: {
+      receiptId: number;
+      action: "post" | "cancel";
+      payOnDelivery?: boolean;
+    }) =>
+      action === "post"
+        ? unwrap(
+            api.POST("/api/pharmacy/receipts/{receipt_id}/post", {
+              params: { path: { receipt_id: receiptId } },
+              body: { pay_on_delivery: payOnDelivery },
+            }),
+          )
+        : unwrap(
+            api.POST("/api/pharmacy/receipts/{receipt_id}/cancel", { params: { path: { receipt_id: receiptId } } }),
+          ),
+  );
+}
+
+/** What a receipt still owes its supplier and what of it can go back (ADR 0036). */
+export function useReceiptSupplier(receiptId: number) {
+  return useQuery({
+    queryKey: pharmacyKeys.receiptSupplier(receiptId),
+    queryFn: () =>
+      unwrap(api.GET("/api/pharmacy/receipts/{receipt_id}/supplier", { params: { path: { receipt_id: receiptId } } })),
+  });
+}
+
+export function useRequestReceiptReturn() {
+  return usePharmacyMutation(({ receiptId, ...body }: { receiptId: number } & ReceiptReturnIn) =>
+    unwrap(
+      api.POST("/api/pharmacy/receipts/{receipt_id}/returns", {
+        params: { path: { receipt_id: receiptId } },
+        body,
+      }),
+    ),
   );
 }
 

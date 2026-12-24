@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
+import { isAmount, normalizeAmountInput } from "@/features/cashier/lib/money";
 import { useTranslateError } from "@/lib/api/translate-error";
 import { PERSON_ROLES, ROLES } from "@/lib/auth/permissions";
 import { vmsg } from "@/lib/validation";
@@ -63,6 +64,10 @@ const schema = z.object({
   suggested_price_step: z.string(),
   allow_partial_payment: z.boolean(),
   claims_second_approver: z.boolean(),
+  voucher_second_approval_above: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || isAmount(v), vmsg("admin:policies.amountRange")),
   show_estimated_cost: z.boolean(),
   partial_dispense_remainder: z.enum(["defer", "refund"]),
   pending_transfer_alert_days: intIn(1, 90),
@@ -85,6 +90,7 @@ function toValues(policy: PolicyOut): Values {
     suggested_price_step: policy.suggested_price_step,
     allow_partial_payment: policy.allow_partial_payment,
     claims_second_approver: policy.claims_second_approver,
+    voucher_second_approval_above: policy.voucher_second_approval_above ?? "",
     show_estimated_cost: policy.show_estimated_cost,
     partial_dispense_remainder: policy.partial_dispense_remainder,
     pending_transfer_alert_days: String(policy.pending_transfer_alert_days),
@@ -115,6 +121,9 @@ function toBody(values: Values): PolicyIn {
     suggested_price_step: values.suggested_price_step,
     allow_partial_payment: values.allow_partial_payment,
     claims_second_approver: values.claims_second_approver,
+    // Empty is "no limit": whoever may approve vouchers may approve their own.
+    voucher_second_approval_above:
+      values.voucher_second_approval_above === "" ? null : normalizeAmountInput(values.voucher_second_approval_above),
     show_estimated_cost: values.show_estimated_cost,
     partial_dispense_remainder: values.partial_dispense_remainder,
     pending_transfer_alert_days: Number(values.pending_transfer_alert_days),
@@ -193,6 +202,16 @@ function PolicyForm({ policy }: { policy: PolicyOut }) {
             name="claims_second_approver"
             label={t("admin:policies.claimsSecondApprover")}
             description={t("admin:policies.claimsSecondApproverHint")}
+          />
+          <TextField
+            control={form.control}
+            name="voucher_second_approval_above"
+            label={t("admin:policies.voucherLimit")}
+            description={t("admin:policies.voucherLimitHint")}
+            placeholder={t("admin:policies.noVoucherLimit")}
+            inputMode="decimal"
+            dir="ltr"
+            className="md:max-w-md"
           />
           <div className="grid gap-4 md:grid-cols-2">
             <TextField

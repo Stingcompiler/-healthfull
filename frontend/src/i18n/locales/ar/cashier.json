@@ -11,7 +11,8 @@
     "refunds": "الاستردادات",
     "performFirst": "التنفيذ أولاً",
     "review": "مراجعة الورديات",
-    "receiptCheck": "التحقق من إيصال"
+    "receiptCheck": "التحقق من إيصال",
+    "payouts": "صرف من الدرج"
   },
   "validation": {
     "amount": "أدخل مبلغاً، مثل 15000 أو 2500.50",
@@ -318,7 +319,11 @@
     "lineCount_two": "خدمتان",
     "lineCount_few": "{{count}} خدمات",
     "lineCount_many": "{{count}} خدمة",
-    "lineCount_other": "{{count}} خدمة"
+    "lineCount_other": "{{count}} خدمة",
+    "paidOut": "مدفوع من الدرج",
+    "paidBack": "مبالغ مصروفة عادت إلى الدرج",
+    "paidOutTitle": "سندات صُرفت من الدرج",
+    "paidOutBack": "عكس"
   },
   "shiftPage": {
     "title": "ورديتي",

@@ -6,8 +6,9 @@ is the only writer of ``JournalEntry`` / ``JournalLine``. The database refuses u
 entries at commit and any UPDATE/DELETE, so a posting is never edited: a correction is a new
 entry.
 
-Dimension mapping: ``shift``, ``patient``, ``invoice``, ``payer``, ``department`` and ``doctor``
-become the foreign keys of ``JournalLine``; ``service_kind`` is stored as text. Department ``0``
+Dimension mapping: ``shift``, ``patient``, ``invoice``, ``payer``, ``department``, ``doctor``,
+``supplier`` and ``category`` (an expense category) become the foreign keys of ``JournalLine``;
+``service_kind`` is stored as text. Department ``0``
 is the domain's stand-in for "no department" (a service without one) and is stored as NULL.
 """
 
@@ -52,6 +53,9 @@ SOURCE_TYPES: dict[dl.SourceType, str] = {
     dl.SourceType.HANDOVER_RECEIPT: DbSourceType.HANDOVER_RECEIPT,
     dl.SourceType.HANDOVER_CANCELLED: DbSourceType.HANDOVER_CANCEL,
     dl.SourceType.DOCTOR_STATEMENT: DbSourceType.DOCTOR_STATEMENT,
+    dl.SourceType.SUPPLIER_DEBT: DbSourceType.SUPPLIER_DEBT,
+    dl.SourceType.VOUCHER: DbSourceType.VOUCHER,
+    dl.SourceType.VOUCHER_REVERSAL: DbSourceType.VOUCHER_REVERSAL,
 }
 
 #: Sentinel the services pass as ``department_id`` for revenue without a department.
@@ -64,8 +68,11 @@ _FK_DIMS = {
     dl.Dim.PAYER: "payer_id",
     dl.Dim.DEPARTMENT: "department_id",
     dl.Dim.DOCTOR: "doctor_id",
+    dl.Dim.SUPPLIER: "supplier_id",
+    dl.Dim.CATEGORY: "expense_category_id",
 }
-_FILTERS = {"shift", "patient", "invoice", "payer", "department", "service_kind", "doctor"}
+#: Filter name to the column it reads.
+_FILTERS = {str(dim): column for dim, column in _FK_DIMS.items()} | {"service_kind": "service_kind"}
 
 
 def _accounts() -> dict[str, Account]:
@@ -138,7 +145,7 @@ def post(
 
 
 def _filters(dims: dict[str, Any]) -> Q:
-    unknown = set(dims) - _FILTERS
+    unknown = set(dims) - set(_FILTERS)
     if unknown:
         raise ValueError(f"Unknown ledger dimensions: {sorted(unknown)}")
     q = Q()
@@ -146,7 +153,7 @@ def _filters(dims: dict[str, Any]) -> Q:
         if name == "service_kind":
             q &= Q(service_kind=str(value))
         else:
-            q &= Q(**{f"{name}_id": getattr(value, "pk", value)})
+            q &= Q(**{_FILTERS[name]: getattr(value, "pk", value)})
     return q
 
 
@@ -154,9 +161,9 @@ def account_balance(code: str, **dimensions: Any) -> Decimal:
     """Balance of account ``code`` on its normal side, filtered by dimensions.
 
     ``dimensions`` take model instances or ids: ``shift``, ``patient``, ``invoice``,
-    ``payer``, ``department``, ``doctor``, ``service_kind``. A debit-normal account (CASH,
-    AR_PATIENT) is positive when debits exceed credits; a credit-normal one (PATIENT_CREDIT,
-    REVENUE) when credits exceed debits.
+    ``payer``, ``department``, ``doctor``, ``supplier``, ``category``, ``service_kind``. A
+    debit-normal account (CASH, AR_PATIENT) is positive when debits exceed credits; a
+    credit-normal one (PATIENT_CREDIT, REVENUE) when credits exceed debits.
     """
     account = dl.Account(code)
     sums = JournalLine.objects.filter(Q(account__code=code) & _filters(dimensions)).aggregate(
@@ -168,9 +175,9 @@ def account_balance(code: str, **dimensions: Any) -> Decimal:
 
 def balances_by(code: str, dimension: str) -> dict[int, Decimal]:
     """:func:`account_balance` of ``code`` for every value of one dimension, in one query."""
-    if dimension not in _FILTERS - {"service_kind"}:
+    if dimension not in set(_FILTERS) - {"service_kind"}:
         raise ValueError(f"Unknown ledger dimension: {dimension}")
-    field = f"{dimension}_id"
+    field = _FILTERS[dimension]
     rows = (
         JournalLine.objects.filter(account__code=code, **{f"{field}__isnull": False})
         .values(field)

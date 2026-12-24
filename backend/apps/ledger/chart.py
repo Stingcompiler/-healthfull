@@ -42,6 +42,18 @@ CHART: tuple[AccountDef, ...] = (
     # ADR 0035: the doctors' shares of approved statements; ledger.0007.
     AccountDef("DOCTOR_SHARE", "نسب الأطباء", "Doctor fee shares", "expense", "debit"),
     AccountDef("DOCTOR_PAYABLE", "مستحقات الأطباء", "Owed to doctors", "liability", "credit"),
+    # ADR 0036: suppliers and expenses; ledger.0009. STOCK_PURCHASES is what was bought, not what
+    # it cost to sell: that is measured by the stock moves.
+    AccountDef("SUPPLIER_PAYABLE", "مستحقات الموردين", "Owed to suppliers", "liability", "credit"),
+    AccountDef(
+        "STOCK_PURCHASES",
+        "بضاعة مشتراة من الموردين",
+        "Goods bought from suppliers",
+        "asset",
+        "debit",
+    ),
+    AccountDef("OPENING_BALANCE", "أرصدة افتتاحية", "Opening balances", "equity", "credit"),
+    AccountDef("EXPENSE", "المصروفات", "Expenses paid", "expense", "debit"),
 )
 
 ACCOUNT_CODES: frozenset[str] = frozenset(a.code for a in CHART)

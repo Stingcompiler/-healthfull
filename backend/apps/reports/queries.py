@@ -228,6 +228,13 @@ def _revenue_by(filters: Filters, invoice_key: Any, credit_key: Any) -> dict[Any
     return out
 
 
+def billed_net(filters: Filters) -> Decimal:
+    """Net revenue as the revenue report shows it: approved invoices less discounts and credit
+    notes, payer shares included."""
+    by_dept = _revenue_by(filters, F("department_id"), F("invoice_line__department_id"))
+    return money(sum((acc.totals().net for acc in by_dept.values()), ZERO))
+
+
 def _patient_payments(filters: Filters) -> Any:
     start, end = window(filters)
     return Payment.objects.filter(

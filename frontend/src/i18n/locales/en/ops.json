@@ -400,7 +400,8 @@
       "integrity_failed": "The daily integrity check found problems in the books or the stock",
       "online_booking_requested": "A new online booking request waits for approval",
       "online_booking_cancelled_by_patient": "A booker cancelled an online booking",
-      "other": "New notification"
+      "other": "New notification",
+      "voucher_waiting": "Payment voucher {{number, bidi}} is waiting for approval"
     }
   }
 }

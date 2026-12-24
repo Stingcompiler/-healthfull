@@ -112,6 +112,9 @@ export function AdjustmentsPage() {
         cell: ({ row }) => (
           <span className="flex flex-col">
             <span>{names.label(row.original.reason)}</span>
+            {row.original.receipt_number ? (
+              <bdi className="num text-xs text-muted">{row.original.receipt_number}</bdi>
+            ) : null}
             {row.original.note ? <span className="text-xs text-muted">{row.original.note}</span> : null}
           </span>
         ),
@@ -215,6 +218,11 @@ export function AdjustmentsPage() {
               <span className="flex flex-col gap-0.5 text-sm">{lineSummary(a)}</span>
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
                 <span>{names.label(a.reason)}</span>
+                {a.receipt_number ? (
+                  <span>
+                    {t("adjustments.fromReceipt")} <bdi className="num">{a.receipt_number}</bdi>
+                  </span>
+                ) : null}
                 <span>{names.person(a.requested_by)}</span>
               </span>
             </div>

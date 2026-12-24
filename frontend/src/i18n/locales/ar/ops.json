@@ -456,7 +456,8 @@
       "integrity_failed": "وجد فحص السلامة اليومي مشكلات في الحسابات أو المخزون",
       "online_booking_requested": "طلب حجز جديد عبر الإنترنت بانتظار التأكيد",
       "online_booking_cancelled_by_patient": "ألغى صاحب الحجز حجزاً تم عبر الإنترنت",
-      "other": "إشعار جديد"
+      "other": "إشعار جديد",
+      "voucher_waiting": "سند الصرف {{number, bidi}} ينتظر الاعتماد"
     }
   }
 }

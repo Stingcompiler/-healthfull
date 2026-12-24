@@ -73,6 +73,18 @@
     "lab_turnaround": {
       "title": "Lab turnaround and volume",
       "description": "Minutes from sample to approved result per test, and tests ordered and done."
+    },
+    "operating_result": {
+      "title": "Operating result",
+      "description": "Revenue less the cost of goods, doctor shares, expenses and write-offs. A management guide, not a statutory statement."
+    },
+    "expenses": {
+      "title": "Expenses",
+      "description": "What was paid under each category, and every voucher behind it."
+    },
+    "supplier_debts": {
+      "title": "Supplier debts by age",
+      "description": "What each supplier is owed today, by the age of the debt."
     }
   },
   "empty": {

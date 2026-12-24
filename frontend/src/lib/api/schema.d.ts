@@ -4338,6 +4338,424 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payables/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every expense category, in use or not */
+        get: operations["payables_list_categories"];
+        put?: never;
+        /**
+         * Add an expense category; answers every category
+         * @description 409 CATEGORY_NAME_REQUIRED, CATEGORY_DUPLICATE.
+         */
+        post: operations["payables_create_category"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a category or stop using it; answers every category
+         * @description 409 CATEGORY_NAME_REQUIRED, CATEGORY_DUPLICATE.
+         */
+        put: operations["payables_update_category"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/doctor-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved doctor statements and what was paid of them */
+        get: operations["payables_list_doctor_statements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/drawer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vouchers waiting for a drawer, and the reader's own */
+        get: operations["payables_get_drawer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/drawer/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for an expense from the drawer; approved at the desk it is paid at once
+         * @description 409 CATEGORY_INACTIVE, INVALID_AMOUNT, APPROVER_INVALID, APPROVER_NOT_PERMITTED, VOUCHER_SECOND_APPROVER, SHIFT_NOT_OPEN, CASH_INSUFFICIENT; 423 ACCOUNT_LOCKED.
+         */
+        post: operations["payables_create_drawer_expense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/drawer/{voucher_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay an approved voucher from the reader's own open shift
+         * @description 409 VOUCHER_NOT_APPROVED, VOUCHER_ROUTE_DIFFERS, SHIFT_NOT_OPEN, CASH_INSUFFICIENT, SUPPLIER_DEBT_OVERPAID.
+         */
+        post: operations["payables_pay_drawer_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/drawer/{voucher_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back one's own request before it is paid
+         * @description 403 on someone else's. 409 VOUCHER_NOT_REQUESTED, REASON_REQUIRED.
+         */
+        post: operations["payables_withdraw_drawer_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/entries/{entry_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a wrong opening balance
+         * @description 409 SUPPLIER_ENTRY_NOT_OPENING, SUPPLIER_ENTRY_REVERSED, SUPPLIER_DEBT_PROMISED.
+         */
+        post: operations["payables_reverse_opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories, banks, the approval limit and whether supplier accounts started */
+        get: operations["payables_get_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check that the /api/payables router is reachable */
+        get: operations["payables_get_ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the supplier accounts: receipts posted from now on owe their supplier
+         * @description 409 SUPPLIER_ACCOUNTS_STARTED.
+         */
+        post: operations["payables_start_accounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the center owes each supplier, by age */
+        get: operations["payables_list_suppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/suppliers/{supplier_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One supplier: what is open, and its age */
+        get: operations["payables_get_supplier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/suppliers/{supplier_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A supplier's account line by line, newest first */
+        get: operations["payables_list_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/suppliers/{supplier_id}/openings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter a debt from before the accounts started
+         * @description 409 SUPPLIER_ACCOUNTS_NOT_STARTED, OPENING_DATE_INVALID, OPENING_DUPLICATE, INVALID_AMOUNT.
+         */
+        post: operations["payables_add_opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/suppliers/{supplier_id}/use-advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle the oldest debts from what the supplier already holds
+         * @description 409 SUPPLIER_NOTHING_TO_MATCH.
+         */
+        post: operations["payables_use_advance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment vouchers, newest first */
+        get: operations["payables_list_vouchers"];
+        put?: never;
+        /**
+         * Ask for money for an expense, a supplier or a doctor's statement
+         * @description Approved at once when the reader may approve it. 409 VOUCHER_SUBJECT_REQUIRED, CATEGORY_INACTIVE, PAYEE_REQUIRED, DESCRIPTION_REQUIRED, INVALID_AMOUNT, SUPPLIER_ACCOUNTS_NOT_STARTED, SUPPLIER_DEBT_OVERPAID, SUPPLIER_ADVANCE_CONFIRM, VOUCHER_BILLS_DUPLICATE, DOCTOR_STATEMENT_NOT_APPROVED, DOCTOR_STATEMENT_OVERPAID; with pay_now also those of paying.
+         */
+        post: operations["payables_create_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers/{voucher_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One voucher: who asked, approved and paid it, and what it settled */
+        get: operations["payables_get_voucher"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers/{voucher_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a waiting voucher
+         * @description 409 VOUCHER_NOT_REQUESTED, VOUCHER_SECOND_APPROVER, VOUCHER_OWN_PAYOUT.
+         */
+        post: operations["payables_approve_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers/{voucher_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay an approved voucher from the safe or the bank
+         * @description A drawer voucher is paid by a cashier (payables_pay_drawer_voucher). 409 VOUCHER_NOT_APPROVED, SUPPLIER_DEBT_OVERPAID, BANK_REQUIRED, BANK_INACTIVE, REFERENCE_REQUIRED, PAYOUT_REFERENCE_USED, TRANSFER_DATE_FUTURE, CASH_INSUFFICIENT, SHIFT_NOT_OPEN.
+         */
+        post: operations["payables_pay_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers/{voucher_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a voucher not paid yet, or take back one's own request
+         * @description 403 on someone else's voucher without payables.approve. 409 VOUCHER_NOT_REQUESTED, REASON_REQUIRED.
+         */
+        post: operations["payables_reject_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payables/vouchers/{voucher_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a paid voucher: its money returned and what it settled is owed again
+         * @description 409 REASON_REQUIRED, VOUCHER_NOT_PAID, VOUCHER_REVERSED, VOUCHER_OWN_PAYOUT, PAYOUT_RETURN_ROUTE, SHIFT_NOT_OPEN.
+         */
+        post: operations["payables_reverse_voucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/bank-deposits/{deposit_id}/confirm": {
         parameters: {
             query?: never;
@@ -5503,7 +5921,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post a draft receipt: its batches enter the store */
+        /**
+         * Post a draft receipt: its batches enter the store
+         * @description Once supplier accounts started the receipt owes its supplier (ADR 0036). 409 SUPPLIER_ACCOUNTS_NOT_STARTED (pay_on_delivery).
+         */
         post: operations["pharmacy_post_receipt"];
         delete?: never;
         options?: never;
@@ -5523,6 +5944,43 @@ export interface paths {
          * @description Needs pharmacy.view and catalog.view_prices.
          */
         get: operations["pharmacy_list_receipt_price_warnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/receipts/{receipt_id}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to send goods of a posted receipt back to the supplier
+         * @description Approved like a stock adjustment. 409 RECEIPT_NOT_POSTED, RETURN_EXCEEDS_RECEIPT, STOCK_INSUFFICIENT.
+         */
+        post: operations["pharmacy_request_receipt_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/receipts/{receipt_id}/supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a receipt still owes its supplier, and what of it can go back */
+        get: operations["pharmacy_get_receipt_supplier"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6571,6 +7029,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expenses */
+        get: operations["reports_get_expenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/expenses/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expenses as an Excel workbook (.xlsx attachment) */
+        get: operations["reports_export_expenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/gross_margin": {
         parameters: {
             query?: never;
@@ -6631,6 +7123,40 @@ export interface paths {
         };
         /** Lab turnaround and volume as an Excel workbook (.xlsx attachment) */
         get: operations["reports_export_lab_turnaround"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/operating_result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operating result */
+        get: operations["reports_get_operating_result"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/operating_result/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operating result as an Excel workbook (.xlsx attachment) */
+        get: operations["reports_export_operating_result"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7022,6 +7548,40 @@ export interface paths {
         };
         /** Stock count variance as an Excel workbook (.xlsx attachment) */
         get: operations["reports_export_stock_variance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/supplier_debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier debts by age */
+        get: operations["reports_get_supplier_debts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/supplier_debts/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier debts by age as an Excel workbook (.xlsx attachment) */
+        get: operations["reports_export_supplier_debts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12571,6 +13131,15 @@ export interface components {
              */
             total_cost: string;
         };
+        /** GoodsReceiptPostIn */
+        GoodsReceiptPostIn: {
+            /**
+             * Pay On Delivery
+             * @description Ask for the total from the drawer for the supplier (ADR 0036)
+             * @default false
+             */
+            pay_on_delivery: boolean;
+        };
         /** GuestBookingCreatedOut */
         GuestBookingCreatedOut: {
             /**
@@ -14634,6 +15203,18 @@ export interface components {
              * @example 15000.00
              */
             opening_float: string;
+            /**
+             * Paid Back
+             * @description Money of reversed vouchers put back
+             * @example 15000.00
+             */
+            paid_back: string;
+            /**
+             * Paid Out
+             * @description Vouchers paid from the drawer (ADR 0036)
+             * @example 15000.00
+             */
+            paid_out: string;
         };
         /**
          * NameOut
@@ -15605,6 +16186,48 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[PayableEntryOut] */
+        Page_PayableEntryOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["PayableEntryOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[PayableStatementOut] */
+        Page_PayableStatementOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["PayableStatementOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[PayableVoucherOut] */
+        Page_PayableVoucherOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["PayableVoucherOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[PayerListOut] */
         Page_PayerListOut_: {
             /**
@@ -15814,6 +16437,22 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+        };
+        /** PaidOutOut */
+        PaidOutOut: {
+            /**
+             * Amount
+             * @description Negative when the money was put back
+             * @example 15000.00
+             */
+            amount: string;
+            /**
+             * Document
+             * @description Number of the payment voucher
+             */
+            document: string;
+            /** Payee */
+            payee: string;
         };
         /** PatientAllergyOut */
         PatientAllergyOut: {
@@ -16153,6 +16792,785 @@ export interface components {
             patient: components["schemas"]["ClinicPatientOut"];
             /** Recent Visits */
             recent_visits: components["schemas"]["VisitBriefOut"][];
+        };
+        /** PayableAgingOut */
+        PayableAgingOut: {
+            /**
+             * Days 0 30
+             * @example 400.00
+             */
+            days_0_30: string;
+            /**
+             * Days 31 60
+             * @example 400.00
+             */
+            days_31_60: string;
+            /**
+             * Days 61 90
+             * @example 400.00
+             */
+            days_61_90: string;
+            /**
+             * Days Over 90
+             * @example 400.00
+             */
+            days_over_90: string;
+        };
+        /** PayableBankIn */
+        PayableBankIn: {
+            /** Bank */
+            bank: string;
+            /** Reference */
+            reference: string;
+            /** Transfer Date */
+            transfer_date?: string | null;
+        };
+        /** PayableBillIn */
+        PayableBillIn: {
+            /**
+             * Amount
+             * @example 2500.50
+             */
+            amount: string;
+            /** Debt Id */
+            debt_id: number;
+        };
+        /** PayableCategoryIn */
+        PayableCategoryIn: {
+            /**
+             * Name Ar
+             * @default
+             */
+            name_ar: string;
+            /**
+             * Name En
+             * @default
+             */
+            name_en: string;
+        };
+        /** PayableCategoryOut */
+        PayableCategoryOut: {
+            /** Active */
+            active: boolean;
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** PayableCategoryUpdateIn */
+        PayableCategoryUpdateIn: {
+            /** Active */
+            active: boolean;
+            /**
+             * Name Ar
+             * @default
+             */
+            name_ar: string;
+            /**
+             * Name En
+             * @default
+             */
+            name_en: string;
+        };
+        /** PayableDrawerExpenseIn */
+        PayableDrawerExpenseIn: {
+            /**
+             * Amount
+             * @example 2500.50
+             */
+            amount: string;
+            /** @description A supervisor approving at the desk; the money is then paid at once */
+            approver?: components["schemas"]["ApproverIn"] | null;
+            /** Category Id */
+            category_id: number;
+            /** Description */
+            description: string;
+            /**
+             * Document No
+             * @default
+             */
+            document_no: string;
+            /** Payee */
+            payee: string;
+        };
+        /** PayableDrawerOut */
+        PayableDrawerOut: {
+            /** Categories */
+            categories: components["schemas"]["PayableCategoryOut"][];
+            /**
+             * Expected Cash
+             * @description Cash expected in it now
+             */
+            expected_cash: string | null;
+            /**
+             * Mine
+             * @description Asked for or paid by the reader, newest first (last 50)
+             */
+            mine: components["schemas"]["PayableVoucherOut"][];
+            /** Second Approval Above */
+            second_approval_above: string | null;
+            /**
+             * Shift Number
+             * @description The reader's open shift
+             */
+            shift_number: string | null;
+            /**
+             * To Pay
+             * @description Approved, waiting for a drawer
+             */
+            to_pay: components["schemas"]["PayableVoucherOut"][];
+        };
+        /** PayableEntryOut */
+        PayableEntryOut: {
+            /**
+             * Amount
+             * @description Positive: owed more; negative: owed less
+             * @example 400.00
+             */
+            amount: string;
+            /**
+             * Balance
+             * @description Owed after this entry
+             * @example 400.00
+             */
+            balance: string;
+            /**
+             * Dated
+             * Format: date
+             */
+            dated: string;
+            /** Document */
+            document: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opening" | "receipt" | "return" | "payment" | "reversal";
+            /** Note */
+            note: string;
+            /** Receipt Id */
+            receipt_id: number | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            recorded_by: components["schemas"]["PayableUserOut"];
+            /** Reversed */
+            reversed: boolean;
+            /**
+             * Reversible
+             * @description An opening balance that still stands
+             */
+            reversible: boolean;
+            /** Supplier Invoice No */
+            supplier_invoice_no: string;
+            /** Voucher Id */
+            voucher_id: number | null;
+        };
+        /** PayableMoneyOutOut */
+        PayableMoneyOutOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            bank: components["schemas"]["PayableNameOut"] | null;
+            by: components["schemas"]["PayableUserOut"];
+            /** Reference */
+            reference: string;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+            /** Shift Number */
+            shift_number: string | null;
+            /** Transfer Date */
+            transfer_date: string | null;
+        };
+        /** PayableNameOut */
+        PayableNameOut: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** PayableOpenItemOut */
+        PayableOpenItemOut: {
+            /**
+             * Amount
+             * @example 400.00
+             */
+            amount: string;
+            /**
+             * Dated
+             * Format: date
+             */
+            dated: string;
+            /** Days */
+            days: number;
+            /** Document */
+            document: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opening" | "receipt" | "return" | "payment" | "reversal";
+            /**
+             * Open
+             * @example 400.00
+             */
+            open: string;
+            /**
+             * Promised
+             * @description Asked for by waiting vouchers
+             * @example 400.00
+             */
+            promised: string;
+            /** Supplier Invoice No */
+            supplier_invoice_no: string;
+        };
+        /** PayableOpeningIn */
+        PayableOpeningIn: {
+            /**
+             * Amount
+             * @description Owed; below zero the supplier holds it
+             * @example 2500.50
+             */
+            amount: string;
+            /**
+             * Dated
+             * Format: date
+             */
+            dated: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** PayableOptionsOut */
+        PayableOptionsOut: {
+            /**
+             * Accounts Started At
+             * @description Null until a manager starts the supplier accounts
+             */
+            accounts_started_at: string | null;
+            /** Banks */
+            banks: components["schemas"]["PayableNameOut"][];
+            /**
+             * Categories
+             * @description In use only
+             */
+            categories: components["schemas"]["PayableCategoryOut"][];
+            /**
+             * Second Approval Above
+             * @description Vouchers above this need a second person; null = no limit
+             */
+            second_approval_above: string | null;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
+        /** PayablePayIn */
+        PayablePayIn: {
+            /** @description For a voucher paid by the bank */
+            transfer?: components["schemas"]["PayableBankIn"] | null;
+        };
+        /** PayableReasonIn */
+        PayableReasonIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** PayableRejectIn */
+        PayableRejectIn: {
+            /** Note */
+            note: string;
+        };
+        /** PayableReversalOut */
+        PayableReversalOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            by: components["schemas"]["PayableUserOut"];
+            /** Reason */
+            reason: string;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+            /** Shift Number */
+            shift_number: string | null;
+        };
+        /** PayableReverseIn */
+        PayableReverseIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * Route
+             * @description Where the money came back to
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+        };
+        /** PayableStatementOut */
+        PayableStatementOut: {
+            /**
+             * Amount Due
+             * @example 400.00
+             */
+            amount_due: string;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Doctor Name Ar */
+            doctor_name_ar: string;
+            /** Doctor Name En */
+            doctor_name_en: string;
+            /** Id */
+            id: number;
+            /** Number */
+            number: string;
+            /**
+             * Paid
+             * @example 400.00
+             */
+            paid: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Remaining
+             * @example 400.00
+             */
+            remaining: string;
+            /**
+             * Waiting
+             * @description Asked for, not paid yet
+             * @example 400.00
+             */
+            waiting: string;
+        };
+        /** PayableStatementParams */
+        PayableStatementParams: {
+            /**
+             * Open Only
+             * @description Only statements not paid in full
+             * @default false
+             */
+            open_only: boolean;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 25
+             */
+            page_size: number;
+            /** Q */
+            q?: string | null;
+            /** Statement Id */
+            statement_id?: number | null;
+        };
+        /** PayableStatementRefOut */
+        PayableStatementRefOut: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+        };
+        /** PayableSupplierOut */
+        PayableSupplierOut: {
+            /**
+             * Advance
+             * @description Paid or returned, not used on a debt yet
+             * @example 400.00
+             */
+            advance: string;
+            /** Advances */
+            advances: components["schemas"]["PayableOpenItemOut"][];
+            aging: components["schemas"]["PayableAgingOut"];
+            /**
+             * Balance
+             * @description owed less advance
+             * @example 400.00
+             */
+            balance: string;
+            /**
+             * Debts
+             * @description Still owed, oldest first
+             */
+            debts: components["schemas"]["PayableOpenItemOut"][];
+            /** Oldest Days */
+            oldest_days: number | null;
+            /**
+             * Owed
+             * @description Open debts
+             * @example 400.00
+             */
+            owed: string;
+            /** Phone */
+            phone: string;
+            /**
+             * Promised
+             * @description Debts that waiting vouchers will pay
+             * @example 400.00
+             */
+            promised: string;
+            /** Started At */
+            started_at: string | null;
+            supplier: components["schemas"]["PayableNameOut"];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
+        /** PayableSupplierRowOut */
+        PayableSupplierRowOut: {
+            /**
+             * Advance
+             * @description Paid or returned, not used on a debt yet
+             * @example 400.00
+             */
+            advance: string;
+            aging: components["schemas"]["PayableAgingOut"];
+            /**
+             * Balance
+             * @description owed less advance
+             * @example 400.00
+             */
+            balance: string;
+            /** Oldest Days */
+            oldest_days: number | null;
+            /**
+             * Owed
+             * @description Open debts
+             * @example 400.00
+             */
+            owed: string;
+            /** Phone */
+            phone: string;
+            /**
+             * Promised
+             * @description Debts that waiting vouchers will pay
+             * @example 400.00
+             */
+            promised: string;
+            supplier: components["schemas"]["PayableNameOut"];
+        };
+        /** PayableSuppliersOut */
+        PayableSuppliersOut: {
+            /**
+             * Advance
+             * @example 400.00
+             */
+            advance: string;
+            aging: components["schemas"]["PayableAgingOut"];
+            /**
+             * Owed
+             * @example 400.00
+             */
+            owed: string;
+            /** Started At */
+            started_at: string | null;
+            /** Suppliers */
+            suppliers: components["schemas"]["PayableSupplierRowOut"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
+        /** PayableUserOut */
+        PayableUserOut: {
+            /** Full Name Ar */
+            full_name_ar: string;
+            /** Full Name En */
+            full_name_en: string;
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+        };
+        /** PayableVoucherBillOut */
+        PayableVoucherBillOut: {
+            /**
+             * Amount
+             * @example 400.00
+             */
+            amount: string;
+            /**
+             * Dated
+             * Format: date
+             */
+            dated: string;
+            /** Debt Id */
+            debt_id: number;
+            /** Document */
+            document: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opening" | "receipt" | "return" | "payment" | "reversal";
+            /** Supplier Invoice No */
+            supplier_invoice_no: string;
+        };
+        /** PayableVoucherDetailOut */
+        PayableVoucherDetailOut: {
+            /**
+             * Advance
+             * @description The part that settles no debt
+             * @example 400.00
+             */
+            advance: string;
+            /**
+             * Amount
+             * @example 400.00
+             */
+            amount: string;
+            /** Bills */
+            bills: components["schemas"]["PayableVoucherBillOut"][];
+            /**
+             * Can Approve
+             * @description The reader may approve it now
+             */
+            can_approve: boolean;
+            category: components["schemas"]["PayableNameOut"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            decided_by: components["schemas"]["PayableUserOut"] | null;
+            /** Decision Note */
+            decision_note: string;
+            /** Description */
+            description: string;
+            /** Document No */
+            document_no: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "supplier" | "doctor";
+            /**
+             * Needs Second Person
+             * @description Above the center's limit
+             */
+            needs_second_person: boolean;
+            /** Number */
+            number: string;
+            paid: components["schemas"]["PayableMoneyOutOut"] | null;
+            /** Payee */
+            payee: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            requested_by: components["schemas"]["PayableUserOut"];
+            /**
+             * Return Routes
+             * @description Where its money may come back to if it is reversed
+             */
+            return_routes: ("drawer" | "safe" | "bank")[];
+            reversal: components["schemas"]["PayableReversalOut"] | null;
+            /** Reversed */
+            reversed: boolean;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+            /**
+             * Same Person
+             * @description Approved by whoever asked for it
+             */
+            same_person: boolean;
+            statement: components["schemas"]["PayableStatementRefOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "approved" | "paid" | "rejected";
+            supplier: components["schemas"]["PayableNameOut"] | null;
+        };
+        /** PayableVoucherIn */
+        PayableVoucherIn: {
+            /**
+             * Allow Advance
+             * @description What settles no debt is an advance
+             * @default false
+             */
+            allow_advance: boolean;
+            /**
+             * Amount
+             * @example 2500.50
+             */
+            amount: string;
+            /**
+             * Bills
+             * @description Debts to settle; null = the oldest first
+             */
+            bills?: components["schemas"]["PayableBillIn"][] | null;
+            /**
+             * Category Id
+             * @description An expense
+             */
+            category_id?: number | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Document No
+             * @default
+             */
+            document_no: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "supplier" | "doctor";
+            /**
+             * Pay Now
+             * @description Pay it at once from the safe or the bank, when it is approved
+             * @default false
+             */
+            pay_now: boolean;
+            /**
+             * Payee
+             * @default
+             */
+            payee: string;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+            /**
+             * Statement Id
+             * @description A doctor's approved statement
+             */
+            statement_id?: number | null;
+            /**
+             * Supplier Id
+             * @description A supplier payment
+             */
+            supplier_id?: number | null;
+            transfer?: components["schemas"]["PayableBankIn"] | null;
+        };
+        /** PayableVoucherOut */
+        PayableVoucherOut: {
+            /**
+             * Amount
+             * @example 400.00
+             */
+            amount: string;
+            category: components["schemas"]["PayableNameOut"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            decided_by: components["schemas"]["PayableUserOut"] | null;
+            /** Decision Note */
+            decision_note: string;
+            /** Description */
+            description: string;
+            /** Document No */
+            document_no: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "supplier" | "doctor";
+            /** Number */
+            number: string;
+            paid: components["schemas"]["PayableMoneyOutOut"] | null;
+            /** Payee */
+            payee: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            requested_by: components["schemas"]["PayableUserOut"];
+            reversal: components["schemas"]["PayableReversalOut"] | null;
+            /** Reversed */
+            reversed: boolean;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "drawer" | "safe" | "bank";
+            /**
+             * Same Person
+             * @description Approved by whoever asked for it
+             */
+            same_person: boolean;
+            statement: components["schemas"]["PayableStatementRefOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "approved" | "paid" | "rejected";
+            supplier: components["schemas"]["PayableNameOut"] | null;
+        };
+        /** PayableVoucherParams */
+        PayableVoucherParams: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Kind */
+            kind?: ("expense" | "supplier" | "doctor") | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 25
+             */
+            page_size: number;
+            /** Q */
+            q?: string | null;
+            /** Statement Id */
+            statement_id?: number | null;
+            /** Status */
+            status?: ("requested" | "approved" | "paid" | "rejected") | null;
+            /** Supplier Id */
+            supplier_id?: number | null;
         };
         /** PayerIn */
         PayerIn: {
@@ -16706,6 +18124,11 @@ export interface components {
              * @description Omitted keeps the current value; null removes the target
              */
             target_markup_percent?: number | string | null;
+            /**
+             * Voucher Second Approval Above
+             * @description Omitted keeps the current value; null removes the limit
+             */
+            voucher_second_approval_above?: number | string | null;
         };
         /** PolicyOut */
         PolicyOut: {
@@ -16759,6 +18182,11 @@ export interface components {
             target_markup_percent: string | null;
             /** Updated At */
             updated_at: string | null;
+            /**
+             * Voucher Second Approval Above
+             * @description Vouchers above this need a second person; null = no limit (ADR 0036)
+             */
+            voucher_second_approval_above: string | null;
         };
         /**
          * PortalAccessCodeRowOut
@@ -18796,6 +20224,104 @@ export interface components {
              */
             unit_cost: string;
         };
+        /** ReceiptReturnIn */
+        ReceiptReturnIn: {
+            /** Lines */
+            lines: components["schemas"]["ReceiptReturnLineIn"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** ReceiptReturnLineIn */
+        ReceiptReturnLineIn: {
+            /** Batch Id */
+            batch_id: number;
+            /** Units */
+            units: number;
+        };
+        /** ReceiptReturnOut */
+        ReceiptReturnOut: {
+            /** Adjustment Id */
+            adjustment_id: number;
+            /** Number */
+            number: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved" | "rejected";
+            /** Units */
+            units: number;
+        };
+        /** ReceiptSupplierOut */
+        ReceiptSupplierOut: {
+            /** Accounts Started */
+            accounts_started: boolean;
+            /** Batches */
+            batches: components["schemas"]["ReceivedBatchOut"][];
+            /**
+             * Debt
+             * @description Null: the receipt made no debt
+             */
+            debt: string | null;
+            /**
+             * Open
+             * @description Still owed on it
+             */
+            open: string | null;
+            /** Returns */
+            returns: components["schemas"]["ReceiptReturnOut"][];
+        };
+        /** ReceivedBatchOut */
+        ReceivedBatchOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /** Batch Id */
+            batch_id: number;
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Item Name Ar
+             * @description The Arabic generic name, else the Latin one
+             */
+            item_name_ar: string;
+            /** Received */
+            received: number;
+            /**
+             * Returnable
+             * @description Still in the store and not asked to go back
+             */
+            returnable: number;
+            /** Returned */
+            returned: number;
+            /**
+             * Value
+             * @description What was received cost
+             * @example 150.00
+             */
+            value: string;
+            /**
+             * Waiting
+             * @description Asked to go back, not approved yet
+             */
+            waiting: number;
+        };
         /** ReferralCancelIn */
         ReferralCancelIn: {
             /** Reason */
@@ -20069,6 +21595,11 @@ export interface components {
              */
             line_cancellations: components["schemas"]["ReasonCountOut"][];
             movements: components["schemas"]["MovementsOut"];
+            /**
+             * Paid Out
+             * @description Vouchers paid from this drawer or put back into it (ADR 0036)
+             */
+            paid_out: components["schemas"]["PaidOutOut"][];
             /** Pending */
             pending: components["schemas"]["ReportTransferOut"][];
             /** Refunds */
@@ -20558,6 +22089,11 @@ export interface components {
             /** Number */
             number: string;
             reason: components["schemas"]["PharmacyReasonOut"];
+            /**
+             * Receipt Number
+             * @description Goods going back to its supplier
+             */
+            receipt_number: string | null;
             /**
              * Requested At
              * Format: date-time
@@ -40286,6 +41822,1625 @@ export interface operations {
             };
         };
     };
+    payables_list_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableCategoryOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_create_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableCategoryIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableCategoryOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_update_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableCategoryUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableCategoryOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_list_doctor_statements: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                /** @description Only statements not paid in full */
+                open_only?: boolean;
+                statement_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PayableStatementOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_get_drawer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableDrawerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_create_drawer_expense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableDrawerExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableDrawerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_pay_drawer_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableDrawerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_withdraw_drawer_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableRejectIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableDrawerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_reverse_opening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableReasonIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_get_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableOptionsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_get_ping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PingOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_start_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSuppliersOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_list_suppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSuppliersOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_get_supplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_list_entries: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                supplier_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PayableEntryOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_add_opening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableOpeningIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_use_advance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableSupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_list_vouchers: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                status?: ("requested" | "approved" | "paid" | "rejected") | null;
+                kind?: ("expense" | "supplier" | "doctor") | null;
+                supplier_id?: number | null;
+                category_id?: number | null;
+                statement_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PayableVoucherOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_create_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableVoucherIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_get_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_approve_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_pay_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayablePayIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_reject_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableRejectIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payables_reverse_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayableReverseIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableVoucherDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     payments_confirm_with_deposit: {
         parameters: {
             query?: never;
@@ -42130,7 +45285,7 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 q?: string | null;
-                status?: ("requested" | "approved" | "rejected" | "paid") | null;
+                status?: ("requested" | "approved" | "paid" | "rejected") | null;
             };
             header?: never;
             path?: never;
@@ -45471,7 +48626,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GoodsReceiptPostIn"] | null;
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -45547,6 +48706,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptPriceWarningOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_request_receipt_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptReturnIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_get_receipt_supplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSupplierOut"];
                 };
             };
             /** @description Unauthorized */
@@ -49025,6 +52322,135 @@ export interface operations {
             };
         };
     };
+    reports_get_expenses: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_export_expenses: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     reports_get_gross_margin: {
         parameters: {
             query?: {
@@ -49220,6 +52646,135 @@ export interface operations {
         };
     };
     reports_export_lab_turnaround: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_get_operating_result: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_export_operating_result: {
         parameters: {
             query?: {
                 /** @description First day (local); default per report. */
@@ -50677,6 +54232,135 @@ export interface operations {
         };
     };
     reports_export_stock_variance: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_get_supplier_debts: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_export_supplier_debts: {
         parameters: {
             query?: {
                 /** @description First day (local); default per report. */
