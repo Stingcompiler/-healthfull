@@ -2764,6 +2764,301 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/doctor_shares/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reader's own approved statements, newest first */
+        get: operations["doctor_shares_list_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/mine/{statement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the reader's own approved statements */
+        get: operations["doctor_shares_get_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/mine/{statement_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of one of the reader's own approved statements */
+        get: operations["doctor_shares_list_my_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the doctors' statements of a month stand, and what is owed to each doctor */
+        get: operations["doctor_shares_get_month"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Doctors, and the services doctors may have a share in */
+        get: operations["doctor_shares_get_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/performers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say which doctor performed these services, or that none did
+         * @description 409 SHARE_LINE_NOT_PERFORMED, SHARE_LINE_HAS_DOCTOR, SHARE_LINE_STATED, SHARE_SELF_ASSIGNMENT.
+         */
+        post: operations["doctor_shares_record_performer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check that the /api/doctor_shares router is reachable */
+        get: operations["doctor_shares_get_ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every share rule: in force, to come and ended */
+        get: operations["doctor_shares_list_rules"];
+        put?: never;
+        /**
+         * Add a dated rule, alone or in place of the one in force; answers every rule
+         * @description 409 SHARE_RULE_INVALID, SHARE_RULE_OVERLAP, SHARE_RULE_CHANGES_EARNED, SHARE_RULE_PERIOD_CLOSED, SHARE_RULE_END_PAST.
+         */
+        post: operations["doctor_shares_create_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a rule that has not started; answers every rule
+         * @description 409 SHARE_RULE_STARTED.
+         */
+        delete: operations["doctor_shares_cancel_rule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/rules/{rule_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a rule its last day, today or later; answers every rule
+         * @description 409 SHARE_RULE_ENDED, SHARE_RULE_END_PAST, SHARE_RULE_INVALID, SHARE_RULE_OVERLAP.
+         */
+        post: operations["doctor_shares_end_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft the month's statements, or bring the drafts up to date
+         * @description One doctor or every doctor who earned something. For one doctor: 409 DOCTOR_STATEMENT_EMPTY, DOCTOR_STATEMENT_FROZEN, DOCTOR_STATEMENT_PASSED, DOCTOR_STATEMENT_DRAFT_OPEN, DOCTOR_STATEMENT_NOT_STARTED.
+         */
+        post: operations["doctor_shares_prepare_statements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/statements/{statement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One statement with its totals and what each service earned */
+        get: operations["doctor_shares_get_statement"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard a draft; what it listed stays to be stated
+         * @description 409 DOCTOR_STATEMENT_FROZEN.
+         */
+        delete: operations["doctor_shares_discard_statement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/statements/{statement_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze and number a draft, and post what the center owes the doctor
+         * @description 409 DOCTOR_STATEMENT_CHANGED (the draft was brought up to date: look again), DOCTOR_STATEMENT_PERIOD_OPEN, DOCTOR_STATEMENT_SELF_APPROVAL, DOCTOR_STATEMENT_FROZEN, DOCTOR_STATEMENT_EMPTY.
+         */
+        post: operations["doctor_shares_approve_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/statements/{statement_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole statement as an Excel workbook (.xlsx attachment) */
+        get: operations["doctor_shares_export_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/statements/{statement_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of a statement */
+        get: operations["doctor_shares_list_statement_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/doctor_shares/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Performed work no record names a doctor for, oldest first */
+        get: operations["doctor_shares_list_unassigned"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/jobs": {
         parameters: {
             query?: never;
@@ -6234,6 +6529,40 @@ export interface paths {
         };
         /** Today at a glance for the manager: collection, pending transfers, queue, alerts */
         get: operations["reports_get_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/doctor_statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Doctor statements */
+        get: operations["reports_get_doctor_statements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/doctor_statements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Doctor statements as an Excel workbook (.xlsx attachment) */
+        get: operations["reports_export_doctor_statements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11232,6 +11561,597 @@ export interface components {
             /** Name En */
             name_en: string;
         };
+        /** DoctorShareApproveIn */
+        DoctorShareApproveIn: {
+            /**
+             * Seen Net
+             * @description The net amount the approver saw.
+             * @example 400.00
+             */
+            seen_net: string;
+        };
+        /** DoctorShareByServiceOut */
+        DoctorShareByServiceOut: {
+            /**
+             * Base Amount
+             * @example 400.00
+             */
+            base_amount: string;
+            /**
+             * Center Amount
+             * @example 400.00
+             */
+            center_amount: string;
+            /** Lines */
+            lines: number;
+            service: components["schemas"]["DoctorShareServiceOut"];
+            /**
+             * Share
+             * @example 400.00
+             */
+            share: string;
+            /** Units */
+            units: number;
+        };
+        /** DoctorShareCenterOut */
+        DoctorShareCenterOut: {
+            /** Address */
+            address: string;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+            /** Phone */
+            phone: string;
+            /** Registration No */
+            registration_no: string;
+        };
+        /**
+         * DoctorShareChangesOut
+         * @description Later money and money taken back on lines of earlier statements.
+         */
+        DoctorShareChangesOut: {
+            /**
+             * Added
+             * @example 400.00
+             */
+            added: string;
+            /** Lines */
+            lines: number;
+            /**
+             * Taken Back
+             * @example 400.00
+             */
+            taken_back: string;
+        };
+        /** DoctorShareDoctorOut */
+        DoctorShareDoctorOut: {
+            /** Active */
+            active: boolean;
+            /** Department Ar */
+            department_ar: string;
+            /** Department En */
+            department_en: string;
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** DoctorShareExportParams */
+        DoctorShareExportParams: {
+            /**
+             * Language
+             * @default ar
+             * @enum {string}
+             */
+            language: "ar" | "en";
+        };
+        /** DoctorShareLineOut */
+        DoctorShareLineOut: {
+            /**
+             * Amount
+             * @description Per unit, for a fixed share.
+             */
+            amount: string | null;
+            /**
+             * Base Amount
+             * @example 400.00
+             */
+            base_amount: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "billed" | "collected";
+            /** Id */
+            id: number;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Line No */
+            line_no: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "percent" | "fixed";
+            /**
+             * Net Amount
+             * @example 400.00
+             */
+            net_amount: string;
+            /**
+             * Original Statement
+             * @description The statement this line changes, when it is not a new earning.
+             */
+            original_statement: string | null;
+            patient: components["schemas"]["DoctorSharePatientOut"];
+            /** Percent */
+            percent: string | null;
+            /**
+             * Performed On
+             * Format: date
+             */
+            performed_on: string;
+            service: components["schemas"]["DoctorShareServiceOut"];
+            /**
+             * Share
+             * @example 400.00
+             */
+            share: string;
+            /**
+             * Share Before
+             * @example 400.00
+             */
+            share_before: string;
+            /**
+             * Share Total
+             * @example 400.00
+             */
+            share_total: string;
+            /** Units */
+            units: number;
+        };
+        /** DoctorShareMonthOut */
+        DoctorShareMonthOut: {
+            /**
+             * Due Total
+             * @example 400.00
+             */
+            due_total: string;
+            /** Has Rules */
+            has_rules: boolean;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Month Over */
+            month_over: boolean;
+            /** Rows */
+            rows: components["schemas"]["DoctorShareMonthRowOut"][];
+            /**
+             * Shares Total
+             * @example 400.00
+             */
+            shares_total: string;
+            /** Unassigned Count */
+            unassigned_count: number;
+        };
+        /** DoctorShareMonthParams */
+        DoctorShareMonthParams: {
+            /**
+             * Month
+             * Format: date
+             * @description Any day of the month.
+             */
+            month: string;
+        };
+        /** DoctorShareMonthRowOut */
+        DoctorShareMonthRowOut: {
+            /**
+             * Balance
+             * @description Owed to the doctor in the ledger now.
+             * @example 400.00
+             */
+            balance: string;
+            doctor: components["schemas"]["DoctorShareDoctorOut"];
+            /**
+             * Draft Month
+             * @description An open draft of another month.
+             */
+            draft_month: string | null;
+            statement: components["schemas"]["DoctorShareStatementOut"] | null;
+        };
+        /** DoctorShareOptionsOut */
+        DoctorShareOptionsOut: {
+            /** Doctors */
+            doctors: components["schemas"]["DoctorShareDoctorOut"][];
+            /** Services */
+            services: components["schemas"]["DoctorShareServiceOut"][];
+        };
+        /** DoctorSharePatientOut */
+        DoctorSharePatientOut: {
+            /** File No */
+            file_no: string;
+            /** Full Name Ar */
+            full_name_ar: string;
+            /** Full Name En */
+            full_name_en: string;
+            /** Id */
+            id: number;
+        };
+        /** DoctorSharePerformerIn */
+        DoctorSharePerformerIn: {
+            /**
+             * Doctor Id
+             * @description Null: no doctor performed them.
+             */
+            doctor_id: number | null;
+            /** Line Ids */
+            line_ids: number[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** DoctorSharePerformerOut */
+        DoctorSharePerformerOut: {
+            /** Recorded */
+            recorded: number;
+        };
+        /** DoctorSharePrepareIn */
+        DoctorSharePrepareIn: {
+            /**
+             * Doctor Id
+             * @description Leave out for every doctor.
+             */
+            doctor_id?: number | null;
+            /**
+             * Month
+             * Format: date
+             * @description Any day of the month.
+             */
+            month: string;
+        };
+        /** DoctorShareRuleEndIn */
+        DoctorShareRuleEndIn: {
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
+        /** DoctorShareRuleIn */
+        DoctorShareRuleIn: {
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "billed" | "collected";
+            /**
+             * Doctor Id
+             * @description Leave out for every doctor.
+             */
+            doctor_id?: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "percent" | "fixed";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Percent */
+            percent?: string | null;
+            /**
+             * Replace
+             * @description End the rule of the same doctor and services the day before.
+             * @default false
+             */
+            replace: boolean;
+            /** Service Id */
+            service_id?: number | null;
+            /**
+             * Service Kind
+             * @description Every service of a kind, when no service is given.
+             */
+            service_kind?: ("consultation" | "lab" | "procedure") | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
+        /** DoctorShareRuleOut */
+        DoctorShareRuleOut: {
+            /**
+             * Amount
+             * @description Per unit, for a fixed share.
+             */
+            amount: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "billed" | "collected";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            created_by: components["schemas"]["DoctorShareUserOut"];
+            /** @description Null: every doctor. */
+            doctor: components["schemas"]["DoctorShareDoctorOut"] | null;
+            ended_by: components["schemas"]["DoctorShareUserOut"] | null;
+            /**
+             * Ends On
+             * @description Last day covered.
+             */
+            ends_on: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "percent" | "fixed";
+            /** Note */
+            note: string;
+            /** Percent */
+            percent: string | null;
+            /** @description Null: the whole kind. */
+            service: components["schemas"]["DoctorShareServiceOut"] | null;
+            /**
+             * Service Kind
+             * @enum {string}
+             */
+            service_kind: "consultation" | "lab" | "procedure";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "upcoming" | "ended";
+        };
+        /** DoctorShareServiceOut */
+        DoctorShareServiceOut: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "consultation" | "lab" | "procedure";
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** DoctorShareStatementDetailOut */
+        DoctorShareStatementDetailOut: {
+            /**
+             * Amount Due
+             * @example 400.00
+             */
+            amount_due: string;
+            /** Approved At */
+            approved_at: string | null;
+            approved_by: components["schemas"]["DoctorShareUserOut"] | null;
+            /** By Service */
+            by_service: components["schemas"]["DoctorShareByServiceOut"][];
+            /**
+             * Carried In
+             * @description Zero or a negative balance.
+             * @example 400.00
+             */
+            carried_in: string;
+            /**
+             * Carried Out
+             * @example 400.00
+             */
+            carried_out: string;
+            center: components["schemas"]["DoctorShareCenterOut"];
+            changes: components["schemas"]["DoctorShareChangesOut"];
+            doctor: components["schemas"]["DoctorShareDoctorOut"];
+            /** Id */
+            id: number;
+            /**
+             * Is Own
+             * @description The reader is the doctor: they never approve it.
+             */
+            is_own: boolean;
+            /** Line Count */
+            line_count: number;
+            /**
+             * Lines Total
+             * @example 400.00
+             */
+            lines_total: string;
+            /** Month Over */
+            month_over: boolean;
+            /**
+             * Net
+             * @example 400.00
+             */
+            net: string;
+            /**
+             * Number
+             * @description Given at approval.
+             */
+            number: string | null;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+            prepared_by: components["schemas"]["DoctorShareUserOut"];
+            previous: components["schemas"]["DoctorShareStatementRefOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved";
+            /**
+             * Waiting Count
+             * @description Lines on a collected basis whose money had not all come in.
+             */
+            waiting_count: number;
+        };
+        /** DoctorShareStatementOut */
+        DoctorShareStatementOut: {
+            /**
+             * Amount Due
+             * @example 400.00
+             */
+            amount_due: string;
+            /** Approved At */
+            approved_at: string | null;
+            /**
+             * Carried In
+             * @description Zero or a negative balance.
+             * @example 400.00
+             */
+            carried_in: string;
+            /**
+             * Carried Out
+             * @example 400.00
+             */
+            carried_out: string;
+            /** Id */
+            id: number;
+            /** Line Count */
+            line_count: number;
+            /**
+             * Lines Total
+             * @example 400.00
+             */
+            lines_total: string;
+            /**
+             * Net
+             * @example 400.00
+             */
+            net: string;
+            /**
+             * Number
+             * @description Given at approval.
+             */
+            number: string | null;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved";
+            /**
+             * Waiting Count
+             * @description Lines on a collected basis whose money had not all come in.
+             */
+            waiting_count: number;
+        };
+        /** DoctorShareStatementRefOut */
+        DoctorShareStatementRefOut: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: string | null;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+        };
+        /** DoctorShareUnassignedOut */
+        DoctorShareUnassignedOut: {
+            /** Id */
+            id: number;
+            /** @description Who asked for it: a hint, never the answer. */
+            ordered_by: components["schemas"]["DoctorShareUserOut"] | null;
+            patient: components["schemas"]["DoctorSharePatientOut"];
+            /**
+             * Performed At
+             * Format: date-time
+             */
+            performed_at: string;
+            performed_by: components["schemas"]["DoctorShareUserOut"] | null;
+            /** Quantity */
+            quantity: number;
+            service: components["schemas"]["DoctorShareServiceOut"];
+            /** Visit Number */
+            visit_number: string;
+        };
+        /** DoctorShareUnassignedParams */
+        DoctorShareUnassignedParams: {
+            /** Kind */
+            kind?: ("consultation" | "lab" | "procedure") | null;
+            /**
+             * Month
+             * Format: date
+             * @description Work of this month and earlier ones.
+             */
+            month: string;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 25
+             */
+            page_size: number;
+            /** Q */
+            q?: string | null;
+        };
+        /** DoctorShareUserOut */
+        DoctorShareUserOut: {
+            /** Full Name Ar */
+            full_name_ar: string;
+            /** Full Name En */
+            full_name_en: string;
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+        };
         /**
          * DoctorSiteProfileOut
          * @description A doctor as the website administration sees it (no prices, no account data).
@@ -14554,6 +15474,48 @@ export interface components {
             count: number;
             /** Items */
             items: components["schemas"]["CreditNoteOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[DoctorShareLineOut] */
+        Page_DoctorShareLineOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["DoctorShareLineOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[DoctorShareStatementOut] */
+        Page_DoctorShareStatementOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["DoctorShareStatementOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[DoctorShareUnassignedOut] */
+        Page_DoctorShareUnassignedOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["DoctorShareUnassignedOut"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -33059,6 +34021,1207 @@ export interface operations {
             };
         };
     };
+    doctor_shares_list_mine: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DoctorShareStatementOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_get_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareStatementDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_list_my_lines: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DoctorShareLineOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_get_month: {
+        parameters: {
+            query: {
+                /** @description Any day of the month. */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareMonthOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_get_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareOptionsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_record_performer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorSharePerformerIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorSharePerformerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_get_ping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PingOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_list_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareRuleOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_create_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorShareRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareRuleOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_cancel_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareRuleOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_end_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorShareRuleEndIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareRuleOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_prepare_statements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorSharePrepareIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareMonthOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_get_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareStatementDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_discard_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_approve_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorShareApproveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorShareStatementDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_export_statement: {
+        parameters: {
+            query?: {
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_list_statement_lines: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                statement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DoctorShareLineOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    doctor_shares_list_unassigned: {
+        parameters: {
+            query: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                /** @description Work of this month and earlier ones. */
+                month: string;
+                kind?: ("consultation" | "lab" | "procedure") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DoctorShareUnassignedOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     imports_list_jobs: {
         parameters: {
             query?: {
@@ -46694,6 +48857,135 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportDashboardOut"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_get_doctor_statements: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reports_export_doctor_statements: {
+        parameters: {
+            query?: {
+                /** @description First day (local); default per report. */
+                date_from?: string | null;
+                /** @description Last day, or the 'as of' day; default today. */
+                date_to?: string | null;
+                department_id?: number | null;
+                user_id?: number | null;
+                /** @description Expiry window in days. */
+                days?: number | null;
+                language?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

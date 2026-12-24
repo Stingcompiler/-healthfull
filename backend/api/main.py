@@ -18,6 +18,7 @@ from apps.catalog.api import catalog_router
 from apps.claims.api import claims_router
 from apps.clinical.api import clinical_router
 from apps.core.api import auth_router, core_router
+from apps.doctor_shares.api import doctor_shares_router
 from apps.imports.api import imports_router
 from apps.lab.api import lab_router
 from apps.ops.api import ops_router
@@ -60,6 +61,7 @@ api.add_router("/payments", payments_router)
 api.add_router("/pharmacy", pharmacy_router)
 api.add_router("/lab", lab_router)
 api.add_router("/claims", claims_router)
+api.add_router("/doctor_shares", doctor_shares_router)
 api.add_router("/reports", reports_router)
 api.add_router("/imports", imports_router)
 api.add_router("/ops", ops_router)

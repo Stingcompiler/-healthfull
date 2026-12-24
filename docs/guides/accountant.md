@@ -1,6 +1,6 @@
 # دليل المحاسب
 
-> **English summary:** This guide is for the accountant (role `accountant`, Arabic «محاسب»). Your main module is «مطالبات التأمين» at `/claims`: payer receivables, building a claim batch per payer and period, exporting it (Excel in Arabic or English, A4 print), recording the payer's answer per line, rebilling rejected amounts to the patient or writing them off (with a second person's credentials while the center's policy asks for it), recording payer payments by transfer or cheque, clearing cheques, and payer aging. In «الخزينة» you confirm transfers, approve credit notes and refunds, review closed shifts and receive cash handovers; you also read the money, exception and stock reports and the audit trail. You have no till: you cannot take patient money, and a transfer rejection from a closed shift or a payer cash payment needs a cashier supervisor with an open shift. A payer share is a receivable, never cash, until the payer pays.
+> **English summary:** This guide is for the accountant (role `accountant`, Arabic «محاسب»). Your main module is «مطالبات التأمين» at `/claims`: payer receivables, building a claim batch per payer and period, exporting it (Excel in Arabic or English, A4 print), recording the payer's answer per line, rebilling rejected amounts to the patient or writing them off (with a second person's credentials while the center's policy asks for it), recording payer payments by transfer or cheque, clearing cheques, and payer aging. In «الخزينة» you confirm transfers, approve credit notes and refunds, review closed shifts and receive cash handovers; you also read the money, exception and stock reports and the audit trail. You have no till: you cannot take patient money, and a transfer rejection from a closed shift or a payer cash payment needs a cashier supervisor with an open shift. You also prepare the monthly doctor share statements at `/doctor-shares` and record who performed a service; the manager approves them. A payer share is a receivable, never cash, until the payer pays.
 
 ## من أنت في النظام
 
@@ -12,9 +12,10 @@
 - تأكيد التحويلات ورفضها (الرفض لورديات مفتوحة فقط، انظر الحالات الخاصة).
 - إنشاء مسودة إشعار دائن واعتماد إشعارات غيرك، واعتماد الاستردادات أو رفضها.
 - رؤية كل الورديات ومراجعتها، واستلام النقد المسلَّم إلى الخزنة أو البنك أو إليك.
-- تقارير المال والاستثناءات والمخزون (12 تقريراً)، وعرض سجل التدقيق.
+- تقارير المال والاستثناءات والمخزون (14 تقريراً)، وعرض سجل التدقيق.
 - إدارة قوائم الأسعار وجهات التغطية وقواعدها من «الإدارة»، وإدارة تغطية المريض.
 - عرض الصيدلية والمخزون للقراءة.
+- إعداد كشوف نسب الأطباء وتسجيل من نفّذ الخدمة. الاعتماد للمدير.
 
 ما لا يسمح به دورك:
 
@@ -171,6 +172,25 @@
 2. راجع الفرق والمعلق والخصومات والإلغاءات، واختر في «اعتماد الوردية» النتيجة «معتمدة» أو «عليها ملاحظة» (مع ملاحظة)، ثم «تسجيل المراجعة».
 3. النقد المسلَّم إلى «الخزنة» أو «إيداع بنكي» أو إليك يظهر أعلى الشاشة (مثل «تسليم نقد واحد بانتظارك»). عُدّه أو تحقق من الإيداع، ثم «استلام».
 
+### كشوف نسب الأطباء
+
+تظهر هذه الشاشات في «نسب الأطباء» `/doctor-shares`. لا يُحسب شيء ما لم يضف المدير قاعدة نسبة.
+
+1. **من نفّذ الخدمة؟** افتح «بلا طبيب مسجَّل». تجد فيها خدمات منفذة لا يذكر سجلها طبيباً، مثل إجراء ضغط الممرض «تم» عليه. اسأل من نفّذها، ثم اختر السطور واضغط «تسجيل الطبيب» واختره، أو اختر «لم ينفذها طبيب». من طلب الخدمة مكتوب للمساعدة فقط، وقد لا يكون هو من نفّذها. لا يسجل أحد خدمة باسمه.
+2. **إعداد الكشوف.** بعد انتهاء الشهر افتح «الكشوف»، واختر الشهر، ثم «إعداد الكشوف». تُنشأ مسودة لكل طبيب استحق شيئاً. يمكنك إعادة الحساب متى شئت، والمسودة لا تُقيَّد في الحسابات.
+3. **المراجعة.** افتح كشف الطبيب. ترى «نسب الشهر» و«مرحّل من السابق» و«المستحق للطبيب»، ثم التفصيل حسب الخدمة، ثم كل سطر بمريضه وفاتورته وقاعدته. صدّر «إكسل» أو اطبعه.
+4. **الاعتماد** للمدير، وبعد انتهاء الشهر فقط. بعده يأخذ الكشف رقماً ولا يتغير.
+
+كيف تُحسب النسبة:
+
+- **على المبلغ المفوتر:** صافي السطر بعد الخصم والإشعارات الدائنة، سُدد أو لم يُسدد. الشطب لا ينقصه.
+- **على المبلغ المحصّل:** بقدر ما دخل من المال فعلاً. النقد يُحسب فوراً، والتحويل بعد تأكيده، وحصة جهة التغطية بعد دفعها، والشيك بعد صرفه. ما شُطب لا يُحسب.
+- المراجعة المجانية لا نسبة لها، والمبلغ الثابت لا يزيد أبداً على صافي السطر.
+- **ما يأتي متأخراً** (سداد، أو إشعار دائن، أو تحويل رُفض) يدخل في الكشف التالي بسطر مكتوب عليه «يعدّل» ورقم الكشف الأصلي. الكشف المعتمد لا يُمس.
+- إن كان ما استُرد أكثر مما استُحق، فلا يستحق الطبيب شيئاً هذا الشهر، ويُرحَّل الفرق إلى الكشف التالي.
+
+صرف المبلغ للطبيب لا يُسجَّل في هذه الشاشة بعد. «الرصيد المستحق الآن» هو مجموع الكشوف المعتمدة.
+
 ### قائمة البنوك
 
 تملك صلاحية «إدارة البنوك»: من «الإدارة» ثم «البنوك» (`/administration/banks`) تضيف بنكاً أو محفظة جديدة أو توقف بنكاً لم يعد مستخدماً. التفاصيل في [دليل مدير النظام](system-admin.md).
@@ -208,6 +228,9 @@
 | `APPROVER_NOT_PERMITTED`: «المعتمِد الذي أدخلته لا يملك صلاحية اعتماد هذا الإجراء.» | المعتمد لا يملك «إعادة تحميل المرفوض أو شطبه». | اطلب المدير أو محاسباً آخر. |
 | `SHIFT_NOT_OPEN`: «لا توجد وردية مفتوحة. افتح وردية قبل استلام أي مبلغ أو صرفه.» | رفض تحويل من وردية مغلقة، أو نقد من جهة. | أحِله إلى مشرف كاشير لديه وردية مفتوحة. |
 | `SELF_CONFIRMATION_NOT_ALLOWED`: «أنت من استلم هذه الدفعة، لذلك يجب أن يطابقها شخص آخر مع البنك ويؤكدها.» | الدفعة باسمك. | يؤكدها شخص آخر. |
+| `DOCTOR_STATEMENT_DRAFT_OPEN`: «للطبيب مسودة شهر آخر بدايته .... اعتمدها أو احذفها أولاً.» | لكل طبيب مسودة واحدة. | اطلب اعتماد السابقة أو احذفها. |
+| `DOCTOR_STATEMENT_PASSED`: «للطبيب كشف معتمد لشهر لاحق. ...» | الشهور تسير إلى الأمام. | أعدّ الشهر التالي؛ يدخل فيه ما تأخر. |
+| `SHARE_SELF_ASSIGNMENT`: «لا يسجل أحد الخدمات باسم نفسه. اطلب ذلك من زميل.» | أنت الطبيب الذي اخترته. | يسجلها شخص آخر. |
 
 ## اختصارات ونصائح
 

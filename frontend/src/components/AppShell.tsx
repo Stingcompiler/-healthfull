@@ -397,7 +397,9 @@ function NavLink({
       className={cn(
         "group flex items-center gap-3 rounded-control px-3 text-sm font-medium text-muted transition-colors",
         // Drawer (phones): 44px targets. Sidebar (mouse first): compact so every group fits.
+        // A short laptop screen (1366x768) with a mouse gets slightly lower rows for the same reason.
         variant === "drawer" ? "h-11" : "h-9",
+        variant === "sidebar" && labelled && "[@media(max-height:799px)_and_(pointer:fine)]:h-8",
         "focus-ring-inset hover:bg-accent hover:text-fg",
         "data-[status=active]:bg-primary-soft data-[status=active]:text-primary-strong",
         variant === "sidebar" && !labelled && "h-10 justify-center px-0",

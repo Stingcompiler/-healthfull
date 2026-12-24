@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from apps.reports import gross_margin, queries
+from apps.reports import doctor_statements, gross_margin, queries
 from apps.reports.kit import DefaultRange, FilterName, Filters, Report
 
 Area = Literal["finance", "exceptions", "payers", "stock", "visits", "lab"]
@@ -73,6 +73,16 @@ REPORTS: dict[str, ReportSpec] = {
             ("dates", "department", "user"),
             "month",
             queries.adjustments,
+        ),
+        ReportSpec(
+            "doctor_statements",
+            "finance",
+            "reports.view_finance",
+            ("dates", "user"),
+            "month",
+            doctor_statements.doctor_statements,
+            # What each doctor earns is not every finance reader's business (ADR 0035).
+            also=("doctor_shares.view",),
         ),
         ReportSpec(
             "payer_receivables",

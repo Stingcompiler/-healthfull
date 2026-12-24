@@ -12,7 +12,7 @@ the business document. Database backstops:
   debits different from credits.
 * Each line is a debit or a credit, never both, never zero, and carries the dimension its
   account needs (patient for AR_PATIENT/PATIENT_CREDIT, payer for AR_PAYER/WRITE_OFF, shift for
-  CASH/CASH_OVER_SHORT).
+  CASH/CASH_OVER_SHORT, doctor for DOCTOR_SHARE/DOCTOR_PAYABLE).
 * An entry or line names only an open shift (invariant 3): a later effect of a closed shift
   is booked in the acting user's current shift.
 """
@@ -105,6 +105,7 @@ class SourceType(models.TextChoices):
     PAYER_PAYMENT = "payer_payment", "Payer payment received"
     PAYER_CHEQUE_CLEAR = "payer_cheque_clear", "Payer cheque cleared"
     PAYER_PAYMENT_REVERSE = "payer_payment_reverse", "Payer payment reversed"
+    DOCTOR_STATEMENT = "doctor_statement", "Doctor fee share statement approved"
 
 
 _BALANCE_SQL = """
@@ -187,6 +188,9 @@ _DIMENSIONS_SQL = """
     IF account_code IN ('CASH', 'CASH_OVER_SHORT') AND NEW.shift_id IS NULL THEN
         RAISE EXCEPTION 'JOURNAL_DIMENSION: % lines need a shift', account_code;
     END IF;
+    IF account_code IN ('DOCTOR_SHARE', 'DOCTOR_PAYABLE') AND NEW.doctor_id IS NULL THEN
+        RAISE EXCEPTION 'JOURNAL_DIMENSION: % lines need a doctor', account_code;
+    END IF;
     RETURN NEW;
 """
 
@@ -212,6 +216,9 @@ class JournalLine(models.Model):
         "core.Department", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     service_kind = models.CharField(max_length=20, choices=ServiceKind.choices, blank=True)
+    doctor = models.ForeignKey(
+        "core.DoctorProfile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     memo = models.CharField(max_length=300, blank=True)
 
     class Meta:
@@ -234,6 +241,12 @@ class JournalLine(models.Model):
             models.Index(fields=["account", "shift"], name="ledger_line_shift_idx"),
             models.Index(
                 fields=["account", "department", "service_kind"], name="ledger_line_revenue_idx"
+            ),
+            # Few lines name a doctor (one pair per approved statement, ADR 0035).
+            models.Index(
+                fields=["doctor", "account"],
+                condition=Q(doctor__isnull=False),
+                name="ledger_line_doctor_idx",
             ),
         ]
         triggers: ClassVar[list[pgtrigger.Trigger]] = [

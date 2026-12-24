@@ -95,6 +95,14 @@ class CenterTime(models.Func):
     output_field = models.TimeField()
 
 
+class DayRange(models.Func):
+    """``daterange(first, last, '[]')``: the days from ``first`` through ``last``, both included
+    (no last day: no end). For exclusion constraints over dated rows."""
+
+    function = "DATERANGE"
+    template = "%(function)s(%(expressions)s, '[]')"
+
+
 # --- History -----------------------------------------------------------------------------
 
 

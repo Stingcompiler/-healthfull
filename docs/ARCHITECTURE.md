@@ -68,6 +68,7 @@ Several checkouts (git worktrees) may run at once. Never hardcode DB names or po
 | `pharmacy` | Item, UnitConversion, Store, Batch, StockMove, Dispense, DispenseLine, GoodsReceipt(+Line), StockAdjustment, StockCount(+Line), Supplier |
 | `lab` | LabTest, LabParameter, ReferenceRange, Sample, ResultSet, ResultVersion, ResultValue |
 | `claims` | Claim, ClaimLine, PayerPayment, PayerPaymentAllocation |
+| `doctor_shares` | ShareRule (dated), PerformedBy (who performed a line the records do not say), DoctorStatement, StatementLine (ADR 0035) |
 | `reports` | no models; read-only query services |
 | `portal` | PortalAccessCode, portal auth |
 | `imports` | ImportJob, ImportRow (Excel preview/confirm) |
@@ -159,6 +160,8 @@ Fixed chart in `domain/ledger.py` and seeded `ledger.Account` rows (`apps/ledger
 | `DISCOUNT` | discounts given (contra revenue) | |
 | `WRITE_OFF` | payer rejections and short payments written off | payer |
 | `CASH_OVER_SHORT` | shift variances | shift |
+| `DOCTOR_SHARE` | doctors' fee shares (expense) | doctor |
+| `DOCTOR_PAYABLE` | approved shares owed to doctors (liability) | doctor |
 
 Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when there is one, the open shift it is booked in; late effects follow 4.6):
 - Invoice approved: Dr AR_PATIENT (patient share), Dr AR_PAYER (payer share), Dr DISCOUNT (discount) / Cr REVENUE (gross).
@@ -170,6 +173,7 @@ Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when
 - Shift opened: Dr CASH / Cr CASH_SAFE (opening float). Handover: Dr CASH_SAFE (safe, supervisor, next shift) or BANK (deposit) / Cr CASH. Received by a shift: Dr CASH / Cr CASH_SAFE. Cancelled: the opposite of the handover.
 - Shift closed: variance CASH vs CASH_OVER_SHORT, then the counted cash Dr CASH_SAFE / Cr CASH. An open shift's CASH equals its expected cash; a closed shift's CASH is zero.
 - Payer rejection rebilled: Dr AR_PATIENT / Cr AR_PAYER. Written off (a rejection or an accepted amount short-paid): Dr WRITE_OFF / Cr AR_PAYER. Payer payment (always fully allocated; no payer advance account): Dr BANK (transfer), BANK_PENDING (cheque) or CASH (recording user's open shift) / Cr AR_PAYER. Cheque cleared: Dr BANK / Cr BANK_PENDING. Reversed (bounced transfer or cheque): the opposite, from where the money sits; payer cash is never reversed.
+- Doctor statement approved: Dr DOCTOR_SHARE / Cr DOCTOR_PAYABLE for the month's shares (the opposite when more was taken back than earned). A draft posts nothing (ADR 0035).
 
 `apps/ledger/services.post` is the only writer. JournalEntry and JournalLine are append-only; a deferred trigger refuses an entry with fewer than two lines or debits ≠ credits at commit; a line trigger checks the account's dimensions. Inventory is tracked by StockMove, not the money ledger.
 
@@ -190,13 +194,13 @@ Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when
 
 - `django-pgtrigger` guards (each raises `<CODE>: <message>`):
   - Append-only: JournalEntry/Line, Allocation, StockMove, Dispense/DispenseLine/DispenseReturn, PayerPaymentAllocation, ShiftReview, PatientMerge, AuthEvent.
-  - Frozen by status: approved Invoice/InvoiceLine and CreditNote/CreditNoteLine (lines only under a draft parent), closed Shift, final Refund and rejected Payment, money fields of Payment and PayerPayment, approved/amended ResultVersion and its values, closed/void Claim, posted stock documents, PriceListVersion/PriceItem once a frozen line used them.
+  - Frozen by status: approved Invoice/InvoiceLine and CreditNote/CreditNoteLine (lines only under a draft parent), closed Shift, final Refund and rejected Payment, money fields of Payment and PayerPayment, approved/amended ResultVersion and its values, closed/void Claim, approved DoctorStatement and its lines, started ShareRule terms, posted stock documents, PriceListVersion/PriceItem once a frozen line used them.
   - Transition guards: `line_guard` (4.4), `claim_line_guard` (claim line edges, never claims more than accrued), `dispense_line_eligible` (4.8), `dispense_batch_not_expired` (a batch leaves through its expiry date, judged on the center's day of the dispense), `authorization_guard`, `payment_verification_forward`, `refund_forward`, `handover_guard`, `version_guard`.
   - `shift_must_be_open` on every row that names a shift; the deferred balance trigger on journal entries.
-  - `truncate_guard` on the 22 money, claim, service-line, stock and lab result tables: `TRUNCATE` is refused unless the session role is a member of the table owner.
+  - `truncate_guard` on the 27 money, claim, doctor share, service-line, stock and lab result tables: `TRUNCATE` is refused unless the session role is a member of the table owner.
   - `pgtrigger`'s ignore switch is replaced after every `migrate` by a function that never ignores a trigger.
 - Database roles: production runs the application as a non-owner role with DML grants only; the owner runs migrations. The table owner or a superuser can still truncate or disable triggers, so the guards hold only under that split (ADR 0006 (m); roles set up by `infra/db/`).
-- Verification: `manage.py integrity_check` (read-only snapshot, runs as the app role) re-derives what the guards protect: trial balance zero and every entry balanced, AR_PATIENT per invoice = document position, AR_PAYER per payer = claims documents, shift CASH = expected cash (zero once closed), stock never negative and balances = moves, no orphan allocations, `unconfirmed_money` = what pending transfers alone settle. The restore drill (`infra/backup/restore-drill.sh`) runs it on every rebuilt database (ADR 0020). The `maintenance` loop runs it daily (`--daily`), records the result for the status page and alerts administrators and managers on findings (ADR 0021).
+- Verification: `manage.py integrity_check` (read-only snapshot, runs as the app role) re-derives what the guards protect: trial balance zero and every entry balanced, AR_PATIENT per invoice = document position, AR_PAYER per payer = claims documents, shift CASH = expected cash (zero once closed), stock never negative and balances = moves, no orphan allocations, `unconfirmed_money` = what pending transfers alone settle, DOCTOR_PAYABLE per doctor = approved statements. The restore drill (`infra/backup/restore-drill.sh`) runs it on every rebuilt database (ADR 0020). The `maintenance` loop runs it daily (`--daily`), records the result for the status page and alerts administrators and managers on findings (ADR 0021).
 - `django-pghistory` tracks every mutable model with context (user id, request id, reason). Services set context via `pghistory.context(user=..., reason=...)`. Middleware attaches the request user.
 
 ### 4.10 Permissions

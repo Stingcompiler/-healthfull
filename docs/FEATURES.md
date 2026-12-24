@@ -101,7 +101,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 5.11 | Credit note and correction documents linked to the original invoice, with approval | V1 |
 | 5.12 | Standalone pharmacy sale invoice for walk-in customers, same rules | V1 |
 | 5.13 | Package or bundle pricing (e.g. antenatal package) | P2 |
-| 5.14 | Doctor fee share per service (percentage or fixed) computed per invoice, with a monthly doctor statement | P2 |
+| 5.14 | Doctor fee share: dated rules (percentage or fixed; by doctor, service or service kind), on the billed or the collected amount, earned by the doctor who performed the line; later payments, credit notes and rejected money change the current month, never an approved one. Off until a rule exists (ADR 0035) | V1 |
 | 5.15 | Two payers sharing the same line | Later |
 | 5.16 | Target markup policy (unset by default) with suggested drug prices, rounded up for cash; reviewed by a person and applied as one new price list version (ADR 0032) | V1 |
 
@@ -209,7 +209,7 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 12.9 | Lab turnaround and volume by test | V1 |
 | 12.10 | Manager dashboard (phone-friendly): today's cash, pending, queue, alerts | V1 |
 | 12.11 | Every report exportable to Excel and PDF | V1 |
-| 12.12 | Doctor statements (fee share) | P2 |
+| 12.12 | Doctor statements (fee share): monthly, approved by someone other than the doctor, frozen, with carried balances, print and Excel; a doctor sees their own only if the center allows it (ADR 0035) | V1 |
 | 12.13 | Government reporting exports in DHIS2-compatible format | P2 |
 | 12.14 | Cloud owner dashboard across branches (read-only, one-way replication) | P2 |
 | 12.15 | Gross margin on drugs and supplies: frozen sales against the cost of the batches given, by price list and item (ADR 0032) | V1 |
@@ -269,4 +269,4 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 
 ## Explicitly not in V1
 
-Inpatient (beyond the minimal exception), radiology, multi-branch sync, electronic payer or bank integration, native mobile apps, doctor fee shares, purchase orders, patient portal, SMS, AI features.
+Inpatient (beyond the minimal exception), radiology, multi-branch sync, electronic payer or bank integration, native mobile apps, purchase orders, patient portal, SMS, AI features.

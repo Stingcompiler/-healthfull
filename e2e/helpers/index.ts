@@ -41,7 +41,7 @@ export {
   type VisitRef,
   type VisitResult,
 } from "./api";
-export { apiLogin, csrfHeaders, isLoggedIn, login, loginForm, logout, submitLogin } from "./auth";
+export { apiLogin, apiLoginAs, csrfHeaders, isLoggedIn, login, loginForm, logout, submitLogin } from "./auth";
 export { trackConsoleErrors, type ConsoleTracker } from "./console";
 export { LANGS, tr, type Lang } from "./i18n";
 export { expectNoHorizontalScroll, expectStepLabelsApart } from "./layout";

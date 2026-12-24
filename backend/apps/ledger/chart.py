@@ -39,6 +39,9 @@ CHART: tuple[AccountDef, ...] = (
     AccountDef(
         "CASH_SAFE", "نقد في الخزنة أو قيد التسليم", "Cash in safe or in transit", "asset", "debit"
     ),
+    # ADR 0035: the doctors' shares of approved statements; ledger.0007.
+    AccountDef("DOCTOR_SHARE", "نسب الأطباء", "Doctor fee shares", "expense", "debit"),
+    AccountDef("DOCTOR_PAYABLE", "مستحقات الأطباء", "Owed to doctors", "liability", "credit"),
 )
 
 ACCOUNT_CODES: frozenset[str] = frozenset(a.code for a in CHART)

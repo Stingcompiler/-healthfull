@@ -59,6 +59,11 @@ export async function login(
 
 /** Logs in with the API only (no UI), e.g. to build a storage state. */
 export async function apiLogin(request: APIRequestContext, who: SeedUser): Promise<void> {
+  await apiLoginAs(request, resolveUser(who).username, E2E_PASSWORD);
+}
+
+/** The same for an account a fixture made (a new doctor), by its username. */
+export async function apiLoginAs(request: APIRequestContext, username: string, password: string): Promise<void> {
   const csrf = await request.get("/api/auth/csrf");
   expect(csrf.status(), "GET /api/auth/csrf").toBe(204);
   const state = await request.storageState();
@@ -66,9 +71,9 @@ export async function apiLogin(request: APIRequestContext, who: SeedUser): Promi
   if (!token) throw new Error("csrftoken cookie was not set by /api/auth/csrf");
   const response = await request.post("/api/auth/login", {
     headers: { "X-CSRFToken": token },
-    data: { username: resolveUser(who).username, password: E2E_PASSWORD },
+    data: { username, password },
   });
-  expect(response.status(), `login as ${who}: ${await response.text()}`).toBe(200);
+  expect(response.status(), `login as ${username}: ${await response.text()}`).toBe(200);
 }
 
 /** Logs out through the user menu and waits for the login screen. */

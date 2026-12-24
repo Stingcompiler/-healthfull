@@ -85,7 +85,11 @@ def test_chart_matches_architecture() -> None:
         A.CASH_OVER_SHORT: {Dim.SHIFT},
         # ADR 0006: cash outside the drawers (safe, in transit between shifts).
         A.CASH_SAFE: set(),
+        # ADR 0035: what approved statements give the doctors, and what is still owed to them.
+        A.DOCTOR_SHARE: {Dim.DOCTOR},
+        A.DOCTOR_PAYABLE: {Dim.DOCTOR},
     }
+    assert set(expected_dims) == set(Account)
     for account, dims in expected_dims.items():
         assert CHART[account].dimensions == dims
         assert CHART[account].name_ar

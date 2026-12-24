@@ -17,6 +17,8 @@
  *       ├── /lab                         lab
  *       ├── /nursing                     nursing
  *       ├── /claims                      claims
+ *       ├── /doctor-shares               doctorshares (doctor fee share)
+ *       ├── /my-statements               doctorshares (a doctor's own statements)
  *       ├── /reports                     reports
  *       ├── /administration/*            admin (Django admin owns /admin/*)
  *       └── /design                      design system (style guide)
@@ -30,6 +32,7 @@ import { routes as claimsRoutes } from "@/features/claims/routes";
 import { routes as clinicRoutes } from "@/features/clinic/routes";
 import { routes as dashboardRoutes } from "@/features/dashboard/routes";
 import { routes as designRoutes } from "@/features/design/routes";
+import { routes as doctorSharesRoutes } from "@/features/doctorshares/routes";
 import { routes as labRoutes } from "@/features/lab/routes";
 import { routes as nursingRoutes } from "@/features/nursing/routes";
 import { routes as patientsRoutes } from "@/features/patients/routes";
@@ -100,6 +103,7 @@ export const routeTree = rootRoute.addChildren([
     ...labRoutes(appRoute),
     ...nursingRoutes(appRoute),
     ...claimsRoutes(appRoute),
+    ...doctorSharesRoutes(appRoute),
     ...reportsRoutes(appRoute),
     ...adminRoutes(appRoute),
     ...designRoutes(appRoute),
