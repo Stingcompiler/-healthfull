@@ -9,7 +9,7 @@
 #
 # Environment:
 #   E2E_GREP            passed to Playwright as --grep
-#   E2E_SHARD           passed to Playwright as --shard (e.g. 2/8); CI runs eight shards. A sharded
+#   E2E_SHARD           passed to Playwright as --shard (e.g. 2/12); CI runs twelve shards. A sharded
 #                       run without a filter runs two passes, the functional specs and then the
 #                       responsive matrix, each sharded, so every shard gets its share of both
 #   E2E_DB_NAME         e2e database (default e2e_hospital_<hash>). It is DROPPED and recreated,
