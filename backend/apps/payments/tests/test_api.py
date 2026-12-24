@@ -510,3 +510,62 @@ def test_reference_lists(d: Desk) -> None:
     assert "BOK" in codes
     ok(d.cashier.api.get("/api/payments/tills"))
     error(d.doctor.api.get("/api/payments/banks"), 403, "PERMISSION_DENIED")
+
+
+def test_refund_by_transfer_over_the_api_hides_the_account(d: Desk) -> None:
+    iv, cn = _refundable(d)
+    pay_url = "/api/payments/refunds"
+    to = {"name": iv.patient.full_name_ar, "bank_name": "Bankak", "account": "0912345678"}
+    body = {"credit_note_id": cn["id"], "amount": "600", "reason": "SERVICE_CANCELLED"}
+    differs = error(
+        d.cashier.api.post(pay_url, {**body, "recipient": {**to, "name": "Somebody Else"}}),
+        409,
+        "REFUND_RECIPIENT_DIFFERS",
+    )
+    assert "Somebody" not in str(differs)
+    refund = ok(d.cashier.api.post(pay_url, {**body, "recipient": to}), 201)
+    one = f"{pay_url}/{refund['id']}"
+    hidden = {
+        "name": None,
+        "bank_name": "Bankak",
+        "account": None,
+        "account_tail": "5678",
+        "differs": False,
+        "differs_note": None,
+    }
+    assert refund["recipient"] == hidden
+    assert (refund["method"], refund["transfer"], refund["reversal"]) == (
+        "bank_transfer",
+        None,
+        None,
+    )
+    seen = ok(d.sup.api.get(one))["recipient"]
+    assert (seen["name"], seen["account"]) == (to["name"], to["account"])
+    ok(d.sup.api.post(f"{one}/approve", {}))
+    error(d.cashier.api.post(f"{one}/pay"), 409, "REFUND_METHOD_DIFFERS")
+    error(d.cashier.api.post(f"{one}/start-transfer"), 403, "PERMISSION_DENIED")
+    waiting = f"{pay_url}?status=approved&method=bank_transfer"
+    assert [r["id"] for r in ok(d.accountant.api.get(waiting))["items"]] == [refund["id"]]
+    assert ok(d.accountant.api.get(f"{pay_url}?method=cash"))["items"] == []
+    sending = ok(d.accountant.api.post(f"{one}/start-transfer"))
+    assert (sending["status"], sending["sending_by"]["id"]) == ("sending", d.accountant.user.pk)
+    released = ok(d.accountant.api.post(f"{one}/release-transfer", {"note": "bank closed"}))
+    assert (released["status"], released["sending_by"]) == ("approved", None)
+    ok(d.accountant.api.post(f"{one}/start-transfer"))
+    paid = ok(
+        d.accountant.api.post(f"{one}/complete-transfer", {"bank": "bok", "reference": "Out 77"})
+    )
+    assert (paid["status"], paid["transfer"]["reference"]) == ("paid", "Out 77")
+    assert paid["transfer"]["bank"]["code"] == "BOK"
+    assert ok(d.cashier.api.get(f"{pay_url}?q=OUT-77"))["items"][0]["recipient"] == hidden
+    report = ok(d.cashier.api.get("/api/payments/shifts/current"))["report"]
+    assert (report["refunds_paid"], report["movements"]["cash_refunds"]) == ("0.00", "0.00")
+    back = ok(d.sup.api.post(f"{one}/reverse", {"note": "account closed"}))
+    assert (back["status"], back["reversal"]["reason"]) == ("paid", "account closed")
+    note = ok(d.cashier.api.get(f"/api/billing/credit-notes/{cn['id']}"))
+    assert (note["refundable"], note["refunds"][0]["returned"]) == ("600.00", True)
+    cash = ok(d.cashier.api.post(pay_url, body), 201)
+    moved = ok(d.cashier.api.post(f"{pay_url}/{cash['id']}/change-method", {"recipient": to}), 201)
+    assert (moved["method"], moved["status"]) == ("bank_transfer", "requested")
+    old = ok(d.cashier.api.get(f"{pay_url}/{cash['id']}"))
+    assert (old["status"], old["replaced"], old["decision_note"]) == ("rejected", True, "")

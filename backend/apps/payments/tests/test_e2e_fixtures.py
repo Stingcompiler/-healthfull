@@ -46,3 +46,19 @@ def test_cashier_screens_builds_every_populated_screen_once(settings: Any) -> No
     assert again == first
     assert CreditNote.objects.filter(status="draft").count() == 1
     assert CashHandover.objects.filter(shift=opened).count() == 1
+
+
+def test_refund_transfer_screens_builds_one_refund_in_each_state(settings: Any) -> None:
+    settings.DEBUG = True
+    call_command("seed_e2e", stdout=StringIO())
+    first = run("refund_transfer_screens")
+    states = {step: Refund.objects.get(pk=pk) for step, pk in first.items()}
+    assert {step: r.status for step, r in states.items()} == {
+        "requested": "requested",
+        "approved": "approved",
+        "sending": "sending",
+        "paid": "paid",
+        "returned": "paid",
+    }
+    assert states["returned"].reversal.reason
+    assert run("refund_transfer_screens") == first

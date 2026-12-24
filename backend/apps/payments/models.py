@@ -11,18 +11,12 @@ Database backstops:
   and override bookkeeping moves, and verification only forward (pending -> confirmed or
   rejected, confirmed -> rejected). A rejected transfer is terminal.
 * A refund's request never changes; its status moves only forward (requested -> approved or
-  rejected, approved -> paid or rejected) and its approver is never its requester.
-* Money paid out by voucher (``MoneyOut``, ADR 0036) is append-only: a payout is reversed once,
-  by a row of the opposite amount that names it, and a bank reference is used once per bank among
-  payouts that still stand.
-* A handover's amount, route and sender never change; it is received once (into an open
-  shift) or cancelled once (while the sender's shift is open), and never deleted.
-* ``(bank, normalized reference)`` is unique for bank/QR/card payments, except rows a
-  supervisor explicitly overrode as a known duplicate (FEATURES 6.2).
-* Allocations are append-only; a reversal is a new negative row (ARCHITECTURE 4.9).
-* A bank statement's deposit confirms at most one payment, and a payment is confirmed with at
-  most one deposit: ``BankMatch`` is unique on both sides and append-only, and a trigger
-  refuses another bank, another amount or a payment that is not confirmed (ADR 0034).
+  rejected, approved -> paid or rejected; a transfer passes through ``sending``, which may go
+  back to approved) and its approver is never its requester. A transfer needs a recipient
+  before approval and its own ``MoneyOut`` when paid, and is reversed once (ADR 0038).
+* Money paid out by voucher or refund transfer (``MoneyOut``, ADR 0036) is append-only: a payout
+  is reversed once, by a row of the opposite amount that names it, and a bank reference is used
+  once per bank among payouts that still stand.
 """
 
 from __future__ import annotations
@@ -529,28 +523,29 @@ class Allocation(models.Model):
 class RefundStatus(models.TextChoices):
     REQUESTED = "requested", "Awaiting approval"
     APPROVED = "approved", "Approved, not paid"
+    SENDING = "sending", "Being sent by bank transfer"
     REJECTED = "rejected", "Rejected"
     PAID = "paid", "Paid"
 
 
 class RefundMethod(models.TextChoices):
-    """Refunds are paid in cash from the paying user's open shift (ARCHITECTURE 4.6, ADR 0024).
-
-    ``method``, ``bank`` and ``reference`` stay as columns for history; the schema allows
-    only cash with no bank and no reference.
-    """
+    """In cash from the paying user's open shift, or by bank transfer (ADR 0038)."""
 
     CASH = "cash", "Cash"
+    BANK_TRANSFER = "bank_transfer", "Bank transfer"
 
 
 @track_history()
 class Refund(models.Model):
-    """Money paid back in cash from patient credit an approved credit note created (ADR 0024).
+    """Money paid back from patient credit an approved credit note created (ADR 0024, 0038).
 
     ``service_line`` is optional context (the cancelled line the credit note covers).
 
-    Requested by a cashier, decided by a supervisor, paid from the payer's current shift
-    (FEATURES 6.7). Paid and rejected refunds never change.
+    Requested by a cashier, decided by a supervisor (FEATURES 6.7). Cash is paid from the
+    payer's current shift. A transfer names its ``recipient`` in the request, is ``sending``
+    while one person makes it, and is paid with its ``money`` (bank, reference, day), in no
+    shift. Paid and rejected refunds never change: a transfer the bank returned gets a
+    :class:`RefundReversal`. ``bank`` and ``reference`` are unused columns of the first schema.
     """
 
     number = models.CharField(max_length=30, unique=True)
@@ -605,6 +600,13 @@ class Refund(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     paid_at = models.DateTimeField(null=True, blank=True)
+    sending_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    sending_at = models.DateTimeField(null=True, blank=True)
+    money = models.OneToOneField(
+        "payments.MoneyOut", on_delete=models.PROTECT, null=True, blank=True, related_name="refund"
+    )
 
     class Meta:
         verbose_name = "refund"
@@ -625,17 +627,39 @@ class Refund(models.Model):
             ),
             models.CheckConstraint(
                 condition=~Q(status=RefundStatus.PAID)
-                | Q(shift__isnull=False, paid_by__isnull=False, paid_at__isnull=False),
+                | Q(paid_by__isnull=False, paid_at__isnull=False),
                 name="payments_refund_payment_documented",
             ),
-            # ADR 0024: paid in cash from a shift; no bank route exists.
+            # Cash leaves a drawer; a transfer never touches one (ADR 0038).
             models.CheckConstraint(
-                condition=Q(method=RefundMethod.CASH, bank__isnull=True, reference=""),
-                name="payments_refund_cash_only",
+                condition=Q(method=RefundMethod.CASH, money__isnull=True, sending_by__isnull=True)
+                & (~Q(status=RefundStatus.PAID) | Q(shift__isnull=False))
+                | Q(method=RefundMethod.BANK_TRANSFER, shift__isnull=True)
+                & (
+                    Q(status=RefundStatus.PAID, money__isnull=False)
+                    | ~Q(status=RefundStatus.PAID) & Q(money__isnull=True)
+                ),
+                name="payments_refund_route",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=RefundStatus.SENDING)
+                | Q(
+                    method=RefundMethod.BANK_TRANSFER,
+                    sending_by__isnull=False,
+                    sending_at__isnull=False,
+                ),
+                name="payments_refund_sending_documented",
+            ),
+            # The bank and reference of a transfer stand in its ``money``, where they are unique.
+            models.CheckConstraint(
+                condition=Q(bank__isnull=True, reference=""),
+                name="payments_refund_bank_in_money",
             ),
             # Segregation of duties (FLOW 8): nobody approves their own refund request.
             models.CheckConstraint(
-                condition=~Q(status__in=[RefundStatus.APPROVED, RefundStatus.PAID])
+                condition=~Q(
+                    status__in=[RefundStatus.APPROVED, RefundStatus.SENDING, RefundStatus.PAID]
+                )
                 | ~Q(decided_by=F("requested_by")),
                 name="payments_refund_approver_not_requester",
             ),
@@ -676,17 +700,45 @@ class Refund(models.Model):
                 func="""
                     IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
                         (OLD.status = 'requested' AND NEW.status IN ('approved', 'rejected'))
-                        OR (OLD.status = 'approved' AND NEW.status IN ('paid', 'rejected'))
+                        OR (OLD.status = 'approved' AND NEW.status = 'rejected')
+                        OR (NEW.method = 'cash'
+                            AND OLD.status = 'approved' AND NEW.status = 'paid')
+                        OR (NEW.method = 'bank_transfer' AND (
+                            (OLD.status = 'approved' AND NEW.status = 'sending')
+                            OR (OLD.status = 'sending' AND NEW.status IN ('approved', 'paid'))))
                     ) THEN
                         RAISE EXCEPTION 'REFUND_TRANSITION: refund % cannot go from % to %',
                             OLD.id, OLD.status, NEW.status;
                     END IF;
-                    IF OLD.status = 'approved' AND NEW.status IN ('approved', 'paid') AND (
+                    IF OLD.status IN ('approved', 'sending')
+                       AND NEW.status IN ('approved', 'sending', 'paid') AND (
                         NEW.decided_by_id IS DISTINCT FROM OLD.decided_by_id
                         OR NEW.decided_at IS DISTINCT FROM OLD.decided_at
                         OR NEW.decision_note IS DISTINCT FROM OLD.decision_note) THEN
                         RAISE EXCEPTION 'REFUND_DECISION_FINAL: refund % was already approved',
                             OLD.id;
+                    END IF;
+                    IF NEW.method = 'bank_transfer' AND NEW.status = 'approved' AND NOT EXISTS (
+                        SELECT 1 FROM payments_refundrecipient r WHERE r.refund_id = NEW.id
+                    ) THEN
+                        RAISE EXCEPTION 'REFUND_RECIPIENT_REQUIRED: refund % names nobody',
+                            OLD.id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+            pgtrigger.Trigger(
+                name="refund_money",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert | pgtrigger.Update,
+                condition=pgtrigger.Q(new__money__isnull=False),
+                func="""
+                    PERFORM 1 FROM payments_moneyout m
+                     WHERE m.id = NEW.money_id AND m.kind = 'refund' AND m.source_id = NEW.id
+                       AND m.route = 'bank' AND m.amount = NEW.amount
+                       AND m.reversal_of_id IS NULL;
+                    IF NOT FOUND THEN
+                        RAISE EXCEPTION 'REFUND_MONEY: the money is not of refund %', NEW.id;
                     END IF;
                     RETURN NEW;
                 """,
@@ -696,6 +748,75 @@ class Refund(models.Model):
 
     def __str__(self) -> str:
         return self.number
+
+
+class RefundRecipient(models.Model):
+    """Whose account a refund by transfer goes to, as the approver saw it.
+
+    Personal data, often of somebody who is not a patient: shown in full only to those who
+    approve or send refunds, never logged, not in the admin site, and not history-tracked (it
+    never changes: another account is another request).
+    """
+
+    refund = models.OneToOneField(Refund, on_delete=models.PROTECT, related_name="recipient")
+    name = models.CharField(max_length=200)
+    bank_name = models.CharField(max_length=100, help_text="The recipient's bank or wallet.")
+    account = models.CharField(max_length=40, help_text="Account number, or a wallet's phone.")
+    differs = models.BooleanField(help_text="Somebody other than who paid (ADR 0038).")
+    differs_note = models.CharField(max_length=300, blank=True, help_text="Whose it is, and why.")
+
+    class Meta:
+        verbose_name = "refund recipient"
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [truncate_guard(), append_only()]
+
+    def __str__(self) -> str:
+        return f"recipient of refund {self.refund_id}"
+
+
+class RefundReversal(models.Model):
+    """The bank returned a refund's transfer: its money (``money``, a negative ``MoneyOut``) is
+    the patient's credit again, and the credit note can be refunded again."""
+
+    refund = models.OneToOneField(Refund, on_delete=models.PROTECT, related_name="reversal")
+    reason = models.CharField(max_length=500)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    approved_at = models.DateTimeField(auto_now_add=True)
+    money = models.OneToOneField(
+        "payments.MoneyOut", on_delete=models.PROTECT, related_name="refund_reversal"
+    )
+
+    class Meta:
+        verbose_name = "refund reversal"
+        ordering: ClassVar[list[str]] = ["-approved_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=~Q(reason=""), name="payments_refundreversal_has_reason"
+            ),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            append_only(),
+            pgtrigger.Trigger(
+                name="refund_reversal_money",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                func="""
+                    PERFORM 1 FROM payments_refund r
+                      JOIN payments_moneyout m ON m.reversal_of_id = r.money_id
+                     WHERE r.id = NEW.refund_id AND r.status = 'paid' AND m.id = NEW.money_id;
+                    IF NOT FOUND THEN
+                        RAISE EXCEPTION 'REFUND_MONEY: the money does not undo refund %',
+                            NEW.refund_id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"reversal of {self.refund_id}"
 
 
 class HandoverDestination(models.TextChoices):
@@ -836,6 +957,7 @@ class MoneyOutKind(models.TextChoices):
     """What the money was paid for; ``source_id`` is that document's id."""
 
     VOUCHER = "voucher", "Payment voucher"
+    REFUND = "refund", "Patient refund by transfer"
 
 
 class MoneyOut(models.Model):

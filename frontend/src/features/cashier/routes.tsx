@@ -1,6 +1,7 @@
 import { createRoute, type AnyRoute } from "@tanstack/react-router";
 
 import { parseCashierSearch } from "./lib/search";
+import { parseRefundSearch } from "./lib/refunds";
 import { parseStatementSearch } from "./lib/statement";
 import { BankStatementPage } from "./pages/BankStatementPage";
 import { CashierPage } from "./pages/CashierPage";
@@ -9,6 +10,7 @@ import { InvoicePrintPage } from "./pages/InvoicePrintPage";
 import { PerformFirstPage } from "./pages/PerformFirstPage";
 import { ReceiptCheckPage } from "./pages/ReceiptCheckPage";
 import { ReceiptPage } from "./pages/ReceiptPage";
+import { RefundPrintPage } from "./pages/RefundPrintPage";
 import { RefundsPage } from "./pages/RefundsPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { ShiftDetailPage } from "./pages/ShiftDetailPage";
@@ -42,7 +44,17 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     path: "/cashier/credit-notes",
     component: CreditNotesPage,
   });
-  const refunds = createRoute({ getParentRoute: () => parent, path: "/cashier/refunds", component: RefundsPage });
+  const refunds = createRoute({
+    getParentRoute: () => parent,
+    path: "/cashier/refunds",
+    component: RefundsPage,
+    validateSearch: parseRefundSearch,
+  });
+  const refundPrint = createRoute({
+    getParentRoute: () => parent,
+    path: "/cashier/refunds/$refundId/print",
+    component: RefundPrintPage,
+  });
   const performFirst = createRoute({
     getParentRoute: () => parent,
     path: "/cashier/perform-first",
@@ -74,6 +86,7 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     bankStatement,
     creditNotes,
     refunds,
+    refundPrint,
     performFirst,
     receipt,
     receiptCheck,

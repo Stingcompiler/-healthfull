@@ -25,7 +25,8 @@ from apps.billing.schemas import (
 
 PaymentMethodCode = Literal["cash", "bank_transfer", "qr", "card", "patient_credit"]
 VerificationCode = Literal["pending", "confirmed", "rejected"]
-RefundStatusCode = Literal["requested", "approved", "rejected", "paid"]
+RefundStatusCode = Literal["requested", "approved", "sending", "rejected", "paid"]
+RefundMethodCode = Literal["cash", "bank_transfer"]
 HandoverDestinationCode = Literal["next_shift", "safe", "bank_deposit", "supervisor"]
 ReviewOutcomeCode = Literal["approved", "flagged"]
 
@@ -414,16 +415,67 @@ class TransferOut(Schema):
 # --- refunds ---------------------------------------------------------------------------------
 
 
+class RefundRecipientIn(Schema):
+    name: str = Field(..., min_length=1, max_length=200)
+    bank_name: str = Field(..., min_length=1, max_length=100)
+    account: str = Field(..., min_length=1, max_length=60, description="Account or wallet phone")
+    explanation: str = Field(
+        "", max_length=300, description="Whose account it is and why, when not the payer's"
+    )
+
+
 class RefundIn(Schema):
     credit_note_id: int
     patient_id: int | None = Field(None, description="Default: the credit note's patient")
     amount: MoneyIn
     reason: str = Field(..., min_length=1, max_length=40)
     note: str = Field("", max_length=1000)
+    recipient: RefundRecipientIn | None = Field(
+        None, description="Pay by bank transfer to this account; absent: in cash"
+    )
 
 
 class DecisionIn(Schema):
     note: str = Field("", max_length=1000)
+
+
+class RefundMethodIn(Schema):
+    recipient: RefundRecipientIn | None = Field(
+        ..., description="By bank transfer to this account; null: in cash"
+    )
+
+
+class RefundSentIn(Schema):
+    bank: str = Field(..., min_length=1, max_length=20)
+    reference: str = Field(..., min_length=1, max_length=100)
+    transfer_date: date | None = Field(None, description="Default: today")
+
+
+class RefundNoteIn(Schema):
+    note: str = Field(..., min_length=1, max_length=500)
+
+
+class RefundRecipientOut(Schema):
+    """Name, account and explanation only for those who approve or send refunds."""
+
+    name: str | None
+    bank_name: str
+    account: str | None
+    account_tail: str
+    differs: bool = Field(..., description="Not in the name of whoever paid")
+    differs_note: str | None
+
+
+class RefundTransferOut(Schema):
+    bank: NameOut | None
+    reference: str
+    transfer_date: date | None
+
+
+class RefundReversalOut(Schema):
+    reason: str
+    at: datetime
+    by: BillingUserRefOut | None
 
 
 class RefundOut(Schema):
@@ -431,7 +483,7 @@ class RefundOut(Schema):
     number: str
     patient: BillingPatientSummaryOut
     amount: MoneyStr
-    method: str
+    method: RefundMethodCode
     credit_note_id: int | None
     credit_note_number: str | None
     reason: BillingReasonOut | None
@@ -442,6 +494,12 @@ class RefundOut(Schema):
     decided_by: BillingUserRefOut | None
     decided_at: datetime | None
     decision_note: str
+    replaced: bool = Field(..., description="Refused because another request took its place")
+    recipient: RefundRecipientOut | None
+    sending_by: BillingUserRefOut | None
+    sending_at: datetime | None
+    transfer: RefundTransferOut | None
+    reversal: RefundReversalOut | None = Field(..., description="The bank returned the transfer")
     shift_number: str | None
     paid_by: BillingUserRefOut | None
     paid_at: datetime | None

@@ -1,11 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { AlertCard } from "@/components/AlertCard";
-import { Form, SelectField, TextareaField, TextField } from "@/components/form";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  SelectField,
+  TextareaField,
+  TextField,
+} from "@/components/form";
 import { MoneyText } from "@/components/MoneyText";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,15 +25,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslateError } from "@/lib/api/translate-error";
 import { vmsg } from "@/lib/validation";
 
 import { useReasons, useRequestRefund } from "../api";
 import { isAmount, isPositiveAmount, normalizeAmountInput } from "../lib/money";
+import { EMPTY_RECIPIENT, needsExplanation, recipientSchema } from "../lib/refunds";
 import { useNames } from "../lib/use-names";
 import type { CreditNote } from "../types";
+import { RecipientFields } from "./RecipientFields";
 
-const schema = z.object({
+const METHODS = ["cash", "bank_transfer"] as const;
+
+const common = z.object({
   amount: z
     .string()
     .trim()
@@ -33,6 +48,10 @@ const schema = z.object({
   reason: z.string().min(1, vmsg("validation.selectOption")),
   note: z.string().trim().max(1000),
 });
+const schema = z.discriminatedUnion("method", [
+  common.extend({ method: z.literal("cash"), recipient: z.unknown() }),
+  common.extend({ method: z.literal("bank_transfer"), recipient: recipientSchema }),
+]);
 
 type Values = z.infer<typeof schema>;
 
@@ -41,7 +60,8 @@ export function RefundRequestDialog(props: Parameters<typeof RefundRequestDialog
   return props.creditNote !== null ? <RefundRequestDialogOpen {...props} /> : null;
 }
 
-/** Request a cash refund of the credit an approved credit note created (FEATURES 6.7). */
+/** Request a refund of the credit an approved credit note created: in cash, or to an account
+ * (FEATURES 6.7, 6.14). */
 function RefundRequestDialogOpen({
   creditNote,
   onOpenChange,
@@ -56,10 +76,19 @@ function RefundRequestDialogOpen({
   const reasons = useReasons("refund", open);
   const request = useRequestRefund();
   const [error, setError] = useState<string | null>(null);
+  const [explain, setExplain] = useState(false);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { amount: creditNote?.refundable ?? "", reason: "", note: "" },
+    defaultValues: {
+      amount: creditNote?.refundable ?? "",
+      reason: "",
+      note: "",
+      method: "cash",
+      recipient: EMPTY_RECIPIENT,
+    },
   });
+
+  const method = useWatch({ control: form.control, name: "method" });
 
   const submit = form.handleSubmit(async (v) => {
     if (!creditNote) return;
@@ -70,9 +99,11 @@ function RefundRequestDialogOpen({
         amount: normalizeAmountInput(v.amount),
         reason: v.reason,
         note: v.note,
+        recipient: v.method === "bank_transfer" ? v.recipient : null,
       });
       onOpenChange(false);
     } catch (e) {
+      if (needsExplanation(e)) setExplain(true);
       setError(translateError(e));
     }
   });
@@ -110,6 +141,32 @@ function RefundRequestDialogOpen({
               options={(reasons.data ?? []).map((r) => ({ value: r.code, label: names.label(r) }))}
               required
             />
+            <FormField
+              control={form.control}
+              name="method"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("refunds.columns.way")}</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      className="flex flex-wrap gap-x-6 gap-y-2"
+                    >
+                      {METHODS.map((m) => (
+                        <div key={m} className="flex min-h-11 items-center gap-2">
+                          <RadioGroupItem value={m} id={`refund-method-${m}`} />
+                          <Label htmlFor={`refund-method-${m}`}>{t(`refunds.method.${m}`)}</Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            {method === "bank_transfer" ? (
+              <RecipientFields control={form.control} name="recipient" explain={explain} />
+            ) : null}
             <TextareaField control={form.control} name="note" label={t("common:reason.note")} rows={2} />
             {error ? (
               <AlertCard variant="danger" title={t("errors:title")} live>

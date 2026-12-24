@@ -14,7 +14,7 @@ Source of truth for build status. Update at the end of every task. Phases from `
 | 7. Patient portal | done on `wave/c` (merged from `feat/c-portal`); merged to main (PR #7) | FEATURES 15.1, 15.2, 9.4 visible to the patient (ADR 0016); follow-ups below |
 | 8. Hardening and handover | done; merged to main (PR #8, `9cc3e6d`), then UI and portal PRs #9-#15 | follow-ups (ADRs 0018, 0019), docs and operations (ADR 0020), cycle (ADR 0017: demo dataset, full-cycle and restart e2e, e2e fixture server) and polish (ADRs 0021, 0022) all on main; pre-trial fixes from the October 2026 inspection in progress (below) |
 | Public site work order (`docs/PUBLIC-SITE-PLAN.md`) | **complete**: Phases 0-6 merged (PRs #24-#31 and the Phase 6 PR) | center website, online and guest booking with reception approval, patient tracking, LAN edge and handover docs; as built in ADRs 0028 and 0029 |
-| Market gaps work order (`docs/MARKET-GAPS-PLAN.md`) | in progress: G1 to G7 done; G8 next | G1 price change effective now, stale totals refused at approval (ADR 0031). G2 cost against price, below-cost warnings, target markup and suggested prices, gross margin report (ADR 0032); G6 reuses `pharmacy.costing.cost_of_goods`. G3 confirmed money before performing, per service kind, off by default (ADR 0033). G4 bank statement import and matching (ADR 0034), confirming through `payments.services.confirm_transfer`; not yet tried on a real bank's file. G5 doctor fee share and monthly statements, off until a rule exists (ADR 0035). G6 supplier accounts, expenses and payment vouchers, paying doctor statements, operating result (ADR 0036): supplier accounts are off until a manager starts them and never count earlier receipts; G8 reuses `payments.money_out` for refunds by bank transfer. G7 batches on hold with a recall list, and the temperature log (ADR 0037) |
+| Market gaps work order (`docs/MARKET-GAPS-PLAN.md`) | **complete**: G1 to G8 done (PRs #40-#48 and the G8 PR) | G1 price change effective now, stale totals refused at approval (ADR 0031). G2 cost against price, below-cost warnings, target markup and suggested prices, gross margin report (ADR 0032); G6 reuses `pharmacy.costing.cost_of_goods`. G3 confirmed money before performing, per service kind, off by default (ADR 0033). G4 bank statement import and matching (ADR 0034), confirming through `payments.services.confirm_transfer`; not yet tried on a real bank's file. G5 doctor fee share and monthly statements, off until a rule exists (ADR 0035). G6 supplier accounts, expenses and payment vouchers, paying doctor statements, operating result (ADR 0036): supplier accounts are off until a manager starts them and never count earlier receipts. G7 batches on hold with a recall list, and the temperature log (ADR 0037). G8 refund by bank transfer (ADR 0038): `payments.refund_transfers`, sent through `payments.money_out`, a named recipient, one sender at a time, returned transfers reversed today |
 
 ## Phase 0 checklist
 
@@ -133,8 +133,8 @@ Source of truth for build status. Update at the end of every task. Phases from `
   one till per shift is not built.
 - Errors: amounts in error placeholders are still raw backend strings (see the Phase 1
   follow-up); the cashier screens format their own amounts with `MoneyText`.
-- The Phase 1 schema follow-up on `RefundMethod.bank_transfer` is unchanged: refunds are paid in
-  cash from a credit note only.
+- The Phase 1 schema follow-up on `RefundMethod.bank_transfer` was closed by ADR 0024 and then ADR
+  0038: refunds come from a credit note only, in cash or by bank transfer.
 
 ## Follow-ups (pharmacy, wave b)
 

@@ -40,7 +40,16 @@ from apps.orders import services as orders
 from apps.orders.models import BillingStatus, FulfilmentStatus, ServiceLine
 from apps.payments import queries as payment_queries
 from apps.payments import services as payments
-from apps.payments.models import BANK_METHODS, Payment, Refund, RefundStatus, Shift, ShiftStatus
+from apps.payments.models import (
+    BANK_METHODS,
+    Payment,
+    Refund,
+    RefundMethod,
+    RefundReversal,
+    RefundStatus,
+    Shift,
+    ShiftStatus,
+)
 from apps.payments.models import Verification as PaymentVerification
 from apps.pharmacy import costing, holds, temperature
 from apps.pharmacy import queries as pharmacy_queries
@@ -686,15 +695,36 @@ def adjustments(filters: Filters) -> Report:
         refunds = refunds.filter(service_line__department_id=filters.department_id)
     if uid is not None:
         refunds = refunds.filter(decided_by_id=uid)
-    refund_groups = list(
-        refunds.values("decided_by_id", "reason_code_id").annotate(n=Count("id"), s=Sum("amount"))
-    )
+    refund_groups = [
+        {**g, "approver": g["decided_by_id"]}
+        for g in refunds.order_by()
+        .values("method", "reason_code_id", "decided_by_id")
+        .annotate(n=Count("id"), s=Sum("amount"))
+    ]
+    # A transfer the bank returned undoes its refund on the day it came back (ADR 0038).
+    returned = RefundReversal.objects.filter(approved_at__gte=start, approved_at__lt=end)
+    if filters.department_id is not None:
+        returned = returned.filter(refund__service_line__department_id=filters.department_id)
+    if uid is not None:
+        returned = returned.filter(approved_by_id=uid)
+    refund_groups += [
+        {
+            "method": "refund_returned",
+            "reason_code_id": g["refund__reason_code_id"],
+            "approver": g["approved_by_id"],
+            "n": g["n"],
+            "s": -g["s"],
+        }
+        for g in returned.order_by()
+        .values("refund__reason_code_id", "approved_by_id")
+        .annotate(n=Count("id"), s=Sum("refund__amount"))
+    ]
 
     users = _users(
         [g["discount_approved_by_id"] for g in disc_groups]
         + [g["credit_note__approved_by_id"] for g in cn_groups]
         + [g["cancelled_by_id"] for g in cancel_groups]
-        + [g["decided_by_id"] for g in refund_groups]
+        + [g["approver"] for g in refund_groups]
     )
     reasons = _reasons(
         [g["discount_reason_id"] for g in disc_groups]
@@ -755,10 +785,12 @@ def adjustments(filters: Filters) -> Report:
         ],
         "user",
     )
+    refund_columns = [disc_columns[0], Column("method", "name"), *disc_columns[1:]]
     refund_rows = _sorted_by_name(
         [
             {
-                "user": _user_name(users, g["decided_by_id"]),
+                "user": _user_name(users, g["approver"]),
+                "method": labels.name(f"method.{g['method']}"),
                 "reason": _reason(reasons, g["reason_code_id"]),
                 "count": g["n"],
                 "amount": m(g["s"]),
@@ -768,7 +800,7 @@ def adjustments(filters: Filters) -> Report:
         "user",
     )
 
-    detail = _adjustment_detail(discounts, credits, cancels, refunds)
+    detail = _adjustment_detail(discounts, credits, cancels, refunds, returned)
     report.metrics = [
         Metric("discounts", sum_column(disc_rows, "amount"), tone="warning"),
         Metric("credit_notes", sum_column(cn_rows, "gross"), tone="danger"),
@@ -784,13 +816,17 @@ def adjustments(filters: Filters) -> Report:
             cancel_rows,
             totals(cancel_rows, cancel_columns, "user"),
         ),
-        Section("refunds", disc_columns, refund_rows, totals(refund_rows, disc_columns, "user")),
+        Section(
+            "refunds", refund_columns, refund_rows, totals(refund_rows, refund_columns, "user")
+        ),
         detail,
     ]
     return report
 
 
-def _adjustment_detail(discounts: Any, credits: Any, cancels: Any, refunds: Any) -> Section:
+def _adjustment_detail(
+    discounts: Any, credits: Any, cancels: Any, refunds: Any, returned: Any
+) -> Section:
     """Every adjustment of the period, newest first: who, why, on which document."""
     columns = [
         Column("at", "datetime"),
@@ -872,6 +908,23 @@ def _adjustment_detail(discounts: Any, credits: Any, cancels: Any, refunds: Any)
                     "reason": rf.reason_code,
                     "amount": m(rf.amount),
                     "note": rf.reason_note,
+                },
+            )
+        )
+    for back in returned.select_related(
+        "refund__patient", "approved_by", "refund__reason_code"
+    ).order_by("-approved_at")[: MAX_ROWS + 1]:
+        events.append(
+            (
+                back.approved_at,
+                {
+                    "kind": "refund_returned",
+                    "document": back.refund.number,
+                    "file_no": back.refund.patient.file_no,
+                    "user": back.approved_by,
+                    "reason": back.refund.reason_code,
+                    "amount": m(-back.refund.amount),
+                    "note": back.reason,
                 },
             )
         )
@@ -1797,6 +1850,12 @@ def dashboard(*, today: date | None = None) -> Dashboard:
     held = orders.awaiting_confirmation().order_by().count()
     if held:
         alerts.append(Alert("awaiting_confirmation", "warning", held, None, "pending_transfers"))
+    to_send = Refund.objects.filter(
+        method=RefundMethod.BANK_TRANSFER,
+        status__in=[RefundStatus.APPROVED, RefundStatus.SENDING],
+    ).aggregate(n=Count("id"), s=Sum("amount"))
+    if to_send["n"]:
+        alerts.append(Alert("refunds_to_send", "warning", to_send["n"], m(to_send["s"]), None))
     unreviewed = (
         Shift.objects.filter(status=ShiftStatus.CLOSED, review__isnull=True)
         .exclude(variance=0)

@@ -40,6 +40,14 @@ function screensOnce(): Promise<Screens> {
   return screens;
 }
 
+let refunds: Promise<{ returned: number }> | undefined;
+
+/** Refunds by bank transfer with long names, one in each state. */
+function refundTransfersOnce(): Promise<{ returned: number }> {
+  refunds ??= fixture<{ returned: number }>("refund_transfer_screens", {});
+  return refunds;
+}
+
 let statementBank: Promise<string> | undefined;
 
 /** The bank whose statement and claims fill every matching list. */
@@ -92,6 +100,17 @@ function statementRoute(name: string, view: string, testId: string): AppRoute {
   return appRoute(name, "/cashier/bank-statement", {
     resolve: async () => `/cashier/bank-statement?bank=${await statementBankOnce()}&view=${view}`,
     ready: (page) => page.getByTestId(testId).first(),
+  });
+}
+
+/** One list of refunds, with a refund by transfer in it. */
+function refundRoute(name: string, status: string): AppRoute {
+  return appRoute(name, "/cashier/refunds", {
+    resolve: async () => {
+      await refundTransfersOnce();
+      return `/cashier/refunds?status=${status}`;
+    },
+    ready: (page) => firstRow(page, "refund-row"),
   });
 }
 
@@ -155,6 +174,13 @@ export const routes: readonly AppRoute[] = [
       return "/cashier/refunds";
     },
     ready: (page) => firstRow(page, "refund-row"),
+  }),
+  refundRoute("cashier-refunds-approved", "approved"),
+  refundRoute("cashier-refunds-sending", "sending"),
+  refundRoute("cashier-refunds-paid", "paid"),
+  appRoute("cashier-refund-print", "/cashier/refunds/$refundId/print", {
+    resolve: async () => `/cashier/refunds/${String((await refundTransfersOnce()).returned)}/print`,
+    ready: (page) => page.getByTestId("refund-print"),
   }),
   appRoute("cashier-perform-first", "/cashier/perform-first"),
   appRoute("cashier-receipt", "/cashier/receipts/$paymentId", {

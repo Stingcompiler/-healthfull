@@ -137,6 +137,12 @@ _ENTRIES: tuple[NotificationKind, ...] = (
         holders_of="payables.approve",
         links=(Link("/payables/vouchers", "payables.view"),),
     ),
+    # An approved refund waits for somebody to send it by bank transfer (ADR 0038).
+    NotificationKind(
+        "refund_to_send",
+        holders_of="payments.send_refund",
+        links=(Link("/cashier/refunds", "payments.view"),),
+    ),
     # Online booking (ADR 0029 I): receptionists answer requests in the reception inbox
     # (Phase 4b, /visits/online-bookings).
     NotificationKind(

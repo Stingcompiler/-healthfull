@@ -18,8 +18,9 @@ The money side of the engine. Rules come from ``domain.payments``, ``domain.allo
   its money out of patient credit, recovering spent credit if needed. After its shift closed
   the rejection is booked in the actor's current shift as a negative payment linked to the
   original (FEATURES 6.8), and managers are alerted.
-* Refunds come only from credit a credit note created, need a supervisor's approval (never
-  the requester's own) and are paid in cash from the current shift.
+* Refunds come only from credit a credit note created and need a supervisor's approval (never
+  the requester's own). Cash is paid here from the current shift; a refund by bank transfer is
+  sent and reversed by ``refund_transfers``, and holds back its credit while it is being sent.
 * Cash outside the drawers (ADR 0006): the opening float comes from the safe, handovers move
   drawer cash to the bank, the safe or another shift (in transit until received), and at
   close the counted cash is swept to the safe; so a shift's ledger CASH is its drawer.
@@ -84,6 +85,7 @@ from apps.payments.models import (
 from domain import allocation as da
 from domain import ledger as dl
 from domain import payments as dp
+from domain import refund as dr
 from domain import shift as ds
 from domain.audit import Approval
 from domain.errors import DomainError
@@ -102,14 +104,17 @@ __all__ = [
     "cash_handover",
     "cash_movements",
     "center_receivers",
+    "check_refund",
     "close_shift",
     "confirm_transfer",
     "credit_balance",
     "current_shift",
     "deallocate_for_credit_note",
+    "decision_of",
     "expected_cash",
     "lock_open_shift",
     "lock_own_shift",
+    "lock_refund",
     "notify_overdue_transfers",
     "open_refund_for_credit_note",
     "open_refunds_for_credit_note",
@@ -124,6 +129,7 @@ __all__ = [
     "reject_refund",
     "reject_transfer",
     "request_refund",
+    "require_refund_step",
     "review_shift",
     "shift_summary",
     "spendable_credit",
@@ -473,11 +479,21 @@ def _pending_unallocated(patient_id: int, records: Sequence[da.AllocationRecord]
     return out
 
 
+def _unpromised_credit(patient_id: int) -> Decimal:
+    """The pooled credit less refunds somebody is sending by bank transfer right now: that money
+    may have left the bank although its reference is not entered yet (ADR 0038)."""
+    sending = Refund.objects.filter(patient_id=patient_id, status=RefundStatus.SENDING).aggregate(
+        s=Sum("amount")
+    )["s"]
+    return credit_balance(patient_id) - (sending or ZERO)
+
+
 def spendable_credit(patient: Patient | int) -> Decimal:
-    """Credit the patient may spend or have refunded: the pool less pending transfers."""
+    """Credit the patient may spend or have refunded: the pool less pending transfers and less
+    refunds being sent."""
     pid = patient if isinstance(patient, int) else patient.pk
     records = _records(pid)
-    return da.spendable_credit(credit_balance(pid), _pending_unallocated(pid, records))
+    return da.spendable_credit(_unpromised_credit(pid), _pending_unallocated(pid, records))
 
 
 @dataclass(frozen=True, slots=True)
@@ -517,7 +533,7 @@ def patient_balance(patient: Patient) -> PatientBalance:
         file_balance = credit_balance(pid)
         file_pending = _pending_unallocated(pid, records)
         balance += file_balance
-        spendable += da.spendable_credit(file_balance, file_pending)
+        spendable += da.spendable_credit(_unpromised_credit(pid), file_pending)
         pending.extend(file_pending)
     opened = billing.open_invoices(patient)
     return PatientBalance(
@@ -684,7 +700,7 @@ def record_payment(
 def _allocation_limit(payment: Payment, records: Sequence[da.AllocationRecord]) -> Decimal:
     own = [r for r in records if r.payment_id == payment.pk]
     remainder = da.unallocated(payment.amount, own)
-    balance = credit_balance(payment.patient_id)
+    balance = _unpromised_credit(payment.patient_id)
     spendable = da.spendable_credit(balance, _pending_unallocated(payment.patient_id, records))
     return da.later_allocation_limit(
         remainder,
@@ -1004,7 +1020,8 @@ def reject_transfer(
             records,
             pending=was is dp.Verification.PENDING,
             spendable=da.spendable_credit(
-                credit_balance(locked.patient_id), _pending_unallocated(locked.patient_id, records)
+                _unpromised_credit(locked.patient_id),
+                _pending_unallocated(locked.patient_id, records),
             ),
         )
         rows: list[Allocation] = []
@@ -1169,11 +1186,14 @@ def notify_overdue_transfers(
 
 def _source_available(credit_note: CreditNote, *, exclude: int | None = None) -> Decimal:
     """Credit a credit note created (its de-allocations) less refunds already against it
-    (``domain.allocation.refund_source_available``)."""
+    (``domain.allocation.refund_source_available``). A refund refused, or whose transfer the
+    bank returned, takes nothing."""
     deallocated = Allocation.objects.filter(credit_note=credit_note).values_list(
         "amount", flat=True
     )
-    used = Refund.objects.filter(credit_note=credit_note).exclude(status=RefundStatus.REJECTED)
+    used = Refund.objects.filter(credit_note=credit_note, reversal__isnull=True).exclude(
+        status=RefundStatus.REJECTED
+    )
     if exclude is not None:
         used = used.exclude(pk=exclude)
     return da.refund_source_available(deallocated, used.values_list("amount", flat=True))
@@ -1195,9 +1215,10 @@ def request_refund(
     note: str = "",
     service_line: ServiceLine | None = None,
 ) -> Refund:
-    """Open a refund request from credit created by a credit note (FEATURES 6.7, FLOW 8).
+    """Open a cash refund request from credit created by a credit note (FEATURES 6.7, FLOW 8).
 
-    Refunds are paid in cash; spendable credit is checked again at approval and payment.
+    Spendable credit is checked again at approval and payment. By bank transfer:
+    ``refund_transfers.request_transfer``.
 
     Raises:
         PermissionRequired: the actor lacks ``payments.request_refund``.
@@ -1225,6 +1246,7 @@ def open_refund_for_credit_note(
     reason: ReasonCode | str | None,
     note: str = "",
     service_line: ServiceLine | None = None,
+    method: RefundMethod = RefundMethod.CASH,
 ) -> Refund:
     """The refund request a cancellation opens by itself (FLOW 5: "يفتح إجراء استرداد").
 
@@ -1256,7 +1278,7 @@ def open_refund_for_credit_note(
             number=next_number("RFD"),
             patient=patient,
             amount=value,
-            method=RefundMethod.CASH,
+            method=method,
             credit_note=cn,
             service_line=service_line,
             reason_code=reason_obj,
@@ -1295,7 +1317,23 @@ def open_refunds_for_credit_note(
     ]
 
 
-def _check_refund(refund: Refund, approval: Approval) -> None:
+def lock_refund(refund_id: int) -> Refund:
+    """The refund, locked (after its patient, see the lock order above)."""
+    return (
+        Refund.objects.select_for_update(of=("self",))
+        .select_related("reason_code", "credit_note", "patient")
+        .get(pk=refund_id)
+    )
+
+
+def require_refund_step(refund: Refund, to: str) -> None:
+    dr.require_transition(
+        dr.RefundMethod(refund.method), dr.RefundStatus(refund.status), dr.RefundStatus(to)
+    )
+
+
+def check_refund(refund: Refund, approval: Approval) -> None:
+    """The refund's credit is still there: of its credit note, and confirmed and unspent."""
     if refund.credit_note is None:
         raise DomainError("REFUND_SOURCE_INVALID", "A refund needs its credit note")
     da.validate_refund(
@@ -1303,6 +1341,15 @@ def _check_refund(refund: Refund, approval: Approval) -> None:
         source_available=_source_available(refund.credit_note, exclude=refund.pk),
         spendable=spendable_credit(refund.patient_id),
         approval=approval,
+    )
+
+
+def decision_of(refund: Refund) -> Approval:
+    """The approval an approved refund carries."""
+    if refund.decided_by_id is None or refund.decided_at is None:
+        raise DomainError("REFUND_NOT_APPROVED", "Only an approved refund can be paid")
+    return Approval(
+        refund.decided_by_id, refund.decided_at, refund.decision_note, refund.reason_code.code
     )
 
 
@@ -1319,11 +1366,7 @@ def approve_refund(refund: Refund, *, actor: User, note: str = "") -> Refund:
     require_permission(actor, "payments.approve_refund")
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="approve refund"):
         orders.lock_patient(refund.patient_id)
-        locked = (
-            Refund.objects.select_for_update(of=("self",))
-            .select_related("reason_code", "credit_note")
-            .get(pk=refund.pk)
-        )
+        locked = lock_refund(refund.pk)
         if locked.status != RefundStatus.REQUESTED:
             raise DomainError("REFUND_NOT_REQUESTED", "The refund is not awaiting approval")
         if locked.requested_by_id == actor.pk:
@@ -1332,12 +1375,14 @@ def approve_refund(refund: Refund, *, actor: User, note: str = "") -> Refund:
                 "Someone else holding payments.approve_refund must approve your refund request",
             )
         now = timezone.now()
-        _check_refund(locked, Approval(actor.pk, now, note.strip(), locked.reason_code.code))
+        check_refund(locked, Approval(actor.pk, now, note.strip(), locked.reason_code.code))
         locked.status = RefundStatus.APPROVED
         locked.decided_by = actor
         locked.decided_at = now
         locked.decision_note = note.strip()
         locked.save(update_fields=["status", "decided_by", "decided_at", "decision_note"])
+        if locked.method == RefundMethod.BANK_TRANSFER:
+            notify_kind("refund_to_send", refund_id=locked.pk, refund_number=locked.number)
     return locked
 
 
@@ -1348,9 +1393,8 @@ def reject_refund(refund: Refund, *, actor: User, note: str) -> Refund:
     if not text:
         raise DomainError("REASON_REQUIRED", "Say why the refund is refused")
     with transaction.atomic(), pghistory.context(user=actor.pk, reason=f"reject refund: {text}"):
-        locked = Refund.objects.select_for_update().get(pk=refund.pk)
-        if locked.status not in (RefundStatus.REQUESTED, RefundStatus.APPROVED):
-            raise DomainError("REFUND_NOT_REQUESTED", "The refund is already decided")
+        locked = lock_refund(refund.pk)
+        require_refund_step(locked, RefundStatus.REJECTED)
         locked.status = RefundStatus.REJECTED
         locked.decided_by = actor
         locked.decided_at = timezone.now()
@@ -1365,28 +1409,18 @@ def pay_refund(refund: Refund, *, actor: User, shift: Shift | None = None) -> Re
     Raises:
         PermissionRequired: the actor lacks ``payments.pay_refund``.
         DomainError: ``SHIFT_NOT_OPEN``, ``SHIFT_NOT_YOURS``, ``REFUND_NOT_APPROVED``,
-            ``REFUND_EXCEEDS_CREDIT``, ``REFUND_EXCEEDS_SOURCE``, ``CASH_INSUFFICIENT``.
+            ``REFUND_METHOD_DIFFERS`` (it is sent by bank transfer), ``REFUND_EXCEEDS_CREDIT``,
+            ``REFUND_EXCEEDS_SOURCE``, ``CASH_INSUFFICIENT``.
     """
     require_permission(actor, "payments.pay_refund")
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="pay refund"):
         locked_shift = _lock_own_shift(shift, actor)
         orders.lock_patient(refund.patient_id)
-        locked = (
-            Refund.objects.select_for_update(of=("self",))
-            .select_related("reason_code", "credit_note")
-            .get(pk=refund.pk)
-        )
-        if locked.status != RefundStatus.APPROVED:
-            raise DomainError("REFUND_NOT_APPROVED", "Only an approved refund can be paid")
-        _check_refund(
-            locked,
-            Approval(
-                locked.decided_by_id or actor.pk,
-                locked.decided_at or timezone.now(),
-                locked.decision_note,
-                locked.reason_code.code,
-            ),
-        )
+        locked = lock_refund(refund.pk)
+        if locked.method != RefundMethod.CASH:
+            raise DomainError("REFUND_METHOD_DIFFERS", "This refund is paid by bank transfer")
+        require_refund_step(locked, RefundStatus.PAID)
+        check_refund(locked, decision_of(locked))
         ds.ensure_cash_available(locked.amount, expected_cash(locked_shift))
         locked.status = RefundStatus.PAID
         locked.shift = locked_shift

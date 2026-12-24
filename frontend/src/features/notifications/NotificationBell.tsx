@@ -41,6 +41,8 @@ export function NotificationBell() {
       void navigate({ to: target.to, params: { visitId: target.visitId } });
     } else if (target.to === "/patients/$patientId") {
       void navigate({ to: target.to, params: { patientId: target.patientId } });
+    } else if (target.to === "/cashier/refunds") {
+      void navigate({ to: target.to, search: target.search });
     } else {
       void navigate({ to: target.to });
     }

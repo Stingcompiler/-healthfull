@@ -30,15 +30,21 @@ from apps.payments.models import (
     Allocation,
     Bank,
     CashHandover,
+    MoneyOut,
     Payment,
     Refund,
+    RefundRecipient,
+    RefundReversal,
+    RefundStatus,
     Shift,
     ShiftReview,
     ShiftStatus,
     Till,
     Verification,
 )
+from apps.payments.refund_transfers import METHOD_CHANGED
 from domain import payments as dp
+from domain import refund as dr
 from domain.money import ZERO, money
 
 __all__ = [
@@ -641,7 +647,45 @@ def transfers(
 # --- refunds ---------------------------------------------------------------------------------
 
 
-def refund_json(r: Refund) -> dict[str, Any]:
+#: Who sees the recipient's name and account in full (ADR 0038).
+RECIPIENT_VIEWERS = ("payments.approve_refund", "payments.send_refund")
+
+
+def _recipient_json(recipient: RefundRecipient | None, full: bool) -> dict[str, Any] | None:
+    if recipient is None:
+        return None
+    return {
+        "name": recipient.name if full else None,
+        "bank_name": recipient.bank_name,
+        "account": recipient.account if full else None,
+        "account_tail": dr.account_tail(recipient.account),
+        "differs": recipient.differs,
+        "differs_note": recipient.differs_note if full else None,
+    }
+
+
+def _transfer_json(money: MoneyOut | None) -> dict[str, Any] | None:
+    if money is None:
+        return None
+    return {
+        "bank": bq.name_json(money.bank),
+        "reference": money.reference,
+        "transfer_date": money.transfer_date,
+    }
+
+
+def _reversal_json(reversal: RefundReversal | None) -> dict[str, Any] | None:
+    if reversal is None:
+        return None
+    return {
+        "reason": reversal.reason,
+        "at": reversal.approved_at,
+        "by": bq.user_json(reversal.approved_by),
+    }
+
+
+def refund_json(r: Refund, *, full_recipient: bool) -> dict[str, Any]:
+    replaced = r.status == RefundStatus.REJECTED and r.decision_note == METHOD_CHANGED
     return {
         "id": r.pk,
         "number": r.number,
@@ -657,7 +701,13 @@ def refund_json(r: Refund) -> dict[str, Any]:
         "requested_at": r.requested_at,
         "decided_by": bq.user_json(r.decided_by),
         "decided_at": r.decided_at,
-        "decision_note": r.decision_note,
+        "decision_note": "" if replaced else r.decision_note,
+        "replaced": replaced,
+        "recipient": _recipient_json(getattr(r, "recipient", None), full_recipient),
+        "sending_by": bq.user_json(r.sending_by),
+        "sending_at": r.sending_at,
+        "transfer": _transfer_json(r.money),
+        "reversal": _reversal_json(getattr(r, "reversal", None)),
         "shift_number": r.shift.number if r.shift is not None else None,
         "paid_by": bq.user_json(r.paid_by),
         "paid_at": r.paid_at,
@@ -666,18 +716,39 @@ def refund_json(r: Refund) -> dict[str, Any]:
 
 def _refunds() -> QuerySet[Refund]:
     return Refund.objects.select_related(
-        "patient", "credit_note", "reason_code", "requested_by", "decided_by", "shift", "paid_by"
+        "patient",
+        "credit_note",
+        "reason_code",
+        "requested_by",
+        "decided_by",
+        "shift",
+        "paid_by",
+        "sending_by",
+        "money__bank",
+        "recipient",
+        "reversal__approved_by",
     )
 
 
-def refund_detail(refund_id: int) -> dict[str, Any]:
-    return refund_json(_refunds().get(pk=refund_id))
+def _sees_recipient(viewer: User) -> bool:
+    return any(holds_permission(viewer, code) for code in RECIPIENT_VIEWERS)
+
+
+def refund_detail(refund_id: int, *, viewer: User) -> dict[str, Any]:
+    return refund_json(_refunds().get(pk=refund_id), full_recipient=_sees_recipient(viewer))
 
 
 def refunds(
-    *, status: str | None = None, q: str | None = None, page: int = 1, page_size: int = 25
+    *,
+    viewer: User,
+    status: str | None = None,
+    method: str | None = None,
+    q: str | None = None,
+    page: int = 1,
+    page_size: int = 25,
 ) -> dict[str, Any]:
-    """Refund documents, newest first (status=requested: the approval queue)."""
+    """Refund documents, newest first (status=requested: the approval queue; approved with
+    method=bank_transfer: waiting to be sent)."""
     qs = _refunds().order_by("-requested_at", "-id")
     if status:
         qs = qs.filter(status=status)
@@ -687,7 +758,11 @@ def refunds(
             Q(number__iexact=term)
             | Q(patient__file_no__iexact=term)
             | Q(credit_note__number__iexact=term)
+            | Q(money__reference_norm=dp.normalize_reference(term), money__isnull=False)
         )
+    if method:
+        qs = qs.filter(method=method)
     data = paginate(qs, page, page_size)
-    data["items"] = [refund_json(r) for r in data["items"]]
+    full = _sees_recipient(viewer)
+    data["items"] = [refund_json(r, full_recipient=full) for r in data["items"]]
     return data

@@ -80,6 +80,15 @@ register_permission(
     default_roles={CASHIER, CASHIER_SUPERVISOR, ADMIN},
 )
 
+# Whoever makes the center's transfers. With payments.approve_refund, the only one shown the
+# recipient's name and account in full (ADR 0038).
+register_permission(
+    "payments.send_refund",
+    label_ar="إرسال الاسترداد بتحويل بنكي",
+    label_en="Send refunds by bank transfer",
+    default_roles={CASHIER_SUPERVISOR, ACCOUNTANT, ADMIN},
+)
+
 register_permission(
     "payments.open_shift",
     label_ar="فتح وردية",

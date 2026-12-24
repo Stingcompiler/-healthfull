@@ -95,6 +95,7 @@ class SourceType(models.TextChoices):
     TRANSFER_CONFIRM = "transfer_confirm", "Transfer confirmed"
     TRANSFER_REJECT = "transfer_reject", "Transfer rejected"
     REFUND = "refund", "Refund paid"
+    REFUND_REVERSAL = "refund_reversal", "Refund transfer returned"
     SHIFT_OPEN = "shift_open", "Shift opening float"
     SHIFT_CLOSE = "shift_close", "Shift close variance"
     SHIFT_SWEEP = "shift_sweep", "Counted cash to the safe at close"

@@ -1,6 +1,7 @@
 # 0024: Refunds are cash only, from a credit note; the schema says so
 
-Date: 2026-10-26. Status: accepted (owner decision on inspection finding F08).
+Date: 2026-10-26. Status: accepted (owner decision on inspection finding F08); the
+cash-only half is superseded by 0038 (refund by bank transfer), the credit note half stands.
 
 ## Context
 ARCHITECTURE 4.6 and the service (`payments.services.request_refund`,

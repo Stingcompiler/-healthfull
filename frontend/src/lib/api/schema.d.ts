@@ -5197,6 +5197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payments/refunds/{refund_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One refund, to follow or print */
+        get: operations["payments_refund"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/refunds/{refund_id}/approve": {
         parameters: {
             query?: never;
@@ -5208,6 +5225,40 @@ export interface paths {
         put?: never;
         /** Approve a refund request (never one's own) */
         post: operations["payments_approve_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/refunds/{refund_id}/change-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a refund not paid yet by a new request paid the other way */
+        post: operations["payments_change_refund_method"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/refunds/{refund_id}/complete-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the bank and reference of a refund that was sent */
+        post: operations["payments_complete_refund_transfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5242,6 +5293,57 @@ export interface paths {
         put?: never;
         /** Refuse a refund request; the money stays as patient credit */
         post: operations["payments_reject_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/refunds/{refund_id}/release-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nothing was sent: the refund waits again, with the reason */
+        post: operations["payments_release_refund_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/refunds/{refund_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The bank returned the transfer: the money is the patient's credit again, today */
+        post: operations["payments_reverse_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/refunds/{refund_id}/start-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take an approved refund to the bank: nobody else can pay it meanwhile */
+        post: operations["payments_start_refund_transfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20978,6 +21080,18 @@ export interface components {
             patient_id?: number | null;
             /** Reason */
             reason: string;
+            /** @description Pay by bank transfer to this account; absent: in cash */
+            recipient?: components["schemas"]["RefundRecipientIn"] | null;
+        };
+        /** RefundMethodIn */
+        RefundMethodIn: {
+            /** @description By bank transfer to this account; null: in cash */
+            recipient: components["schemas"]["RefundRecipientIn"] | null;
+        };
+        /** RefundNoteIn */
+        RefundNoteIn: {
+            /** Note */
+            note: string;
         };
         /** RefundOut */
         RefundOut: {
@@ -20997,8 +21111,11 @@ export interface components {
             decision_note: string;
             /** Id */
             id: number;
-            /** Method */
-            method: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "cash" | "bank_transfer";
             /** Number */
             number: string;
             /** Paid At */
@@ -21008,19 +21125,70 @@ export interface components {
             reason: components["schemas"]["BillingReasonOut"] | null;
             /** Reason Note */
             reason_note: string;
+            recipient: components["schemas"]["RefundRecipientOut"] | null;
+            /**
+             * Replaced
+             * @description Refused because another request took its place
+             */
+            replaced: boolean;
             /**
              * Requested At
              * Format: date-time
              */
             requested_at: string;
             requested_by: components["schemas"]["BillingUserRefOut"] | null;
+            /** @description The bank returned the transfer */
+            reversal: components["schemas"]["RefundReversalOut"] | null;
+            /** Sending At */
+            sending_at: string | null;
+            sending_by: components["schemas"]["BillingUserRefOut"] | null;
             /** Shift Number */
             shift_number: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "requested" | "approved" | "rejected" | "paid";
+            status: "requested" | "approved" | "sending" | "rejected" | "paid";
+            transfer: components["schemas"]["RefundTransferOut"] | null;
+        };
+        /** RefundRecipientIn */
+        RefundRecipientIn: {
+            /**
+             * Account
+             * @description Account or wallet phone
+             */
+            account: string;
+            /** Bank Name */
+            bank_name: string;
+            /**
+             * Explanation
+             * @description Whose account it is and why, when not the payer's
+             * @default
+             */
+            explanation: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * RefundRecipientOut
+         * @description Name, account and explanation only for those who approve or send refunds.
+         */
+        RefundRecipientOut: {
+            /** Account */
+            account: string | null;
+            /** Account Tail */
+            account_tail: string;
+            /** Bank Name */
+            bank_name: string;
+            /**
+             * Differs
+             * @description Not in the name of whoever paid
+             */
+            differs: boolean;
+            /** Differs Note */
+            differs_note: string | null;
+            /** Name */
+            name: string | null;
         };
         /** RefundRefOut */
         RefundRefOut: {
@@ -21031,10 +21199,48 @@ export interface components {
             amount: string;
             /** Id */
             id: number;
+            /** Method */
+            method: string;
             /** Number */
             number: string;
+            /**
+             * Returned
+             * @description Its bank transfer came back
+             */
+            returned: boolean;
             /** Status */
             status: string;
+        };
+        /** RefundReversalOut */
+        RefundReversalOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            by: components["schemas"]["BillingUserRefOut"] | null;
+            /** Reason */
+            reason: string;
+        };
+        /** RefundSentIn */
+        RefundSentIn: {
+            /** Bank */
+            bank: string;
+            /** Reference */
+            reference: string;
+            /**
+             * Transfer Date
+             * @description Default: today
+             */
+            transfer_date?: string | null;
+        };
+        /** RefundTransferOut */
+        RefundTransferOut: {
+            bank: components["schemas"]["NameOut"] | null;
+            /** Reference */
+            reference: string;
+            /** Transfer Date */
+            transfer_date: string | null;
         };
         /** RejectIn */
         RejectIn: {
@@ -46125,7 +46331,8 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 q?: string | null;
-                status?: ("requested" | "approved" | "paid" | "rejected") | null;
+                status?: ("requested" | "approved" | "sending" | "rejected" | "paid") | null;
+                method?: ("cash" | "bank_transfer") | null;
             };
             header?: never;
             path?: never;
@@ -46258,6 +46465,73 @@ export interface operations {
             };
         };
     };
+    payments_refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     payments_approve_refund: {
         parameters: {
             query?: never;
@@ -46270,6 +46544,148 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_change_refund_method: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundMethodIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_complete_refund_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundSentIn"];
             };
         };
         responses: {
@@ -46410,6 +46826,215 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionIn"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_release_refund_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundNoteIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_reverse_refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundNoteIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_start_refund_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

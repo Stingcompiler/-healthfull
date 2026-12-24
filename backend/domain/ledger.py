@@ -19,7 +19,8 @@ Postings:
   if it had been confirmed).
 * Credit note: Dr REVENUE / Cr AR_PATIENT, Cr AR_PAYER, Cr DISCOUNT (mirror of the credited
   shares). An over-allocated invoice is then de-allocated with negative allocation rows.
-* Refund: Dr PATIENT_CREDIT / Cr CASH. Shift variance: CASH vs CASH_OVER_SHORT.
+* Refund: Dr PATIENT_CREDIT / Cr CASH (paying shift), or BANK when sent by transfer; a transfer
+  the bank returned: the opposite (ADR 0038). Shift variance: CASH vs CASH_OVER_SHORT.
 * Cash outside the drawers (ADR 0006): the opening float comes from the safe (Dr CASH /
   Cr CASH_SAFE); a handover to the safe, a supervisor or the next shift moves cash into
   CASH_SAFE (cash in the safe or in transit) and the receiving shift takes it out again
@@ -92,6 +93,7 @@ __all__ = [
     "post_payer_write_off",
     "post_payment_received",
     "post_refund",
+    "post_refund_transfer",
     "post_shift_opening",
     "post_shift_sweep",
     "post_shift_variance",
@@ -159,6 +161,7 @@ class SourceType(StrEnum):
     TRANSFER_CONFIRMATION = "transfer_confirmation"
     TRANSFER_REJECTION = "transfer_rejection"
     REFUND = "refund"
+    REFUND_REVERSAL = "refund_reversal"
     SHIFT_VARIANCE = "shift_variance"
     PAYER_REBILL = "payer_rebill"
     PAYER_WRITE_OFF = "payer_write_off"
@@ -553,11 +556,24 @@ def post_transfer_rejected(
 
 
 def post_refund(refund_id: int, patient_id: int, amount: Decimal, shift_id: int) -> JournalDraft:
+    """A refund paid in cash from the drawer of ``shift_id``."""
     value = require_positive(amount, "amount")
     b = _Builder()
     b.debit(Account.PATIENT_CREDIT, value, patient=patient_id)
     b.credit(Account.CASH, value, shift=shift_id)
     return b.build(SourceType.REFUND, refund_id)
+
+
+def post_refund_transfer(
+    refund_id: int, patient_id: int, amount: Decimal, *, reversal: bool = False
+) -> JournalDraft:
+    """A refund sent by bank transfer, or (``reversal``) returned by the bank. No drawer moves."""
+    value = require_positive(amount, "amount")
+    signed = -value if reversal else value
+    b = _Builder()
+    b.debit(Account.PATIENT_CREDIT, signed, patient=patient_id)
+    _money_out(b, MoneyRoute.BANK, signed, None)
+    return b.build(SourceType.REFUND_REVERSAL if reversal else SourceType.REFUND, refund_id)
 
 
 def post_shift_variance(shift_id: int, variance: Decimal) -> JournalDraft:

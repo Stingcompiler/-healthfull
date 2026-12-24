@@ -31886,6 +31886,17 @@
             "minLength": 1,
             "title": "Reason",
             "type": "string"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundRecipientIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pay by bank transfer to this account; absent: in cash"
           }
         },
         "required": [
@@ -31894,6 +31905,41 @@
           "reason"
         ],
         "title": "RefundIn",
+        "type": "object"
+      },
+      "RefundMethodIn": {
+        "properties": {
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundRecipientIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By bank transfer to this account; null: in cash"
+          }
+        },
+        "required": [
+          "recipient"
+        ],
+        "title": "RefundMethodIn",
+        "type": "object"
+      },
+      "RefundNoteIn": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "RefundNoteIn",
         "type": "object"
       },
       "RefundOut": {
@@ -31959,6 +32005,10 @@
             "type": "integer"
           },
           "method": {
+            "enum": [
+              "cash",
+              "bank_transfer"
+            ],
             "title": "Method",
             "type": "string"
           },
@@ -32005,12 +32055,60 @@
             "title": "Reason Note",
             "type": "string"
           },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundRecipientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replaced": {
+            "description": "Refused because another request took its place",
+            "title": "Replaced",
+            "type": "boolean"
+          },
           "requested_at": {
             "format": "date-time",
             "title": "Requested At",
             "type": "string"
           },
           "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingUserRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reversal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundReversalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank returned the transfer"
+          },
+          "sending_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sending At"
+          },
+          "sending_by": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/BillingUserRefOut"
@@ -32035,11 +32133,22 @@
             "enum": [
               "requested",
               "approved",
+              "sending",
               "rejected",
               "paid"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundTransferOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -32058,11 +32167,115 @@
           "decided_by",
           "decided_at",
           "decision_note",
+          "replaced",
+          "recipient",
+          "sending_by",
+          "sending_at",
+          "transfer",
+          "reversal",
           "shift_number",
           "paid_by",
           "paid_at"
         ],
         "title": "RefundOut",
+        "type": "object"
+      },
+      "RefundRecipientIn": {
+        "properties": {
+          "account": {
+            "description": "Account or wallet phone",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Account",
+            "type": "string"
+          },
+          "bank_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "explanation": {
+            "default": "",
+            "description": "Whose account it is and why, when not the payer's",
+            "maxLength": 300,
+            "title": "Explanation",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bank_name",
+          "account"
+        ],
+        "title": "RefundRecipientIn",
+        "type": "object"
+      },
+      "RefundRecipientOut": {
+        "description": "Name, account and explanation only for those who approve or send refunds.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_tail": {
+            "title": "Account Tail",
+            "type": "string"
+          },
+          "bank_name": {
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "differs": {
+            "description": "Not in the name of whoever paid",
+            "title": "Differs",
+            "type": "boolean"
+          },
+          "differs_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs Note"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "bank_name",
+          "account",
+          "account_tail",
+          "differs",
+          "differs_note"
+        ],
+        "title": "RefundRecipientOut",
         "type": "object"
       },
       "RefundRefOut": {
@@ -32079,9 +32292,18 @@
             "title": "Id",
             "type": "integer"
           },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
           "number": {
             "title": "Number",
             "type": "string"
+          },
+          "returned": {
+            "description": "Its bank transfer came back",
+            "title": "Returned",
+            "type": "boolean"
           },
           "status": {
             "title": "Status",
@@ -32092,9 +32314,113 @@
           "id",
           "number",
           "status",
+          "method",
+          "returned",
           "amount"
         ],
         "title": "RefundRefOut",
+        "type": "object"
+      },
+      "RefundReversalOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingUserRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "at",
+          "by"
+        ],
+        "title": "RefundReversalOut",
+        "type": "object"
+      },
+      "RefundSentIn": {
+        "properties": {
+          "bank": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "transfer_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: today",
+            "title": "Transfer Date"
+          }
+        },
+        "required": [
+          "bank",
+          "reference"
+        ],
+        "title": "RefundSentIn",
+        "type": "object"
+      },
+      "RefundTransferOut": {
+        "properties": {
+          "bank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "transfer_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Date"
+          }
+        },
+        "required": [
+          "bank",
+          "reference",
+          "transfer_date"
+        ],
+        "title": "RefundTransferOut",
         "type": "object"
       },
       "RejectIn": {
@@ -71940,8 +72266,9 @@
                   "enum": [
                     "requested",
                     "approved",
-                    "paid",
-                    "rejected"
+                    "sending",
+                    "rejected",
+                    "paid"
                   ],
                   "type": "string"
                 },
@@ -71950,6 +72277,26 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "method",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cash",
+                    "bank_transfer"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Method"
             }
           }
         ],
@@ -72111,6 +72458,93 @@
         ]
       }
     },
+    "/api/payments/refunds/{refund_id}": {
+      "get": {
+        "operationId": "payments_refund",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "One refund, to follow or print",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/api/payments/refunds/{refund_id}/approve": {
       "post": {
         "operationId": "payments_approve_refund",
@@ -72203,6 +72637,200 @@
           }
         ],
         "summary": "Approve a refund request (never one's own)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/refunds/{refund_id}/change-method": {
+      "post": {
+        "operationId": "payments_change_refund_method",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundMethodIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Replace a refund not paid yet by a new request paid the other way",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/refunds/{refund_id}/complete-transfer": {
+      "post": {
+        "operationId": "payments_complete_refund_transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundSentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Record the bank and reference of a refund that was sent",
         "tags": [
           "payments"
         ]
@@ -72387,6 +73015,287 @@
           }
         ],
         "summary": "Refuse a refund request; the money stays as patient credit",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/refunds/{refund_id}/release-transfer": {
+      "post": {
+        "operationId": "payments_release_refund_transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Nothing was sent: the refund waits again, with the reason",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/refunds/{refund_id}/reverse": {
+      "post": {
+        "operationId": "payments_reverse_refund",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The bank returned the transfer: the money is the patient's credit again, today",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/payments/refunds/{refund_id}/start-transfer": {
+      "post": {
+        "operationId": "payments_start_refund_transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "title": "Refund Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Take an approved refund to the bank: nobody else can pay it meanwhile",
         "tags": [
           "payments"
         ]

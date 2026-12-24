@@ -19,6 +19,8 @@ import type {
   PaymentIn,
   ReasonCategory,
   RefundIn,
+  RefundRecipientIn,
+  RefundSentIn,
   RefundStatus,
   ShiftCloseIn,
   ShiftOpenIn,
@@ -47,6 +49,7 @@ export const cashierKeys = {
   transfers: (verification: Verification, page: number) => ["cashier", "transfers", verification, page] as const,
   creditNotes: (status: DocStatus | undefined, page: number) => ["cashier", "credit-notes", status, page] as const,
   refunds: (status: RefundStatus | undefined, page: number) => ["cashier", "refunds", status, page] as const,
+  refund: (id: number) => ["cashier", "refund", id] as const,
   performFirstVisit: (visitId: number) => ["cashier", "perform-first", "visit", visitId] as const,
   authorizations: (active: boolean | undefined, page: number) =>
     ["cashier", "perform-first", "list", active, page] as const,
@@ -231,6 +234,14 @@ export function useRefunds(status: RefundStatus | undefined, page: number) {
         }),
       ),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useRefund(refundId: number) {
+  return useQuery({
+    queryKey: cashierKeys.refund(refundId),
+    queryFn: () => unwrap(api.GET("/api/payments/refunds/{refund_id}", { params: { path: { refund_id: refundId } } })),
+    enabled: Number.isInteger(refundId) && refundId > 0,
   });
 }
 
@@ -515,6 +526,57 @@ export function useDecideRefund() {
 export function usePayRefund() {
   return useCashierMutation((refundId: number) =>
     unwrap(api.POST("/api/payments/refunds/{refund_id}/pay", { params: { path: { refund_id: refundId } } })),
+  );
+}
+
+/** Pay a refund the other way: to `recipient`'s account, or in cash when null. */
+export function useChangeRefundMethod() {
+  return useCashierMutation(({ refundId, recipient }: { refundId: number; recipient: RefundRecipientIn | null }) =>
+    unwrap(
+      api.POST("/api/payments/refunds/{refund_id}/change-method", {
+        params: { path: { refund_id: refundId } },
+        body: { recipient },
+      }),
+    ),
+  );
+}
+
+export function useStartRefundTransfer() {
+  return useCashierMutation((refundId: number) =>
+    unwrap(api.POST("/api/payments/refunds/{refund_id}/start-transfer", { params: { path: { refund_id: refundId } } })),
+  );
+}
+
+export function useCompleteRefundTransfer() {
+  return useCashierMutation(({ refundId, body }: { refundId: number; body: RefundSentIn }) =>
+    unwrap(
+      api.POST("/api/payments/refunds/{refund_id}/complete-transfer", {
+        params: { path: { refund_id: refundId } },
+        body,
+      }),
+    ),
+  );
+}
+
+export function useReleaseRefundTransfer() {
+  return useCashierMutation(({ refundId, note }: { refundId: number; note: string }) =>
+    unwrap(
+      api.POST("/api/payments/refunds/{refund_id}/release-transfer", {
+        params: { path: { refund_id: refundId } },
+        body: { note },
+      }),
+    ),
+  );
+}
+
+export function useReverseRefund() {
+  return useCashierMutation(({ refundId, note }: { refundId: number; note: string }) =>
+    unwrap(
+      api.POST("/api/payments/refunds/{refund_id}/reverse", {
+        params: { path: { refund_id: refundId } },
+        body: { note },
+      }),
+    ),
   );
 }
 
