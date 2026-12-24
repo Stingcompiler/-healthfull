@@ -7,7 +7,17 @@
  */
 import type { Locator, Page } from "@playwright/test";
 
-import { apiAs, approveInvoice, createPatient, createVisit, fixture, orderLines, pay, seededCatalog } from "../helpers";
+import {
+  apiAs,
+  approveInvoice,
+  createPatient,
+  createVisit,
+  fixture,
+  holdItem,
+  orderLines,
+  pay,
+  seededCatalog,
+} from "../helpers";
 import { appRoute, type AppRoute } from "../route-kit";
 
 /** The first loaded row of a list: a card on phones, a table row from md up. */
@@ -92,6 +102,49 @@ function dispensedOnce(): Promise<void> {
   return dispensed;
 }
 
+let held: Promise<{ holdId: number; pointId: number }> | undefined;
+
+/**
+ * A batch on hold that a patient was given, and a freezer with a reading outside its limits and
+ * a late one before a gap (ADR 0037).
+ */
+function heldOnce(): Promise<{ holdId: number; pointId: number }> {
+  held ??= (async () => {
+    const pharmacist = await apiAs("pharmacist");
+    const made = await holdItem(`RM${Date.now().toString(36).toUpperCase()}`, "frozen");
+    const { patient } = await createPatient({ phone: "0912345678" });
+    const { visit } = await createVisit({ patient, coverage: "cash" });
+    const lines = await orderLines({ visit, items: [{ service: made.code, quantity: 2 }] });
+    const { invoice } = await approveInvoice({ visit, services: [made.code] });
+    await pay({ invoice });
+    await pharmacist.post("/api/pharmacy/dispenses", {
+      visit_id: visit.id,
+      store_id: made.storeId,
+      lines: [{ service_line_id: lines[0]?.id, quantity: 2 }],
+    });
+    const hold = await pharmacist.post<{ id: number }>("/api/pharmacy/holds", {
+      batch_id: made.near.id,
+      reason: "RECALLED",
+      note: "طلبت الشركة المصنّعة سحب هذه التشغيلة من كل الصيدليات بسبب خلل في التبريد أثناء الشحن",
+    });
+    const point = await pharmacist.post<{ id: number }>("/api/pharmacy/temperature/points", {
+      store_id: made.storeId,
+      name_ar: "مجمّد اللقاحات الكبير في المخزن الخلفي بجوار المولد",
+      name_en: "The large vaccine freezer in the back store next to the generator",
+      storage: "frozen",
+      min_c: "-25",
+      max_c: "-15",
+      check_every_hours: 12,
+    });
+    const readings = `/api/pharmacy/temperature/points/${String(point.id)}/readings`;
+    const earlier = new Date(Date.now() - 40 * 3600 * 1000).toISOString();
+    await pharmacist.post(readings, { temperature_c: "-18.5", read_at: earlier, note: "" });
+    await pharmacist.post(readings, { temperature_c: "-3", note: "انقطعت الكهرباء منذ منتصف الليل ولم يعمل المولد" });
+    return { holdId: hold.id, pointId: point.id };
+  })();
+  return held;
+}
+
 export const routes: readonly AppRoute[] = [
   appRoute("pharmacy-queue", "/pharmacy", {
     resolve: async () => {
@@ -157,5 +210,27 @@ export const routes: readonly AppRoute[] = [
   }),
   appRoute("pharmacy-low-stock", "/pharmacy/low-stock", {
     ready: (page) => firstRow(page, "low-stock-row"),
+  }),
+  appRoute("pharmacy-holds", "/pharmacy/holds", {
+    resolve: async () => {
+      await heldOnce();
+      return "/pharmacy/holds";
+    },
+    ready: (page) => firstRow(page, "hold-row"),
+  }),
+  appRoute("pharmacy-hold", "/pharmacy/holds/$holdId", {
+    resolve: async () => `/pharmacy/holds/${String((await heldOnce()).holdId)}`,
+    ready: (page) => page.getByTestId("hold-recipient").first(),
+  }),
+  appRoute("pharmacy-temperature", "/pharmacy/temperature", {
+    resolve: async () => {
+      await heldOnce();
+      return "/pharmacy/temperature";
+    },
+    ready: (page) => page.getByTestId("temperature-point").first(),
+  }),
+  appRoute("pharmacy-temperature-point", "/pharmacy/temperature/$pointId", {
+    resolve: async () => `/pharmacy/temperature/${String((await heldOnce()).pointId)}`,
+    ready: (page) => page.getByTestId("log-reading").first(),
   }),
 ];

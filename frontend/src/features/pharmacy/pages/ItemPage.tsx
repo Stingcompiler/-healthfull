@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Ban, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, type Control } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,8 @@ import { vmsg } from "@/lib/validation";
 
 import { useAddUnit, useItem, usePharmacyOptions, useStockCard, useUpdateItem } from "../api";
 import { ErrorAlert, ExpiryBadge, QtyText, StoreSelect } from "../components/common";
+import { HeldNote, HeldUnits } from "../components/Held";
+import { HoldDialog } from "../components/HoldDialog";
 import { ItemFields } from "../components/ItemFields";
 import { ItemMarginSection } from "../components/ItemMarginSection";
 import { PharmacyNav } from "../components/PharmacyNav";
@@ -93,6 +95,7 @@ function ItemBody({ item }: { item: StockItem }) {
           <dd className="flex flex-wrap items-center gap-2">
             <QtyText value={item.on_hand} unit={unit} className="font-semibold" />
             {item.low ? <Badge variant="warning">{t("items.low")}</Badge> : null}
+            <HeldUnits value={item.held} unit={unit} />
           </dd>
           <dt className="text-muted">{t("items.columns.minStock")}</dt>
           <dd>
@@ -314,7 +317,12 @@ function BatchesSection({ item }: { item: StockItem }) {
         id: "batch",
         header: t("batch.number"),
         meta: { label: t("batch.number") },
-        cell: ({ row }) => <bdi className="num font-medium">{row.original.batch_no}</bdi>,
+        cell: ({ row }) => (
+          <span className="flex flex-col gap-1">
+            <bdi className="num font-medium">{row.original.batch_no}</bdi>
+            {row.original.hold ? <HeldNote hold={row.original.hold} className="max-w-xs whitespace-normal" /> : null}
+          </span>
+        ),
       },
       {
         id: "expiry",
@@ -342,6 +350,28 @@ function BatchesSection({ item }: { item: StockItem }) {
     ],
     [t, names, stores, unit],
   );
+  const canHold = usePermission("pharmacy.hold_batch");
+  const [holding, setHolding] = useState<BatchStock | null>(null);
+  const holdButton = (row: BatchStock) =>
+    canHold && row.hold === null ? (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setHolding(row);
+        }}
+        data-testid="batch-hold"
+      >
+        <Ban aria-hidden="true" />
+        {t("holds.submit")}
+      </Button>
+    ) : null;
+  const holdColumn: ColumnDef<BatchStock> = {
+    id: "hold",
+    header: () => <span className="sr-only">{t("holds.submit")}</span>,
+    meta: { label: t("holds.submit"), align: "end" },
+    cell: ({ row }) => holdButton(row.original),
+  };
   return (
     <section
       className="card-surface grid min-w-0 gap-3 p-4 md:p-(--d-card-pad) lg:col-span-2"
@@ -351,7 +381,7 @@ function BatchesSection({ item }: { item: StockItem }) {
         {t("item.batches")}
       </h2>
       <DataTable
-        columns={columns}
+        columns={canHold ? [...columns, holdColumn] : columns}
         data={item.batches}
         getRowId={(r) => `${String(r.batch_id)}-${String(r.store_id)}`}
         caption={t("item.batches")}
@@ -367,8 +397,27 @@ function BatchesSection({ item }: { item: StockItem }) {
               <DateText value={r.expiry_date} /> · {names.name(stores.get(r.store_id))}
             </span>
             <QtyText value={r.on_hand} unit={unit} className="font-medium" />
+            {r.hold ? <HeldNote hold={r.hold} /> : null}
+            <span className="mt-1 empty:hidden">{holdButton(r)}</span>
           </div>
         )}
+      />
+      <HoldDialog
+        open={holding !== null}
+        batch={
+          holding
+            ? {
+                batch_id: holding.batch_id,
+                batch_no: holding.batch_no,
+                expiry_date: holding.expiry_date,
+                item_name: item.generic_name,
+                item_name_ar: item.generic_name_ar,
+              }
+            : undefined
+        }
+        onClose={() => {
+          setHolding(null);
+        }}
       />
     </section>
   );

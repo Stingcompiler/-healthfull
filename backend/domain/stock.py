@@ -9,12 +9,14 @@
 * FEFO: dispense picks non-empty, usable batches by earliest expiry (batches without an
   expiry last, then by batch id). A batch is usable while ``expiry >= today +
   min_days_left`` (default 0: usable through its expiry date). A pharmacist may choose other
-  batches with a reason; expired batches are never dispensed.
+  batches with a reason; expired batches are never dispensed, nor are batches on hold
+  (ADR 0037): the next good batch is suggested instead.
 * A stock count turns each difference between book and counted quantity into a
   ``count_correction`` move.
 
 Error codes: ``INVALID_QUANTITY``, ``INVALID_CONVERSION``, ``UNIT_UNKNOWN``,
-``STOCK_INSUFFICIENT``, ``BATCH_UNKNOWN``, ``BATCH_EXPIRED``, ``DUPLICATE_BATCH``,
+``STOCK_INSUFFICIENT``, ``BATCH_UNKNOWN``, ``BATCH_EXPIRED``, ``BATCH_ON_HOLD``,
+``DUPLICATE_BATCH``,
 ``OVERRIDE_QUANTITY_MISMATCH``, ``MOVE_SIGN_INVALID``, ``TRANSFER_SAME_STORE``,
 ``REASON_REQUIRED``.
 """
@@ -45,6 +47,7 @@ __all__ = [
     "expiring_within",
     "fefo_order",
     "from_base",
+    "held_units",
     "is_low_stock",
     "is_usable",
     "on_hand",
@@ -135,6 +138,8 @@ class BatchStock:
     batch_id: int
     expiry: date | None
     on_hand: int
+    #: On hold: owned and counted, but nobody may be given it (ADR 0037).
+    held: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,9 +156,19 @@ def is_usable(expiry: date | None, today: date, min_days_left: int = 0) -> bool:
 def fefo_order(
     batches: Iterable[BatchStock], today: date, min_days_left: int = 0
 ) -> list[BatchStock]:
-    """Usable batches with stock, earliest expiry first (no expiry last, then batch id)."""
-    usable = [b for b in batches if b.on_hand > 0 and is_usable(b.expiry, today, min_days_left)]
+    """Usable batches with stock and not on hold, earliest expiry first (no expiry last, then
+    batch id)."""
+    usable = [
+        b
+        for b in batches
+        if b.on_hand > 0 and not b.held and is_usable(b.expiry, today, min_days_left)
+    ]
     return sorted(usable, key=lambda b: (b.expiry is None, b.expiry or date.max, b.batch_id))
+
+
+def held_units(batches: Iterable[BatchStock], today: date, min_days_left: int = 0) -> int:
+    """Units that could be given were they not on hold (expired ones could not)."""
+    return sum(b.on_hand for b in batches if b.held and is_usable(b.expiry, today, min_days_left))
 
 
 def select_batches(
@@ -168,7 +183,8 @@ def select_batches(
     """Batches to dispense ``quantity`` base units from.
 
     Without ``override`` this is the FEFO suggestion. An ``override`` that differs from it
-    needs an :class:`Approval` (the pharmacist's reason).
+    needs an :class:`Approval` (the pharmacist's reason). When only stock on hold would cover
+    the quantity the answer is ``BATCH_ON_HOLD``, so nobody orders what sits in the fridge.
     """
     qty = _count(quantity)
     ordered = fefo_order(batches, today, min_days_left)
@@ -186,6 +202,15 @@ def select_batches(
         suggestion = tuple(picks)
     if override is None:
         if suggestion is None:
+            held = held_units(batches, today, min_days_left)
+            if held and qty <= available + held:
+                raise DomainError(
+                    "BATCH_ON_HOLD",
+                    "The rest of the stock is on hold",
+                    needed=qty,
+                    available=available,
+                    held=held,
+                )
             raise DomainError(
                 "STOCK_INSUFFICIENT", "Not enough usable stock", needed=qty, available=available
             )
@@ -204,6 +229,10 @@ def select_batches(
         if not is_usable(batch.expiry, today):
             raise DomainError(
                 "BATCH_EXPIRED", "Expired batches are never dispensed", batch_id=p.batch_id
+            )
+        if batch.held:
+            raise DomainError(
+                "BATCH_ON_HOLD", "Batches on hold are never dispensed", batch_id=p.batch_id
             )
         if p.quantity > batch.on_hand:
             raise DomainError(

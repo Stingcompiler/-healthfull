@@ -25,6 +25,7 @@ from django.utils import timezone
 from apps.catalog import services as catalog
 from apps.catalog.models import PriceList
 from apps.core.models import Policy
+from apps.pharmacy import holds
 from apps.pharmacy.models import (
     Batch,
     DispenseLine,
@@ -94,7 +95,8 @@ def item_costs(item_ids: Collection[int], *, today: date | None = None) -> dict[
 
     *Latest* is the last posted receipt line with a cost (a free bonus line says nothing), or
     for stock older than receipts the newest batch with one. *On hand* counts usable batches:
-    an expired one is never sold, so its cost judges no price.
+    an expired one is never sold and one on hold is not for sale (ADR 0037), so its cost
+    judges no price. The latest purchase cost stands: that is still what the item costs.
     """
     ids = set(item_ids)
     on = today or timezone.localdate()
@@ -103,6 +105,7 @@ def item_costs(item_ids: Collection[int], *, today: date | None = None) -> dict[
         for row in StockBalance.objects.filter(
             item_id__in=ids, qty_base__gt=0, batch__expiry_date__gte=on
         )
+        .exclude(pk__in=holds.held_balances().filter(item_id__in=ids).values("pk"))
         .values("item_id")
         .annotate(units=Sum("qty_base"), dearest=Max("batch__unit_cost"))
     }

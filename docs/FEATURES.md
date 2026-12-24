@@ -155,6 +155,8 @@ Default policy throughout: **pay first, then perform.** Perform-first is an auth
 | 8.14 | Drug interaction checks | Later |
 | 8.15 | Cost against price per item and price list (latest and dearest on-hand cost, margin, markup); below-cost warnings on the item, at goods receipt and to the manager, never blocking a sale (ADR 0032) | V1 |
 | 8.16 | Supplier accounts: posted receipts owe the supplier from the day a manager starts the accounts; opening balances, partial payments, payments over several receipts, advances, goods sent back, age of each debt, printed statement (ADR 0036) | V1 |
+| 8.17 | Batch on hold: not suggested, dispensed, sold or transferred to a serving store until another person releases it; list of the patients who were given it (ADR 0037) | V1 |
+| 8.18 | Temperature log of fridges and stores with limits: hand-written readings, late entries, corrections and gaps visible; an excursion proposes a hold, a person decides (ADR 0037) | V1 |
 
 ## 9. Laboratory
 

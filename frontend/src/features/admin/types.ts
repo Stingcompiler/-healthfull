@@ -102,6 +102,8 @@ const REASON_CATEGORY_SET: Record<ReasonCategory, true> = {
   refund: true,
   credit_note: true,
   stock_adjust: true,
+  batch_hold: true,
+  batch_release: true,
   variance: true,
   override: true,
   writeoff: true,

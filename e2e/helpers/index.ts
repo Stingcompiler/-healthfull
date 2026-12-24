@@ -42,6 +42,7 @@ export {
   type VisitResult,
 } from "./api";
 export { apiLogin, apiLoginAs, csrfHeaders, isLoggedIn, login, loginForm, logout, submitLogin } from "./auth";
+export { holdItem, type HoldItem } from "./holds";
 export { trackConsoleErrors, type ConsoleTracker } from "./console";
 export { LANGS, tr, type Lang } from "./i18n";
 export { expectNoHorizontalScroll, expectStepLabelsApart } from "./layout";

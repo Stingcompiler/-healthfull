@@ -9,7 +9,7 @@ units, variances and reorder suggestions come from ``apps.pharmacy.services``,
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -27,8 +27,10 @@ from apps.orders.models import PrescriptionDetail, ServiceLine
 from apps.patients import services as patients
 from apps.patients.models import Patient
 from apps.pharmacy import costing
+from apps.pharmacy import holds as bh
 from apps.pharmacy import services as ps
 from apps.pharmacy.models import (
+    BatchHold,
     Dispense,
     DispenseLine,
     DispenseReturn,
@@ -156,7 +158,21 @@ def _money(value: Decimal) -> str:
     return f"{money_q(value)}"
 
 
-def _batch_row(balance: StockBalance, today: date) -> dict[str, Any]:
+def hold_ref(hold: BatchHold | None) -> dict[str, Any] | None:
+    """Why a batch is on hold, for the screens that show the batch (ADR 0037)."""
+    if hold is None:
+        return None
+    return {
+        "id": hold.pk,
+        "store_id": hold.store_id,
+        "reason": _reason(hold.reason_code),
+        "note": hold.note,
+        "placed_by": _user(hold.placed_by),
+        "placed_at": hold.placed_at,
+    }
+
+
+def _batch_row(balance: StockBalance, today: date, held: bh.HeldStock) -> dict[str, Any]:
     batch = balance.batch
     return {
         "batch_id": batch.pk,
@@ -167,6 +183,7 @@ def _batch_row(balance: StockBalance, today: date) -> dict[str, Any]:
         "on_hand": int(balance.qty_base),
         "expired": not ds.is_usable(batch.expiry_date, today),
         "days_left": (batch.expiry_date - today).days,
+        "hold": hold_ref(held.covering(batch.pk, balance.store_id)),
     }
 
 
@@ -178,8 +195,10 @@ def _items_qs() -> QuerySet[Item]:
     )
 
 
-def _item_row(item: Item) -> dict[str, Any]:
+def _item_row(item: Item, held_units: Mapping[int, int] | None = None) -> dict[str, Any]:
+    """``held_units`` are the units on hold per item, when the caller already has them."""
     total = int(getattr(item, "total", None) or 0)
+    held = (bh.held_units(items=[item.pk]) if held_units is None else held_units).get(item.pk, 0)
     return {
         "id": item.pk,
         "service": _name(item.service),
@@ -198,7 +217,8 @@ def _item_row(item: Item) -> dict[str, Any]:
         "is_controlled": item.is_controlled,
         "active": item.active,
         "on_hand": total,
-        "low": item.min_stock > 0 and ds.is_low_stock(total, int(item.min_stock)),
+        "held": held,
+        "low": item.min_stock > 0 and ds.is_low_stock(total - held, int(item.min_stock)),
         "units": [_unit(u) for u in item.units.all()],
     }
 
@@ -234,6 +254,8 @@ def options() -> dict[str, Any]:
             r for r in _reasons("stock_adjust") if r["code"] != ps.RETURNED_TO_SUPPLIER
         ],
         "reasons_line_cancel": _reasons("line_cancel"),
+        "reasons_batch_hold": _reasons("batch_hold"),
+        "reasons_batch_release": _reasons("batch_release"),
         "partial_dispense_remainder": Policy.load().partial_dispense_remainder,
         "default_store_id": default,
     }
@@ -276,7 +298,8 @@ def items(
         qs = qs.filter(pk__in=_matching_items(term).values("pk"))
     if active is not None:
         qs = qs.filter(active=active)
-    rows = [_item_row(it) for it in qs]
+    held = bh.held_units()
+    rows = [_item_row(it, held) for it in qs]
     if low_only:
         rows = [r for r in rows if r["low"]]
     return paginate(rows, page, page_size)
@@ -285,12 +308,13 @@ def items(
 def item_detail(item_id: int, *, today: date | None = None) -> dict[str, Any]:
     on = today or timezone.localdate()
     item = _items_qs().get(pk=item_id)
-    balances = (
+    balances = list(
         StockBalance.objects.filter(item=item, qty_base__gt=0)
         .select_related("batch")
         .order_by("batch__expiry_date", "batch_id", "store_id")
     )
-    return {**_item_row(item), "batches": [_batch_row(b, on) for b in balances]}
+    held = bh.held_stock(b.batch_id for b in balances)
+    return {**_item_row(item), "batches": [_batch_row(b, on, held) for b in balances]}
 
 
 def stock_services() -> list[dict[str, Any]]:
@@ -363,16 +387,18 @@ def store_batches(
             | Q(item__barcode=term)
             | Q(item__units__barcode=term)
         ).distinct()
+    balances = list(qs[:200])
+    held = bh.held_stock(bl.batch_id for bl in balances)
     return [
         {
-            **_batch_row(bl, on),
+            **_batch_row(bl, on, held),
             "item_id": bl.item_id,
             "item_name": _item_name(bl.item),
             "item_name_ar": _item_name_ar(bl.item),
             "base_unit_name_ar": bl.item.base_unit_name_ar,
             "base_unit_name_en": bl.item.base_unit_name_en,
         }
-        for bl in qs[:200]
+        for bl in balances
     ]
 
 
@@ -511,13 +537,22 @@ def dispense_visit(
         .order_by("batch__expiry_date", "batch_id")
     ):
         balances[bl.item_id].append(bl)
+    held = bh.held_stock(bl.batch_id for rows in balances.values() for bl in rows)
     out_lines = []
     kinds = orders.confirmed_money_kinds()
     for line in lines:
         item = stock_items.get(line.service_id)
         row = _queue_line(line, item, kinds)
         rows = balances.get(item.pk, []) if item is not None else []
-        stock = [ds.BatchStock(bl.batch_id, bl.batch.expiry_date, int(bl.qty_base)) for bl in rows]
+        stock = [
+            ds.BatchStock(
+                bl.batch_id,
+                bl.batch.expiry_date,
+                int(bl.qty_base),
+                held.covers(bl.batch_id, store.pk),
+            )
+            for bl in rows
+        ]
         available = sum(b.on_hand for b in ds.fefo_order(stock, on))
         fefo = None
         if item is not None and row["remaining"] > 0:
@@ -530,9 +565,10 @@ def dispense_visit(
             {
                 **row,
                 "units": [_unit(u) for u in item.units.all()] if item is not None else [],
-                "batches": [_batch_row(bl, on) for bl in rows],
+                "batches": [_batch_row(bl, on, held) for bl in rows],
                 "fefo": fefo,
                 "available": available,
+                "held": ds.held_units(stock, on),
             }
         )
     return {
@@ -1118,6 +1154,7 @@ def expiry(*, days: int, store_id: int | None, today: date | None = None) -> lis
     hits = ps.expiring_batches(days=days, store=store, today=on)
     stores = {s.pk: s for s in Store.objects.filter(pk__in={h.store_id for h in hits})}
     names = _item_names(h.batch.item_id for h in hits)
+    held = bh.held_stock(h.batch.pk for h in hits)
     return [
         {
             "batch_id": h.batch.pk,
@@ -1133,6 +1170,7 @@ def expiry(*, days: int, store_id: int | None, today: date | None = None) -> lis
             "store": _name(stores[h.store_id]),
             "on_hand": h.on_hand,
             "value": _money(h.batch.unit_cost * h.on_hand),
+            "hold": hold_ref(held.covering(h.batch.pk, h.store_id)),
         }
         for h in hits
     ]
@@ -1154,6 +1192,7 @@ def low_stock(*, store_id: int | None) -> list[dict[str, Any]]:
             "base_unit_name_ar": r.item.base_unit_name_ar,
             "base_unit_name_en": r.item.base_unit_name_en,
             "on_hand": r.on_hand,
+            "held": r.held,
             "min_stock": r.min_stock,
             "reorder_qty": int(r.item.reorder_qty),
             "suggested_order": r.suggested_order,
@@ -1207,6 +1246,7 @@ def sale_services(q: str | None) -> list[dict[str, Any]]:
         .annotate(t=Sum("qty_base"))
         .values_list("item_id", "t")
     )
+    held = bh.held_units(items=[it.pk for it in stock_items.values()])
     out = []
     for svc in services:
         item = stock_items.get(svc.pk)
@@ -1222,7 +1262,13 @@ def sale_services(q: str | None) -> list[dict[str, Any]]:
                 "item_id": item.pk if item is not None else None,
                 "base_unit_name_ar": item.base_unit_name_ar if item is not None else "",
                 "base_unit_name_en": item.base_unit_name_en if item is not None else "",
-                "on_hand": int(totals.get(item.pk, 0) or 0) if item is not None else 0,
+                # What can be sold: units on hold are not (ADR 0037).
+                "on_hand": (
+                    int(totals.get(item.pk, 0) or 0) - held.get(item.pk, 0)
+                    if item is not None
+                    else 0
+                ),
+                "held": held.get(item.pk, 0) if item is not None else 0,
             }
         )
     return out

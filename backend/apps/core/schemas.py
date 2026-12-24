@@ -32,6 +32,8 @@ ReasonCategoryCode = Literal[
     "refund",
     "credit_note",
     "stock_adjust",
+    "batch_hold",
+    "batch_release",
     "variance",
     "override",
     "writeoff",
@@ -675,6 +677,9 @@ class PolicyOut(Schema):
         ...,
         description="Vouchers above this need a second person; null = no limit (ADR 0036)",
     )
+    hold_release_second_person: bool = Field(
+        ..., description="A batch on hold is released by another person (ADR 0037)"
+    )
     updated_at: datetime | None
 
 
@@ -715,6 +720,9 @@ class PolicyIn(Schema):
         max_digits=14,
         decimal_places=2,
         description="Omitted keeps the current value; null removes the limit",
+    )
+    hold_release_second_person: bool | None = Field(
+        None, description="Omitted or null keeps the current value"
     )
 
 

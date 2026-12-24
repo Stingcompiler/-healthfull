@@ -18,6 +18,7 @@ import { usePermission } from "@/lib/auth/hooks";
 
 import { PAGE_SIZE, useItems } from "../api";
 import { QtyText } from "../components/common";
+import { HeldUnits } from "../components/Held";
 import { NewItemDialog } from "../components/NewItemDialog";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { useNames } from "../lib/use-names";
@@ -75,6 +76,7 @@ export function ItemsPage() {
         cell: ({ row }) => (
           <span className="flex flex-col items-end gap-1">
             <QtyText value={row.original.on_hand} unit={names.baseUnit(row.original)} />
+            <HeldUnits value={row.original.held} unit={names.baseUnit(row.original)} className="text-xs" />
             {row.original.low ? <Badge variant="warning">{t("items.low")}</Badge> : null}
             {!row.original.active ? <Badge variant="neutral">{t("items.inactive")}</Badge> : null}
           </span>
@@ -171,6 +173,7 @@ export function ItemsPage() {
                   {t("items.columns.onHand")}:{" "}
                   <QtyText value={r.on_hand} unit={names.baseUnit(r)} className="text-fg" />
                 </span>
+                <HeldUnits value={r.held} unit={names.baseUnit(r)} />
               </span>
             </div>
           )}

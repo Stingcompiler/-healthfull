@@ -106,3 +106,42 @@ register_permission(
     # A second person at the counter; the refund itself stays with the cashier (ADR 0018).
     default_roles={CASHIER_SUPERVISOR, MANAGER, ADMIN},
 )
+
+# --- Batches on hold and the temperature log (ADR 0037) ---------------------------------------
+
+register_permission(
+    "pharmacy.hold_batch",
+    label_ar="إيقاف صرف تشغيلة",
+    label_en="Put a batch on hold",
+    default_roles={PHARMACIST, MANAGER, ADMIN},
+)
+
+register_permission(
+    "pharmacy.release_hold",
+    label_ar="رفع الإيقاف عن تشغيلة",
+    label_en="Release a batch from hold",
+    # Another person than the one who held it, unless the center's policy says otherwise.
+    default_roles={PHARMACIST, MANAGER, ADMIN},
+)
+
+register_permission(
+    "pharmacy.view_temperature",
+    label_ar="عرض سجل درجات الحرارة",
+    label_en="View the temperature log",
+    default_roles={PHARMACIST, MANAGER, ADMIN},
+)
+
+register_permission(
+    "pharmacy.record_temperature",
+    label_ar="تسجيل درجات حرارة الثلاجات والمخازن",
+    label_en="Record fridge and store temperatures",
+    # A nurse on the night shift may be given this and the view permission, nothing else.
+    default_roles={PHARMACIST, ADMIN},
+)
+
+register_permission(
+    "pharmacy.manage_temperature_points",
+    label_ar="تحديد أماكن قياس الحرارة وحدودها",
+    label_en="Set temperature places and limits",
+    default_roles={PHARMACIST, MANAGER, ADMIN},
+)

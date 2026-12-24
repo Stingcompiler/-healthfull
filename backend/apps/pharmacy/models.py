@@ -165,6 +165,7 @@ class StoreKind(models.TextChoices):
     PHARMACY = "pharmacy", "Pharmacy"
     LAB = "lab", "Laboratory"
     WARD = "ward", "Ward or department"
+    QUARANTINE = "quarantine", "Quarantine"
     OTHER = "other", "Other"
 
 
@@ -185,10 +186,21 @@ class Store(models.Model):
         ordering: ClassVar[list[str]] = ["code"]
         constraints: ClassVar[list[models.BaseConstraint]] = [
             choice_check("kind", StoreKind, "pharmacy_store_kind_valid"),
+            # Batches on hold may move to quarantine because nothing is given out there.
+            models.CheckConstraint(
+                condition=~Q(kind=StoreKind.QUARANTINE) | Q(allows_dispense=False),
+                name="pharmacy_store_quarantine_never_dispenses",
+            ),
         ]
 
     def __str__(self) -> str:
         return self.name_en or self.code
+
+    @property
+    def only_stores(self) -> bool:
+        """Nothing is given out here, so a batch on hold may come (ADR 0037). A ward or a
+        laboratory uses what it has even where ``allows_dispense`` is off."""
+        return self.kind in (StoreKind.MAIN, StoreKind.QUARANTINE) and not self.allows_dispense
 
 
 @track_history()
@@ -275,6 +287,45 @@ _STOCK_BALANCE_SQL = """
 """
 
 
+def _held_sql(batch: str, store: str) -> str:
+    """SQL: a hold on ``batch`` that nobody released covers ``store``."""
+    return f"""EXISTS (
+        SELECT 1 FROM pharmacy_batchhold h
+         WHERE h.batch_id = {batch} AND (h.store_id IS NULL OR h.store_id = {store})
+           AND NOT EXISTS (SELECT 1 FROM pharmacy_batchholdrelease r WHERE r.hold_id = h.id))"""  # noqa: S608
+
+
+# ADR 0037: a batch on hold does not leave to a patient or to another store. Corrections of
+# the count, write-offs and returns to the supplier (adjustments) stay possible, and so does
+# what comes back. The batch row is read FOR SHARE: a hold being placed (FOR NO KEY UPDATE, in
+# ``hold_guard``) and a move of the same batch take turns, so whichever commits first is seen
+# by the other. Services take the same lock before; this is the backstop.
+_BATCH_NOT_ON_HOLD_SQL = f"""
+    IF NEW.kind NOT IN ('dispense', 'transfer_out', 'transfer_in') THEN
+        RETURN NEW;
+    END IF;
+    PERFORM 1 FROM pharmacy_batch b WHERE b.id = NEW.batch_id FOR SHARE;
+    SELECT t.from_store_id, s.kind IN ('main', 'quarantine') AND NOT s.allows_dispense
+      INTO origin, only_stores
+      FROM pharmacy_stocktransfer t JOIN pharmacy_store s ON s.id = t.to_store_id
+     WHERE NEW.source_type = 'transfer' AND t.id = NEW.source_id;
+    IF NEW.kind = 'transfer_in' THEN
+        -- Units of a batch held where they came from arrive held: the hold goes with them.
+        IF origin IS NOT NULL AND {_held_sql("NEW.batch_id", "origin")}
+           AND NOT {_held_sql("NEW.batch_id", "NEW.store_id")} THEN
+            RAISE EXCEPTION 'BATCH_ON_HOLD: batch % arrives in store % without its hold',
+                NEW.batch_id, NEW.store_id;
+        END IF;
+    ELSIF {_held_sql("NEW.batch_id", "NEW.store_id")}
+          AND NOT (NEW.kind = 'transfer_out'
+                   AND coalesce(only_stores, false)) THEN
+        RAISE EXCEPTION 'BATCH_ON_HOLD: batch % is on hold in store %',
+            NEW.batch_id, NEW.store_id;
+    END IF;
+    RETURN NEW;
+"""  # noqa: S608
+
+
 class StockMove(models.Model):
     """Append-only stock ledger row, quantity in base units (signed)."""
 
@@ -322,6 +373,13 @@ class StockMove(models.Model):
                 when=pgtrigger.After,
                 operation=pgtrigger.Insert,
                 func=_STOCK_BALANCE_SQL,
+            ),
+            pgtrigger.Trigger(
+                name="batch_not_on_hold",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                declare=[("origin", "bigint"), ("only_stores", "boolean")],
+                func=_BATCH_NOT_ON_HOLD_SQL,
             ),
         ]
 
@@ -1007,3 +1065,282 @@ class StockTransferLine(models.Model):
 
     def __str__(self) -> str:
         return f"{self.transfer_id}: {self.qty_base} of {self.batch_id}"
+
+
+# --- Batch holds and the temperature log (ADR 0037) -----------------------------------------
+
+
+@track_history()
+class TemperaturePoint(models.Model):
+    """A place whose temperature is read by hand: a fridge, a freezer or a whole store."""
+
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="temperature_points")
+    name_ar = models.CharField(max_length=150)
+    name_en = models.CharField(max_length=150)
+    storage = models.CharField(
+        max_length=10,
+        choices=Storage.choices,
+        default=Storage.FRIDGE,
+        help_text="Items of the store with this storage are the ones an excursion affects.",
+    )
+    min_c = models.DecimalField(max_digits=4, decimal_places=1)
+    max_c = models.DecimalField(max_digits=4, decimal_places=1)
+    check_every_hours = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="How often it should be read; empty = no gaps are shown.",
+    )
+    expected_since = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Readings are expected from this moment on; no gap is shown before it.",
+    )
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "temperature point"
+        ordering: ClassVar[list[str]] = ["store", "id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            choice_check("storage", Storage, "pharmacy_temppoint_storage_valid"),
+            models.CheckConstraint(
+                condition=Q(min_c__lt=F("max_c")), name="pharmacy_temppoint_limits_ordered"
+            ),
+            models.CheckConstraint(
+                condition=Q(check_every_hours__isnull=True)
+                | Q(check_every_hours__gte=1, check_every_hours__lte=168),
+                name="pharmacy_temppoint_interval_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(check_every_hours__isnull=True) | Q(expected_since__isnull=False),
+                name="pharmacy_temppoint_expected_since",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name_en or self.name_ar
+
+
+class TemperatureReading(models.Model):
+    """One reading of a thermometer. Append-only: a wrong one is corrected by another.
+
+    The limits in force are kept with it, so changing a place's limits never turns an old
+    reading into an excursion, or an old excursion into a good reading.
+    """
+
+    point = models.ForeignKey(TemperaturePoint, on_delete=models.PROTECT, related_name="readings")
+    temperature_c = models.DecimalField(max_digits=4, decimal_places=1)
+    min_c = models.DecimalField(max_digits=4, decimal_places=1)
+    max_c = models.DecimalField(max_digits=4, decimal_places=1)
+    read_at = models.DateTimeField(help_text="When the thermometer was read.")
+    recorded_at = models.DateTimeField(help_text="When it was entered (the server's clock).")
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=300, blank=True)
+    corrects = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="corrected_by"
+    )
+
+    class Meta:
+        verbose_name = "temperature reading"
+        ordering: ClassVar[list[str]] = ["-read_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=Q(read_at__lte=F("recorded_at")), name="pharmacy_reading_not_in_future"
+            ),
+            models.CheckConstraint(
+                condition=Q(min_c__lt=F("max_c")), name="pharmacy_reading_limits_ordered"
+            ),
+            models.CheckConstraint(
+                condition=Q(corrects__isnull=True) | ~Q(note=""),
+                name="pharmacy_reading_correction_explained",
+            ),
+        ]
+        indexes: ClassVar[list[models.Index]] = [
+            models.Index(fields=["point", "read_at"], name="pharmacy_reading_log_idx"),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            append_only(),
+            pgtrigger.Trigger(
+                name="correction_same_point",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                condition=pgtrigger.Q(new__corrects__isnull=False),
+                func="""
+                    IF NEW.point_id IS DISTINCT FROM (
+                        SELECT r.point_id FROM pharmacy_temperaturereading r
+                         WHERE r.id = NEW.corrects_id
+                    ) THEN
+                        RAISE EXCEPTION
+                            'READING_CORRECTION_INVALID: reading % belongs to another place',
+                            NEW.corrects_id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.point_id}: {self.temperature_c} at {self.read_at:%Y-%m-%d %H:%M}"
+
+
+class ReviewDecision(models.TextChoices):
+    HELD = "held", "Items held"
+    NOT_HELD = "not_held", "Nothing held"
+
+
+class TemperatureReview(models.Model):
+    """What a person decided after an excursion or a gap at a place. Append-only.
+
+    It answers every excursion of the place entered up to ``through``. The system proposes
+    the items kept there; which of them are held, and why the others are not, is this person's
+    decision.
+    """
+
+    point = models.ForeignKey(TemperaturePoint, on_delete=models.PROTECT, related_name="reviews")
+    through = models.ForeignKey(
+        TemperatureReading,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="The last reading the person had seen.",
+    )
+    decision = models.CharField(max_length=10, choices=ReviewDecision.choices)
+    note = models.CharField(max_length=500, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "temperature review"
+        ordering: ClassVar[list[str]] = ["-decided_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            choice_check("decision", ReviewDecision, "pharmacy_tempreview_decision_valid"),
+            models.CheckConstraint(
+                condition=Q(decision=ReviewDecision.HELD) | ~Q(note=""),
+                name="pharmacy_tempreview_not_held_explained",
+            ),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [truncate_guard(), append_only()]
+
+    def __str__(self) -> str:
+        return f"{self.point_id}: {self.decision}"
+
+
+class BatchHold(models.Model):
+    """A batch that must not be given out: in one store, or everywhere when ``store`` is
+    empty. Append-only; it ends with a :class:`BatchHoldRelease`.
+
+    A batch may be held for several reasons at once and is free only when each was released.
+    A hold of one store goes with its units: when they arrive in another store the service
+    places the same hold there, in the name of whoever placed the first (``follows``).
+    """
+
+    batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="holds")
+    store = models.ForeignKey(
+        Store, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    reason_code = models.ForeignKey(
+        "core.ReasonCode",
+        on_delete=models.PROTECT,
+        related_name="+",
+        limit_choices_to={"category": "batch_hold"},
+    )
+    note = models.CharField(max_length=500, blank=True)
+    placed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    placed_at = models.DateTimeField()
+    follows = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="followers",
+        help_text="The first hold, when this one came with units moved from its store.",
+    )
+    review = models.ForeignKey(
+        TemperatureReview, on_delete=models.PROTECT, null=True, blank=True, related_name="holds"
+    )
+
+    class Meta:
+        verbose_name = "batch hold"
+        ordering: ClassVar[list[str]] = ["-placed_at", "-id"]
+        indexes: ClassVar[list[models.Index]] = [
+            models.Index(fields=["batch", "store"], name="pharmacy_hold_batch_idx"),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            append_only(),
+            pgtrigger.Trigger(
+                name="hold_guard",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                func="""
+                    -- Waits for a move of this batch under way, and makes the next one wait.
+                    PERFORM 1 FROM pharmacy_batch b
+                      WHERE b.id = NEW.batch_id FOR NO KEY UPDATE;
+                    IF NEW.follows_id IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM pharmacy_batchhold f
+                         WHERE f.id = NEW.follows_id AND f.batch_id = NEW.batch_id
+                           AND f.placed_by_id = NEW.placed_by_id AND f.follows_id IS NULL
+                    ) THEN
+                        RAISE EXCEPTION 'HOLD_INVALID: hold % is not the first one of batch %',
+                            NEW.follows_id, NEW.batch_id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"hold {self.pk} of batch {self.batch_id}"
+
+
+class BatchHoldRelease(models.Model):
+    """The end of a hold: who gave the batch back, when and why. Append-only, one per hold."""
+
+    hold = models.OneToOneField(BatchHold, on_delete=models.PROTECT, related_name="release")
+    reason_code = models.ForeignKey(
+        "core.ReasonCode",
+        on_delete=models.PROTECT,
+        related_name="+",
+        limit_choices_to={"category": "batch_release"},
+    )
+    note = models.CharField(max_length=500, blank=True)
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    released_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "batch hold release"
+        ordering: ClassVar[list[str]] = ["-released_at", "-id"]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            append_only(),
+            pgtrigger.Trigger(
+                name="release_second_person",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert,
+                func="""
+                    IF coalesce((SELECT p.hold_release_second_person FROM core_policy p LIMIT 1),
+                                true)
+                       AND EXISTS (
+                           SELECT 1 FROM pharmacy_batchhold h
+                            WHERE h.id = NEW.hold_id AND h.placed_by_id = NEW.released_by_id)
+                    THEN
+                        RAISE EXCEPTION
+                            'HOLD_RELEASE_SELF: hold % is released by who placed it', NEW.hold_id;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"release of hold {self.hold_id}"

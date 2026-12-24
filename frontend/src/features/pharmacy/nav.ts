@@ -11,6 +11,7 @@ export const nav: NavItem[] = [
     group: "services",
     order: 70,
     // Pharmacists dispense; managers and accountants read stock and approve adjustments.
-    permission: ["pharmacy.dispense", "pharmacy.view"],
+    // Whoever reads the fridges at night may see only the temperature log (ADR 0037).
+    permission: ["pharmacy.dispense", "pharmacy.view", "pharmacy.view_temperature"],
   },
 ];

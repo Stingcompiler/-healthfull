@@ -42,7 +42,7 @@ from apps.payments import queries as payment_queries
 from apps.payments import services as payments
 from apps.payments.models import BANK_METHODS, Payment, Refund, RefundStatus, Shift, ShiftStatus
 from apps.payments.models import Verification as PaymentVerification
-from apps.pharmacy import costing
+from apps.pharmacy import costing, holds, temperature
 from apps.pharmacy import queries as pharmacy_queries
 from apps.pharmacy.models import (
     CountStatus,
@@ -1225,11 +1225,21 @@ def stock_valuation(filters: Filters, *, today: date | None = None) -> Report:
     )
     items = Item.objects.in_bulk({g["item_id"] for g in grouped})
     stores = Store.objects.in_bulk({g["store_id"] for g in grouped})
+    # Stock on hold is still owned: it stays in the value, and is named beside it (ADR 0037).
+    held = {
+        (h["item_id"], h["store_id"]): int(h["units"])
+        for h in holds.held_balances()
+        .order_by()
+        .values("item_id", "store_id")
+        .annotate(units=Sum("qty_base"))
+    }
+    held_value = m(holds.held_balances().aggregate(v=Sum(_VALUE))["v"])
     columns = [
         Column("item", "text"),
         Column("store", "name"),
         Column("unit", "name"),
         Column("on_hand", "int"),
+        *([Column("held", "int")] if held else []),
         Column("batches", "int"),
         Column("nearest_expiry", "date"),
         Column("value", "money"),
@@ -1241,6 +1251,7 @@ def stock_valuation(filters: Filters, *, today: date | None = None) -> Report:
                 "store": name(stores[g["store_id"]]),
                 "unit": name(items[g["item_id"]], ar="base_unit_name_ar", en="base_unit_name_en"),
                 "on_hand": int(g["qty"]),
+                **({"held": held.get((g["item_id"], g["store_id"]), 0)} if held else {}),
                 "batches": g["batches"],
                 "nearest_expiry": g["nearest"],
                 "value": m(g["value"]),
@@ -1280,6 +1291,7 @@ def stock_valuation(filters: Filters, *, today: date | None = None) -> Report:
         Metric("items", len({g["item_id"] for g in grouped}), "int"),
         Metric("batches", sum(int(s["batches"]) for s in by_store), "int"),
         Metric("expired_value", expired, tone="danger" if expired else "neutral"),
+        *([Metric("held_value", held_value, tone="warning")] if held else []),
     ]
     report.sections = [
         Section("by_store", store_columns, store_rows, totals(store_rows, store_columns, "store")),
@@ -1461,11 +1473,13 @@ def stock_variance(filters: Filters) -> Report:
 def stock_expiry(filters: Filters, *, today: date | None = None) -> Report:
     """Batches with stock expiring within ``days`` (expired included), soonest first (8.8).
 
-    Reuses ``apps.pharmacy.queries.expiry``.
+    Reuses ``apps.pharmacy.queries.expiry``. Batches on hold are listed too, and a column says
+    so while there are any (ADR 0037).
     """
     days = filters.days if filters.days is not None else 90
     report = Report("stock_expiry", filters)
     hits = pharmacy_queries.expiry(days=days, store_id=None, today=today)
+    any_held = any(h["hold"] for h in hits)
     columns = [
         Column("expiry_date", "date"),
         Column("days_left", "days"),
@@ -1474,6 +1488,7 @@ def stock_expiry(filters: Filters, *, today: date | None = None) -> Report:
         Column("store", "name"),
         Column("unit", "name"),
         Column("on_hand", "int"),
+        *([Column("held", "int")] if any_held else []),
         Column("value", "money"),
     ]
     rows: list[dict[str, Cell]] = [
@@ -1485,6 +1500,7 @@ def stock_expiry(filters: Filters, *, today: date | None = None) -> Report:
             "store": {"ar": h["store"]["name_ar"], "en": h["store"]["name_en"]},
             "unit": {"ar": h["base_unit_name_ar"], "en": h["base_unit_name_en"]},
             "on_hand": h["on_hand"],
+            **({"held": h["on_hand"] if h["hold"] else 0} if any_held else {}),
             "value": money(Decimal(h["value"])),
         }
         for h in hits
@@ -1843,6 +1859,12 @@ def dashboard(*, today: date | None = None) -> Dashboard:
     low = pharmacy_queries.low_stock(store_id=None)
     if low:
         alerts.append(Alert("low_stock", "warning", len(low), None, None))
+    on_hold = holds.held_balances().aggregate(n=Count("batch_id", distinct=True), v=Sum(_VALUE))
+    if on_hold["n"]:
+        alerts.append(Alert("batches_on_hold", "warning", on_hold["n"], m(on_hold["v"]), None))
+    excursions = sum(1 for s in temperature.point_states() if s.open_breaches)
+    if excursions:
+        alerts.append(Alert("temperature_excursions", "danger", excursions, None, None))
     losing = costing.items_below_cost()
     if losing:
         alerts.append(Alert("prices_below_cost", "danger", losing, None, None))

@@ -50,6 +50,10 @@ APPEND_ONLY = {
     ("pharmacy", "Dispense"),
     ("pharmacy", "DispenseLine"),
     ("pharmacy", "DispenseReturn"),
+    ("pharmacy", "BatchHold"),
+    ("pharmacy", "BatchHoldRelease"),
+    ("pharmacy", "TemperatureReading"),
+    ("pharmacy", "TemperatureReview"),
     ("claims", "PayerPaymentAllocation"),
     ("clinical", "AllergyOverride"),
 }
@@ -150,6 +154,16 @@ PROTECTION_TRIGGERS = [
     ("payables_supplierentry", "truncate_guard"),
     ("ledger_journalline", "truncate_guard"),
     ("pharmacy_stockmove", "truncate_guard"),
+    # ... a batch on hold is not given, and only another person releases it (ADR 0037) ...
+    ("pharmacy_stockmove", "batch_not_on_hold"),
+    ("pharmacy_batchhold", "append_only"),
+    ("pharmacy_batchhold", "hold_guard"),
+    ("pharmacy_batchholdrelease", "append_only"),
+    ("pharmacy_batchholdrelease", "release_second_person"),
+    # ... a temperature reading and what was decided about it stay as written ...
+    ("pharmacy_temperaturereading", "append_only"),
+    ("pharmacy_temperaturereading", "correction_same_point"),
+    ("pharmacy_temperaturereview", "append_only"),
     ("orders_serviceline", "truncate_guard"),
 ]
 

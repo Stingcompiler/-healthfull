@@ -14,6 +14,7 @@ import { useTranslateError } from "@/lib/api/translate-error";
 
 import { useExpiry, usePharmacyOptions } from "../api";
 import { ExpiryBadge, QtyText, StoreSelect } from "../components/common";
+import { HeldBadge } from "../components/Held";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { EXPIRY_WINDOWS } from "../lib/constants";
 import { useNames } from "../lib/use-names";
@@ -41,7 +42,12 @@ export function ExpiryPage() {
         id: "batch",
         header: t("batch.number"),
         meta: { label: t("batch.number") },
-        cell: ({ row }) => <bdi className="num">{row.original.batch_no}</bdi>,
+        cell: ({ row }) => (
+          <span className="flex flex-wrap items-center gap-2">
+            <bdi className="num">{row.original.batch_no}</bdi>
+            {row.original.hold ? <HeldBadge /> : null}
+          </span>
+        ),
       },
       {
         id: "expiry",
@@ -124,6 +130,7 @@ export function ExpiryPage() {
                 <span className="font-semibold">{names.item(r)}</span>
                 <ExpiryBadge daysLeft={r.days_left} />
               </span>
+              {r.hold ? <HeldBadge /> : null}
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-muted">
                 <bdi className="num">{r.batch_no}</bdi>
                 <DateText value={r.expiry_date} />

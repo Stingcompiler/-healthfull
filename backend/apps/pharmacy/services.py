@@ -25,6 +25,10 @@ Returns (:func:`return_dispense`) put units a patient brought back on the shelf 
 ``return`` move; transfers can be cancelled after sending (stock goes back) and received
 short with an approved, reasoned shortage (FEATURES 8.6, 8.10).
 
+A batch on hold (``apps.pharmacy.holds``, ADR 0037) is never suggested or dispensed, and is
+transferred only to a store that gives nothing out (``Store.only_stores``). Writers lock the
+balances, then the batches, then read the holds.
+
 Quantities are whole base units (e.g. tablets): ``UnitConversion.factor`` says how many base
 units one pack unit holds.
 """
@@ -56,6 +60,7 @@ from apps.core.services import (
     resolve_reason,
 )
 from apps.orders.models import BillingStatus, FulfilmentStatus, PerformAuthorization, ServiceLine
+from apps.pharmacy import holds as bh
 from apps.pharmacy.models import (
     AdjustmentStatus,
     Batch,
@@ -83,7 +88,7 @@ from apps.pharmacy.models import (
     UnitConversion,
 )
 from apps.visits.models import Visit
-from domain import margin
+from domain import batch_hold, margin
 from domain import payables as dp
 from domain import stock as ds
 from domain.audit import Approval
@@ -212,10 +217,14 @@ def _current(balances: Iterable[StockBalance]) -> dict[ds.StockKey, int]:
 
 
 def _batch_stock(
-    item_id: int, store_id: int, current: Mapping[ds.StockKey, int], expiry: Mapping[int, date]
+    item_id: int,
+    store_id: int,
+    current: Mapping[ds.StockKey, int],
+    expiry: Mapping[int, date],
+    held: bh.HeldStock,
 ) -> list[ds.BatchStock]:
     return [
-        ds.BatchStock(batch_id, expiry[batch_id], qty)
+        ds.BatchStock(batch_id, expiry[batch_id], qty, held.covers(batch_id, store_id))
         for (i, batch_id, s), qty in current.items()
         if i == item_id and s == store_id
     ]
@@ -299,16 +308,24 @@ def on_hand(item: Item, store: Store | None = None) -> int:
 
 def batch_stock(item: Item, store: Store) -> list[ds.BatchStock]:
     """Batches of ``item`` in ``store`` with their on-hand, FEFO order not applied."""
+    balances = list(StockBalance.objects.filter(item=item, store=store).select_related("batch"))
+    held = bh.held_stock(bl.batch_id for bl in balances)
     return [
-        ds.BatchStock(bl.batch_id, bl.batch.expiry_date, int(bl.qty_base))
-        for bl in StockBalance.objects.filter(item=item, store=store).select_related("batch")
+        ds.BatchStock(
+            bl.batch_id,
+            bl.batch.expiry_date,
+            int(bl.qty_base),
+            held.covers(bl.batch_id, store.pk),
+        )
+        for bl in balances
     ]
 
 
 def suggest_batches(
     item: Item, store: Store, quantity: int, *, today: date | None = None
 ) -> tuple[ds.Pick, ...]:
-    """The FEFO suggestion for dispensing ``quantity`` base units (FEATURES 8.2)."""
+    """The FEFO suggestion for dispensing ``quantity`` base units (FEATURES 8.2); batches on
+    hold are left out."""
     return ds.select_batches(batch_stock(item, store), quantity, today or timezone.localdate())
 
 
@@ -323,7 +340,11 @@ class ExpiringBatch:
 def expiring_batches(
     *, days: int, store: Store | None = None, today: date | None = None
 ) -> list[ExpiringBatch]:
-    """Batches with stock expiring within ``days`` (expired included), soonest first (8.8)."""
+    """Batches with stock expiring within ``days`` (expired included), soonest first (8.8).
+
+    Batches on hold are among them: they are still owned, and their expiry decides how long
+    the supplier may still take them back.
+    """
     on = today or timezone.localdate()
     qs = StockBalance.objects.filter(qty_base__gt=0).select_related("batch", "batch__item")
     if store is not None:
@@ -359,7 +380,10 @@ def expiring_batches(
 @dataclass(frozen=True, slots=True)
 class LowStockItem:
     item: Item
+    #: Every unit in stock, those on hold included.
     on_hand: int
+    #: Units on hold: they cannot be given, so they do not count against the minimum.
+    held: int
     min_stock: int
     suggested_order: int
 
@@ -367,9 +391,11 @@ class LowStockItem:
 def low_stock(*, store: Store | None = None) -> list[LowStockItem]:
     """Active items at or below their minimum, with a reorder suggestion (FEATURES 8.9).
 
+    Units on hold are not available: they count for neither the minimum nor the suggestion.
     The suggestion is the item's ``reorder_qty`` when set, otherwise enough to reach twice
     the minimum.
     """
+    held_by_item = bh.held_units(store=store)
     balance_filter = Q(balances__store=store) if store is not None else Q()
     items = (
         Item.objects.filter(active=True, min_stock__gt=0)
@@ -385,11 +411,12 @@ def low_stock(*, store: Store | None = None) -> list[LowStockItem]:
     out: list[LowStockItem] = []
     for it in items:
         total = int(it.total)
+        held = held_by_item.get(it.pk, 0)
         minimum = int(it.min_stock)
-        if not ds.is_low_stock(total, minimum):
+        if not ds.is_low_stock(total - held, minimum):
             continue
-        reorder = ds.reorder_suggestion(total, minimum, int(it.reorder_qty))
-        out.append(LowStockItem(it, total, minimum, reorder))
+        reorder = ds.reorder_suggestion(total - held, minimum, int(it.reorder_qty))
+        out.append(LowStockItem(it, total, held, minimum, reorder))
     return out
 
 
@@ -959,6 +986,9 @@ class DispenseRequest:
     the rest is cancelled and refunded (out of stock). ``False`` leaves the remainder of a
     partial dispense open (deferred); ``None`` follows ``Policy.partial_dispense_remainder``
     (FLOW 6: the center decides).
+    ``shown_batches`` are the batches the screen proposed. When one of them was put on hold
+    since, the dispense is refused instead of silently recording another batch: the box may
+    already be in the pharmacist's hand (ADR 0037).
     """
 
     service_line_id: int
@@ -969,6 +999,7 @@ class DispenseRequest:
     override_note: str = ""
     complete: bool | None = False
     complete_reason_code: str = "OUT_OF_STOCK"
+    shown_batches: Sequence[int] = ()
 
 
 @dataclass(slots=True)
@@ -1005,6 +1036,7 @@ def dispense(
             ``LINE_AWAITING_CONFIRMATION`` (its transfer is not confirmed yet, ADR 0033),
             ``DISPENSE_EXCEEDS_LINE`` (more than the line's units still billed and not
             given), ``STOCK_INSUFFICIENT``, ``BATCH_EXPIRED``, ``BATCH_UNKNOWN``,
+            ``BATCH_ON_HOLD`` (a chosen or shown batch is held, or only held stock is left),
             ``OVERRIDE_QUANTITY_MISMATCH``, ``REASON_REQUIRED``, ``UNIT_UNKNOWN``,
             ``UNIT_NOT_DISPENSABLE``, ``INVALID_QUANTITY``.
         PermissionDenied: a batch override without ``pharmacy.override_batch``; closing a
@@ -1044,8 +1076,12 @@ def dispense(
             items[line_id] = item
 
         balances = _lock_balances([st.pk], {it.pk for it in items.values()})
+        # Then the batches, so that a hold being placed is either seen here or waits.
+        batch_ids = {bl.batch_id for bl in balances}
+        bh.lock_batches(batch_ids)
+        held = bh.held_stock(batch_ids)
         current = _current(balances)
-        before = _item_totals(current)
+        before = _available_totals(current, held)
         expiry = {bl.batch_id: bl.batch.expiry_date for bl in balances}
         already = {ln_id: dispensed_quantity(lines[ln_id]) for ln_id in line_ids}
         # Units still to give: ordered less credited (refunded) and already given units.
@@ -1064,7 +1100,15 @@ def dispense(
                     remaining=remaining,
                     requested=qty_base,
                 )
-            batches = _batch_stock(item.pk, st.pk, current, expiry)
+            batches = _batch_stock(item.pk, st.pk, current, expiry, held)
+            for batch_id in req.shown_batches:
+                if held.covers(batch_id, st.pk):
+                    raise DomainError(
+                        "BATCH_ON_HOLD",
+                        "The batch was put on hold in the meantime",
+                        batch_id=batch_id,
+                        line_id=line.pk,
+                    )
             try:
                 fefo: tuple[ds.Pick, ...] | None = ds.select_batches(batches, qty_base, on)
             except DomainError:
@@ -1113,7 +1157,8 @@ def dispense(
                     stock_move=move,
                 )
 
-        _notify_low_stock(st, before, _item_totals(current), {it.pk: it for it in items.values()})
+        after = _available_totals(current, held)
+        _notify_low_stock(st, before, after, {it.pk: it for it in items.values()})
 
         refund_rest = Policy.load().partial_dispense_remainder == PartialDispenseRemainder.REFUND
         for p in planned:
@@ -1139,10 +1184,11 @@ def dispense(
     return record
 
 
-def _item_totals(current: Mapping[ds.StockKey, int]) -> dict[int, int]:
+def _available_totals(current: Mapping[ds.StockKey, int], held: bh.HeldStock) -> dict[int, int]:
+    """Units per item that are not on hold."""
     totals: dict[int, int] = defaultdict(int)
-    for (item_id, _batch, _store), qty in current.items():
-        totals[item_id] += qty
+    for (item_id, batch_id, store_id), qty in current.items():
+        totals[item_id] += 0 if held.covers(batch_id, store_id) else qty
     return dict(totals)
 
 
@@ -1579,7 +1625,8 @@ def create_transfer(
     """A draft transfer of ``lines`` (batch id, base qty) between stores (FEATURES 8.10).
 
     A line larger than the batch's on-hand in the source store is refused now
-    (``STOCK_INSUFFICIENT``); sending checks again under the row locks (invariant 5).
+    (``STOCK_INSUFFICIENT``), and so is a batch on hold unless it goes to a store that only stores
+    (``BATCH_ON_HOLD``); sending checks both again under the row locks (invariant 5).
     """
     if from_store.pk == to_store.pk:
         raise DomainError("TRANSFER_SAME_STORE", "Source and destination stores must differ")
@@ -1589,6 +1636,7 @@ def create_transfer(
         raise DomainError("STORE_INACTIVE", "The store is inactive")
     for batch_id, qty in lines:
         _check_available(batch_id, from_store.pk, _whole(qty))
+    _check_not_held([batch_id for batch_id, _ in lines], from_store, to_store)
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="create transfer"):
         transfer = StockTransfer.objects.create(
             number=next_number("TRF"),
@@ -1611,6 +1659,17 @@ def create_transfer(
     return transfer
 
 
+def _check_not_held(batch_ids: Iterable[int], from_store: Store, to_store: Store) -> None:
+    ids = list(batch_ids)
+    held = bh.held_stock(ids)
+    for batch_id in ids:
+        batch_hold.check_transfer(
+            held=held.covers(batch_id, from_store.pk),
+            only_stores=to_store.only_stores,
+            batch_id=batch_id,
+        )
+
+
 def send_transfer(transfer: StockTransfer, *, actor: User) -> StockTransfer:
     """Stock leaves the source store (in transit until received)."""
     with transaction.atomic(), pghistory.context(user=actor.pk, reason="send transfer"):
@@ -1619,6 +1678,8 @@ def send_transfer(transfer: StockTransfer, *, actor: User) -> StockTransfer:
             raise DomainError("DOCUMENT_FINAL", "Only a draft transfer can be sent")
         lines = list(locked.lines.order_by("id"))
         balances = _lock_balances([locked.from_store_id], {ln.item_id for ln in lines})
+        bh.lock_batches(ln.batch_id for ln in lines)
+        _check_not_held([ln.batch_id for ln in lines], locked.from_store, locked.to_store)
         current = _current(balances)
         outs = []
         for ln in lines:
@@ -1655,7 +1716,8 @@ def receive_transfer(
     ``received`` maps transfer line id to the base units that arrived (default: all). Units
     sent but not received left the source at sending and are lost in transit: the shortage
     is recorded on the transfer with a reason and an approver holding
-    ``pharmacy.approve_adjustment`` (FEATURES 8.6, invariant 4).
+    ``pharmacy.approve_adjustment`` (FEATURES 8.6, invariant 4). A batch held in the source
+    store, also since it left, arrives held (ADR 0037).
 
     Without ``approver`` the actor approves when they hold the permission (a manager receiving);
     otherwise someone who does must type their credentials (ADR 0009, 0022).
@@ -1711,6 +1773,12 @@ def receive_transfer(
                         ds.MoveKind.TRANSFER_IN,
                     )
                 )
+        batch_ids = {m.batch_id for m in moves}
+        _lock_balances([locked.to_store_id], {m.item_id for m in moves})
+        bh.lock_batches(batch_ids)
+        bh.carry_holds(
+            batch_ids, from_store_id=locked.from_store_id, to_store_id=locked.to_store_id, at=now
+        )
         _apply(moves, actor=actor, source_type="transfer", source_id=locked.pk)
         locked.status = TransferStatus.RECEIVED
         locked.received_by = actor

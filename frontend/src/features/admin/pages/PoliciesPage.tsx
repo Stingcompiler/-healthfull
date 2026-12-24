@@ -68,6 +68,7 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || isAmount(v), vmsg("admin:policies.amountRange")),
+  hold_release_second_person: z.boolean(),
   show_estimated_cost: z.boolean(),
   partial_dispense_remainder: z.enum(["defer", "refund"]),
   pending_transfer_alert_days: intIn(1, 90),
@@ -91,6 +92,7 @@ function toValues(policy: PolicyOut): Values {
     allow_partial_payment: policy.allow_partial_payment,
     claims_second_approver: policy.claims_second_approver,
     voucher_second_approval_above: policy.voucher_second_approval_above ?? "",
+    hold_release_second_person: policy.hold_release_second_person,
     show_estimated_cost: policy.show_estimated_cost,
     partial_dispense_remainder: policy.partial_dispense_remainder,
     pending_transfer_alert_days: String(policy.pending_transfer_alert_days),
@@ -124,6 +126,7 @@ function toBody(values: Values): PolicyIn {
     // Empty is "no limit": whoever may approve vouchers may approve their own.
     voucher_second_approval_above:
       values.voucher_second_approval_above === "" ? null : normalizeAmountInput(values.voucher_second_approval_above),
+    hold_release_second_person: values.hold_release_second_person,
     show_estimated_cost: values.show_estimated_cost,
     partial_dispense_remainder: values.partial_dispense_remainder,
     pending_transfer_alert_days: Number(values.pending_transfer_alert_days),
@@ -381,6 +384,12 @@ function PolicyForm({ policy }: { policy: PolicyOut }) {
             name="show_estimated_cost"
             label={t("admin:policies.estimatedCost")}
             description={t("admin:policies.estimatedCostHint")}
+          />
+          <SwitchField
+            control={form.control}
+            name="hold_release_second_person"
+            label={t("admin:policies.holdSecondPerson")}
+            description={t("admin:policies.holdSecondPersonHint")}
           />
           <TextField
             control={form.control}

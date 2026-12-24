@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 
 import { useCreateSale, useSaleCustomers, useSaleServices } from "../api";
 import { ErrorAlert, LabeledField, QtyText } from "../components/common";
+import { HeldUnits } from "../components/Held";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { ShortcutsDialog } from "../components/ShortcutsDialog";
 import { useReturnsShortcut } from "../lib/shortcuts";
@@ -317,7 +318,8 @@ function SaleForm({ onCreated }: { onCreated: (invoice: SaleInvoice) => void }) 
                         <bdi className="num">{s.code}</bdi> ·{" "}
                         {s.item_id !== null ? (
                           <>
-                            {t("sale.inStock")} <QtyText value={s.on_hand} unit={names.baseUnit(s)} />
+                            {t("sale.inStock")} <QtyText value={s.on_hand} unit={names.baseUnit(s)} />{" "}
+                            <HeldUnits value={s.held} unit={names.baseUnit(s)} apart className="text-xs" />
                           </>
                         ) : (
                           t("dispense.notStocked")
@@ -417,7 +419,9 @@ function SaleForm({ onCreated }: { onCreated: (invoice: SaleInvoice) => void }) 
                     {totals[index] ? <MoneyText value={totals[index] ?? "0"} className="font-semibold" /> : null}
                   </div>
                   {line.service.item_id !== null && qty !== null && qty > line.service.on_hand ? (
-                    <p className="text-xs text-warning-fg">{t("sale.moreThanStock")}</p>
+                    <p className="text-xs text-warning-fg">
+                      {t(line.service.held > 0 ? "sale.moreThanStockHeld" : "sale.moreThanStock")}
+                    </p>
                   ) : null}
                 </li>
               );

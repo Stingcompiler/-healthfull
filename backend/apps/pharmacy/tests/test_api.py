@@ -100,6 +100,29 @@ OPERATIONS = {
     ("get", "/api/pharmacy/sale/customers"): "pharmacy_list_sale_customers",
     ("get", "/api/pharmacy/sale/services"): "pharmacy_list_sale_services",
     ("post", "/api/pharmacy/sales"): "pharmacy_create_sale",
+    ("get", "/api/pharmacy/batches"): "pharmacy_search_batches",
+    ("get", "/api/pharmacy/holds"): "pharmacy_list_holds",
+    ("post", "/api/pharmacy/holds"): "pharmacy_hold_batch",
+    ("get", "/api/pharmacy/holds/{hold_id}"): "pharmacy_get_hold",
+    ("post", "/api/pharmacy/holds/{hold_id}/release"): "pharmacy_release_hold",
+    ("get", "/api/pharmacy/holds/{hold_id}/recipients"): "pharmacy_list_hold_recipients",
+    ("get", "/api/pharmacy/temperature/points"): "pharmacy_list_temperature_points",
+    ("post", "/api/pharmacy/temperature/points"): "pharmacy_create_temperature_point",
+    ("put", "/api/pharmacy/temperature/points/{point_id}"): "pharmacy_update_temperature_point",
+    ("get", "/api/pharmacy/temperature/points/{point_id}/log"): "pharmacy_get_temperature_log",
+    (
+        "post",
+        "/api/pharmacy/temperature/points/{point_id}/readings",
+    ): "pharmacy_record_temperature",
+    (
+        "post",
+        "/api/pharmacy/temperature/readings/{reading_id}/correct",
+    ): "pharmacy_correct_temperature",
+    (
+        "get",
+        "/api/pharmacy/temperature/points/{point_id}/affected",
+    ): "pharmacy_list_temperature_affected",
+    ("post", "/api/pharmacy/temperature/points/{point_id}/review"): "pharmacy_review_temperature",
 }
 
 #: Roles probed against every operation: none of them may use an operation whose code they

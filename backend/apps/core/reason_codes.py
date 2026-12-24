@@ -142,6 +142,36 @@ REASON_CODES: tuple[ReasonDef, ...] = (
     ReasonDef(
         "stock_adjust", "RETURNED_TO_SUPPLIER", "أعيد إلى المورد", "Returned to the supplier"
     ),
+    # Batches on hold (FEATURES 8.17, ADR 0037). Seeded by migration 0027.
+    ReasonDef(
+        "batch_hold", "TEMPERATURE", "حرارة الحفظ خارج الحدود", "Kept outside its temperature"
+    ),
+    ReasonDef(
+        "batch_hold",
+        "RECALLED",
+        "طلب سحب من المورد أو الجهة المختصة",
+        "Recalled by the supplier or the authority",
+    ),
+    ReasonDef(
+        "batch_hold",
+        "SUSPECT_SOURCE",
+        "اشتباه في التزوير أو التهريب",
+        "Suspected counterfeit or smuggled",
+    ),
+    ReasonDef("batch_hold", "LOOKS_WRONG", "تغيّر الشكل أو تلف العبوة", "Looks changed or damaged"),
+    ReasonDef("batch_hold", "OTHER", "سبب آخر", "Other", True),
+    ReasonDef(
+        "batch_release",
+        "MANUFACTURER_ADVICE",
+        "بإفادة الشركة المصنعة أو المورد",
+        "On the manufacturer's or supplier's advice",
+        True,
+    ),
+    ReasonDef(
+        "batch_release", "CHECKED", "فُحصت ولم يثبت ما يمنع صرفها", "Checked, nothing found", True
+    ),
+    ReasonDef("batch_release", "HELD_IN_ERROR", "أُوقفت بالخطأ", "Held by mistake"),
+    ReasonDef("batch_release", "OTHER", "سبب آخر", "Other", True),
 )
 
 #: Codes added after ``0007_seed_reason_codes``, with the migration that seeds them.
@@ -151,6 +181,7 @@ LATER_SEEDS: dict[str, tuple[str, ...]] = {
     "0013_dispense_return_reasons": ("stock_adjust",),
     "0022_doctor_online_bookable": ("appointment_cancel",),
     "0026_supplier_return_reason": ("stock_adjust",),
+    "0027_batch_hold_reasons": ("batch_hold", "batch_release"),
 }
 
 

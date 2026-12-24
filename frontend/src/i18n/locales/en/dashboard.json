@@ -27,7 +27,9 @@
     "performed_by_authorization": "services performed today before payment, by authorization",
     "expiring_stock": "batches expiring within 30 days",
     "low_stock": "items at or below their minimum stock",
-    "prices_below_cost": "Items sold below what they cost"
+    "prices_below_cost": "Items sold below what they cost",
+    "batches_on_hold": "batches on hold",
+    "temperature_excursions": "temperature readings outside the limits that need a decision"
   },
   "charts": {
     "collectionsTitle": "Collections, last 14 days",

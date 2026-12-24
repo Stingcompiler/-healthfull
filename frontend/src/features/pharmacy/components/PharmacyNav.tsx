@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  Ban,
   CalendarClock,
   ClipboardList,
   Package,
@@ -8,6 +9,7 @@ import {
   Scale,
   ShoppingBag,
   SlidersHorizontal,
+  Thermometer,
   TrendingDown,
   Truck,
   Undo2,
@@ -31,7 +33,9 @@ type PharmacyPath =
   | "/pharmacy/expiry"
   | "/pharmacy/low-stock"
   | "/pharmacy/margins"
-  | "/pharmacy/returns";
+  | "/pharmacy/returns"
+  | "/pharmacy/holds"
+  | "/pharmacy/temperature";
 
 type LinkKey =
   | "dispense"
@@ -44,7 +48,9 @@ type LinkKey =
   | "transfers"
   | "expiry"
   | "lowStock"
-  | "margins";
+  | "margins"
+  | "holds"
+  | "temperature";
 
 interface PharmacyLink {
   to: PharmacyPath;
@@ -66,6 +72,8 @@ const PHARMACY_LINKS: readonly PharmacyLink[] = [
   { to: "/pharmacy/counts", key: "counts", icon: ClipboardList, permission: "pharmacy.view" },
   { to: "/pharmacy/transfers", key: "transfers", icon: ArrowLeftRight, permission: "pharmacy.view" },
   { to: "/pharmacy/expiry", key: "expiry", icon: CalendarClock, permission: "pharmacy.view" },
+  { to: "/pharmacy/holds", key: "holds", icon: Ban, permission: "pharmacy.view" },
+  { to: "/pharmacy/temperature", key: "temperature", icon: Thermometer, permission: "pharmacy.view_temperature" },
   { to: "/pharmacy/low-stock", key: "lowStock", icon: TrendingDown, permission: "pharmacy.view" },
   {
     to: "/pharmacy/margins",
@@ -81,6 +89,8 @@ function activePharmacyPath(pathname: string): PharmacyPath | undefined {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path.startsWith("/pharmacy/items/")) return "/pharmacy/items";
   if (path.startsWith("/pharmacy/counts/")) return "/pharmacy/counts";
+  if (path.startsWith("/pharmacy/holds/")) return "/pharmacy/holds";
+  if (path.startsWith("/pharmacy/temperature/")) return "/pharmacy/temperature";
   return PHARMACY_LINKS.find((l) => l.to === path)?.to;
 }
 
@@ -95,7 +105,8 @@ export function PharmacyNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = activePharmacyPath(pathname);
   const links = PHARMACY_LINKS.filter((l) => hasPermission(me, l.permission, l.needs ?? "any"));
-  if (links.length <= 1) return null;
+  // One screen needs no menu, unless the reader stands on another (the module opens on Dispense).
+  if (links.length === 0 || (links.length === 1 && links[0]?.to === current)) return null;
 
   return (
     <nav aria-label={t("nav.label")} data-slot="pharmacy-nav" className="print:hidden">

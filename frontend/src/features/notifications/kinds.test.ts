@@ -73,6 +73,18 @@ describe("notification kinds", () => {
     expect(notificationTarget(note("something_new"), doctor)).toBeNull();
   });
 
+  it("names a held batch and a fridge in the reader's language", () => {
+    const held = (count: number) => note("batch_held", { count, batches: ["Insulin (B-7)", "Glargine (A-1)"] });
+    expect(notificationParams(held(2), "en").batches).toBe("Insulin (B-7), Glargine (A-1)");
+    expect(notificationParams(held(5), "en").batches).toBe("Insulin (B-7), Glargine (A-1) +3");
+    const cold = note("temperature_excursion", { name_ar: "ثلاجة", name_en: "", temperature_c: "-3.0" });
+    expect(notificationParams(cold, "en")).toMatchObject({ place: "ثلاجة", temperature: "-3.0" });
+    expect(isUrgent("temperature_excursion")).toBe(true);
+    // Whoever only reads the fridges is led to the log, not to the stock.
+    expect(notificationTarget(cold, reader("pharmacy.view_temperature"))).toEqual({ to: "/pharmacy/temperature" });
+    expect(notificationTarget(note("batch_held"), reader("pharmacy.view_temperature"))).toBeNull();
+  });
+
   it("sends a manager to the patient file, not to the transfer queue they cannot open", () => {
     const rejected = note("transfer_rejected", { patient_id: 5 });
     const manager = reader("patients.view", "payments.view", "payments.review_shift");

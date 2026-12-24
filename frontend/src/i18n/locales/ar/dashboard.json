@@ -27,7 +27,9 @@
     "performed_by_authorization": "خدمات نفذت اليوم قبل الدفع بتصريح",
     "expiring_stock": "تشغيلات تنتهي خلال 30 يوماً",
     "low_stock": "أصناف عند حدها الأدنى أو دونه",
-    "prices_below_cost": "أصناف تُباع بأقل من تكلفتها"
+    "prices_below_cost": "أصناف تُباع بأقل من تكلفتها",
+    "batches_on_hold": "تشغيلات موقوفة عن الصرف",
+    "temperature_excursions": "قراءات حرارة خارج الحدود تنتظر قراراً"
   },
   "charts": {
     "collectionsTitle": "التحصيل في آخر 14 يوماً",

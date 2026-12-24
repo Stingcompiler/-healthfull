@@ -10,6 +10,8 @@ a rejected transfer, a shift variance). These need a clock instead, so the compo
   ``payments.review_shift``;
 * ``stock_low_summary``: items at or below their minimum, to the holders of
   ``pharmacy.receive_goods`` (who reorder);
+* ``temperature_reading_due``: fridges and stores nobody has read for longer than asked, to the
+  holders of ``pharmacy.record_temperature`` (only centers that set such places, ADR 0037);
 * ``backup_stale``: no successful backup within ``BACKUP_STALE_HOURS``, to the holders of
   ``ops.view_status``.
 
@@ -28,6 +30,7 @@ from apps.ops import services as ops
 from apps.payments import services as payments
 from apps.payments.models import Shift, ShiftStatus
 from apps.pharmacy import services as pharmacy
+from apps.pharmacy import temperature
 
 __all__ = ["scan"]
 
@@ -77,6 +80,21 @@ def _low_stock(day: date) -> int:
     )
 
 
+def _temperature(day: date) -> int:
+    overdue = temperature.overdue_points()
+    if not overdue:
+        return 0
+    first = overdue[0].point
+    return notify_kind(
+        "temperature_reading_due",
+        dedupe_key=f"temperature_reading_due:{day.isoformat()}",
+        count=len(overdue),
+        point_id=first.pk,
+        name_ar=first.name_ar,
+        name_en=first.name_en,
+    )
+
+
 def _backup(day: date) -> int:
     last = ops.last_backup()
     finished = last.finished_at if last is not None else None
@@ -101,5 +119,6 @@ def scan(*, today: date | None = None) -> dict[str, int]:
         ),
         "shift_review_pending": _shift_reviews(day),
         "stock_low_summary": _low_stock(day),
+        "temperature_reading_due": _temperature(day),
         "backup_stale": _backup(day),
     }
