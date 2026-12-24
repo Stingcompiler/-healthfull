@@ -138,6 +138,10 @@ REASON_CODES: tuple[ReasonDef, ...] = (
         "انتهت مهلة طلب الحجز دون رد",
         "Online request expired unanswered",
     ),
+    # Goods sent back to their supplier (ADR 0036). Seeded by migration 0026.
+    ReasonDef(
+        "stock_adjust", "RETURNED_TO_SUPPLIER", "أعيد إلى المورد", "Returned to the supplier"
+    ),
 )
 
 #: Codes added after ``0007_seed_reason_codes``, with the migration that seeds them.
@@ -146,6 +150,7 @@ LATER_SEEDS: dict[str, tuple[str, ...]] = {
     "0012_admission_cancel_reasons": ("admission_cancel",),
     "0013_dispense_return_reasons": ("stock_adjust",),
     "0022_doctor_online_bookable": ("appointment_cancel",),
+    "0026_supplier_return_reason": ("stock_adjust",),
 }
 
 

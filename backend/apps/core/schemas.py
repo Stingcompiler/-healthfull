@@ -671,6 +671,10 @@ class PolicyOut(Schema):
         ...,
         description="Kinds of service that wait for a confirmed transfer; empty = off",
     )
+    voucher_second_approval_above: Decimal | None = Field(
+        ...,
+        description="Vouchers above this need a second person; null = no limit (ADR 0036)",
+    )
     updated_at: datetime | None
 
 
@@ -704,6 +708,13 @@ class PolicyIn(Schema):
     )
     confirmed_money_kinds: list[ConfirmedMoneyKind] | None = Field(
         None, max_length=5, description="Omitted or null keeps the current value"
+    )
+    voucher_second_approval_above: Decimal | None = Field(
+        None,
+        ge=0,
+        max_digits=14,
+        decimal_places=2,
+        description="Omitted keeps the current value; null removes the limit",
     )
 
 

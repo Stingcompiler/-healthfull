@@ -10,6 +10,7 @@ from apps.payments.models import (
     BankStatement,
     BankStatementLayout,
     CashHandover,
+    MoneyOut,
     Payment,
     Refund,
     Shift,
@@ -86,6 +87,13 @@ class RefundAdmin(ReadOnlyAdmin[Refund]):
     list_display = ("number", "patient", "amount", "method", "status", "requested_at", "paid_at")
     list_filter = ("status", "method")
     search_fields = ("number", "patient__file_no")
+
+
+@admin.register(MoneyOut)
+class MoneyOutAdmin(ReadOnlyAdmin[MoneyOut]):
+    list_display = ("document", "payee", "amount", "route", "shift", "moved_by", "moved_at")
+    list_filter = ("route",)
+    search_fields = ("document", "payee", "reference")
 
 
 @admin.register(CashHandover)

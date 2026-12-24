@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmountTiles } from "@/features/claims/components/AmountTiles";
+import { StatementPayments } from "@/features/payables/components/StatementPayments";
 import { useTranslateError } from "@/lib/api/translate-error";
 
 import {
@@ -145,6 +146,7 @@ function Statement({ scope, statement: s }: { scope: Scope; statement: ShareStat
       {s.waiting_count > 0 ? (
         <p className="text-sm text-muted">{t("statement.waiting", { count: s.waiting_count })}</p>
       ) : null}
+      {scope === "all" && !draft && s.amount_due !== "0.00" ? <StatementPayments statementId={s.id} /> : null}
       <ByService rows={s.by_service} />
       <Lines scope={scope} statementId={s.id} />
       <p className="text-sm text-muted">

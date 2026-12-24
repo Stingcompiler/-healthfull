@@ -11,7 +11,8 @@
     "refunds": "Refunds",
     "performFirst": "Perform first",
     "review": "Shift review",
-    "receiptCheck": "Check receipt"
+    "receiptCheck": "Check receipt",
+    "payouts": "Drawer payouts"
   },
   "validation": {
     "amount": "Enter an amount, e.g. 15000 or 2500.50",
@@ -295,7 +296,11 @@
     "voidedDrafts": "Draft invoices voided",
     "voidedDraftNote": "Reason: {{note}}",
     "lineCount_one": "{{count}} line",
-    "lineCount_other": "{{count}} lines"
+    "lineCount_other": "{{count}} lines",
+    "paidOut": "Paid out of the drawer",
+    "paidBack": "Payouts returned to the drawer",
+    "paidOutTitle": "Vouchers paid from the drawer",
+    "paidOutBack": "Reversal"
   },
   "shiftPage": {
     "title": "My shift",

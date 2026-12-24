@@ -33,6 +33,7 @@ from apps.pharmacy.models import (
     DispenseLine,
     DispenseReturn,
     GoodsReceipt,
+    GoodsReceiptLine,
     Item,
     StockAdjustment,
     StockBalance,
@@ -65,6 +66,7 @@ __all__ = [
     "queue",
     "receipt_detail",
     "receipt_price_warnings",
+    "receipt_supplier",
     "receipts",
     "returnable_dispense",
     "returnable_dispenses",
@@ -227,7 +229,10 @@ def options() -> dict[str, Any]:
         "stores": [_store(s) for s in stores],
         "suppliers": suppliers(),
         "reasons_override": _reasons("override"),
-        "reasons_stock_adjust": _reasons("stock_adjust"),
+        # Goods go back to a supplier from their receipt, never by a plain adjustment.
+        "reasons_stock_adjust": [
+            r for r in _reasons("stock_adjust") if r["code"] != ps.RETURNED_TO_SUPPLIER
+        ],
         "reasons_line_cancel": _reasons("line_cancel"),
         "partial_dispense_remainder": Policy.load().partial_dispense_remainder,
         "default_store_id": default,
@@ -747,6 +752,56 @@ def receipt_detail(receipt_id: int) -> dict[str, Any]:
     }
 
 
+def receipt_supplier(receipt_id: int) -> dict[str, Any]:
+    """What a receipt still owes its supplier, and what of it can go back (ADR 0036)."""
+    from apps.payables import accounts  # payables imports this app
+    from apps.payables.models import SupplierEntry
+
+    receipt = GoodsReceipt.objects.get(pk=receipt_id)
+    debt = accounts.with_open(SupplierEntry.objects.filter(receipt=receipt, kind="receipt")).first()
+    brought = ps.received_batches(receipt)
+    held = {
+        (b.batch_id): int(b.qty_base)
+        for b in StockBalance.objects.filter(store=receipt.store, batch_id__in=brought)
+    }
+    lines: dict[int, GoodsReceiptLine] = {}
+    for ln in receipt.lines.filter(batch__isnull=False).select_related("item").order_by("id"):
+        lines.setdefault(ln.batch_id or 0, ln)
+    returns = receipt.returns.annotate(units=Sum("lines__qty_base")).order_by("-id")
+    return {
+        "accounts_started": accounts.started() is not None,
+        "debt": None if debt is None else _money(debt.amount),
+        "open": None if debt is None else _money(debt.open_amount),
+        "batches": [
+            {
+                "batch_id": pk,
+                "batch_no": ln.batch_no,
+                "expiry_date": ln.expiry_date,
+                "item_name": _item_name(ln.item),
+                "item_name_ar": _item_name_ar(ln.item),
+                "base_unit_name_ar": ln.item.base_unit_name_ar,
+                "base_unit_name_en": ln.item.base_unit_name_en,
+                "received": brought[pk].received,
+                "returned": brought[pk].returned,
+                "waiting": brought[pk].waiting,
+                "returnable": brought[pk].returnable(held.get(pk, 0)),
+                "value": _money(brought[pk].total),
+            }
+            for pk, ln in lines.items()
+        ],
+        "returns": [
+            {
+                "adjustment_id": a.pk,
+                "number": a.number,
+                "status": a.status,
+                "units": -int(a.units or 0),
+                "requested_at": a.requested_at,
+            }
+            for a in returns
+        ],
+    }
+
+
 def receipts(*, status: str | None, q: str | None, page: int, page_size: int) -> dict[str, Any]:
     qs = _filtered(GoodsReceipt.objects.order_by("-created_at", "-id"), status, q)
     result = paginate(qs, page, page_size)
@@ -906,7 +961,7 @@ def receipt_price_warnings(receipt_id: int) -> list[dict[str, Any]]:
 
 def adjustment_detail(adjustment_id: int) -> dict[str, Any]:
     a = StockAdjustment.objects.select_related(
-        "store", "reason_code", "requested_by", "decided_by"
+        "store", "reason_code", "receipt", "requested_by", "decided_by"
     ).get(pk=adjustment_id)
     lines = list(a.lines.select_related("item", "batch").order_by("id"))
     return {
@@ -915,6 +970,7 @@ def adjustment_detail(adjustment_id: int) -> dict[str, Any]:
         "status": a.status,
         "store": _store(a.store),
         "reason": _reason(a.reason_code),
+        "receipt_number": None if a.receipt is None else a.receipt.number,
         "note": a.note,
         "requested_by": _user(a.requested_by),
         "requested_at": a.requested_at,

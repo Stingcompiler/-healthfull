@@ -195,6 +195,8 @@ def report_json(shift: Shift) -> dict[str, Any]:
             "cash_refunds": _m(m.cash_refunds),
             "handovers_out": _m(m.handovers_out),
             "handovers_in": _m(m.handovers_in),
+            "paid_out": _m(m.paid_out),
+            "paid_back": _m(m.paid_back),
         },
         "expected_cash": _m(summary.expected_cash),
         "counted_cash": bq.money_str(summary.counted_cash),
@@ -229,6 +231,10 @@ def report_json(shift: Shift) -> dict[str, Any]:
         "voided_drafts": [
             {"invoice_id": v.invoice_id, "amount": _m(v.amount), "note": v.note}
             for v in summary.voided_drafts
+        ],
+        "paid_out": [
+            {"document": p.document, "payee": p.payee, "amount": _m(p.amount)}
+            for p in summary.paid_out
         ],
         "handovers": [
             handover_json(h) for h in _handovers().filter(Q(shift=shift) | Q(to_shift=shift))

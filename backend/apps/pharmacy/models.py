@@ -712,6 +712,14 @@ class StockAdjustment(models.Model):
         related_name="+",
         limit_choices_to={"category": "stock_adjust"},
     )
+    receipt = models.ForeignKey(
+        GoodsReceipt,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returns",
+        help_text="Set when goods of this receipt go back to its supplier (ADR 0036).",
+    )
     note = models.TextField(blank=True)
     status = models.CharField(
         max_length=20, choices=AdjustmentStatus.choices, default=AdjustmentStatus.DRAFT

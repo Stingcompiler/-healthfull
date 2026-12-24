@@ -12,6 +12,9 @@ Database backstops:
   rejected, confirmed -> rejected). A rejected transfer is terminal.
 * A refund's request never changes; its status moves only forward (requested -> approved or
   rejected, approved -> paid or rejected) and its approver is never its requester.
+* Money paid out by voucher (``MoneyOut``, ADR 0036) is append-only: a payout is reversed once,
+  by a row of the opposite amount that names it, and a bank reference is used once per bank among
+  payouts that still stand.
 * A handover's amount, route and sender never change; it is received once (into an open
   shift) or cancelled once (while the sender's shift is open), and never deleted.
 * ``(bank, normalized reference)`` is unique for bank/QR/card payments, except rows a
@@ -818,6 +821,149 @@ class CashHandover(models.Model):
 
     def __str__(self) -> str:
         return self.number
+
+
+# --- money paid out (FEATURES 6.13, ADR 0036) ------------------------------------------------
+
+
+class MoneyRoute(models.TextChoices):
+    DRAWER = "drawer", "Drawer of an open shift"
+    SAFE = "safe", "Safe"
+    BANK = "bank", "Bank transfer"
+
+
+class MoneyOutKind(models.TextChoices):
+    """What the money was paid for; ``source_id`` is that document's id."""
+
+    VOUCHER = "voucher", "Payment voucher"
+
+
+class MoneyOut(models.Model):
+    """Money that left the center (positive), or came back when its payout was reversed
+    (negative, linked by ``reversal_of``).
+
+    The one record behind every payout that is not a patient refund in cash: where the money
+    came from, the bank reference, and the shift whose drawer it left. Written only by
+    ``apps.payments.money_out``. ``reversed`` is set by the reversal's own insert.
+    """
+
+    kind = models.CharField(max_length=20, choices=MoneyOutKind.choices)
+    source_id = models.BigIntegerField()
+    document = models.CharField(max_length=30, help_text="Number of the document it pays.")
+    payee = models.CharField(max_length=200, help_text="Who received it.")
+    route = models.CharField(max_length=10, choices=MoneyRoute.choices)
+    shift = models.ForeignKey(
+        Shift, on_delete=models.PROTECT, null=True, blank=True, related_name="money_out"
+    )
+    bank = models.ForeignKey(
+        Bank, on_delete=models.PROTECT, null=True, blank=True, related_name="money_out"
+    )
+    reference = models.CharField(max_length=100, blank=True)
+    reference_norm = models.CharField(max_length=200, blank=True, editable=False)
+    transfer_date = models.DateField(null=True, blank=True, help_text="The bank's day.")
+    amount = money_field(help_text="Positive: paid out. Negative: came back.")
+    reversal_of = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="reversal"
+    )
+    reversed = models.BooleanField(default=False, editable=False)
+    moved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    moved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "money paid out"
+        verbose_name_plural = "money paid out"
+        ordering: ClassVar[list[str]] = ["-moved_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            choice_check("kind", MoneyOutKind, "payments_moneyout_kind_valid"),
+            models.CheckConstraint(
+                condition=(Q(reversal_of__isnull=True) & Q(amount__gt=0))
+                | (Q(reversal_of__isnull=False) & Q(amount__lt=0) & Q(reversed=False)),
+                name="payments_moneyout_amount_sign",
+            ),
+            models.CheckConstraint(
+                condition=Q(route=MoneyRoute.DRAWER, shift__isnull=False, bank__isnull=True)
+                | Q(route=MoneyRoute.SAFE, shift__isnull=True, bank__isnull=True)
+                | Q(route=MoneyRoute.BANK, shift__isnull=True, bank__isnull=False),
+                name="payments_moneyout_route_complete",
+            ),
+            # A bounced transfer comes back without a reference of its own.
+            models.CheckConstraint(
+                condition=(
+                    Q(route=MoneyRoute.BANK, transfer_date__isnull=False)
+                    & ((~Q(reference="") & ~Q(reference_norm="")) | Q(reversal_of__isnull=False))
+                )
+                | (
+                    ~Q(route=MoneyRoute.BANK)
+                    & Q(reference="", reference_norm="", transfer_date__isnull=True)
+                ),
+                name="payments_moneyout_bank_reference",
+            ),
+            models.UniqueConstraint(
+                fields=["bank", "reference_norm"],
+                condition=Q(route=MoneyRoute.BANK, reversal_of__isnull=True, reversed=False),
+                name="payments_moneyout_reference_once",
+            ),
+            models.UniqueConstraint(
+                fields=["kind", "source_id"],
+                condition=Q(reversal_of__isnull=True),
+                name="payments_moneyout_once_per_document",
+            ),
+        ]
+        indexes: ClassVar[list[models.Index]] = [
+            models.Index(fields=["-moved_at"], name="payments_moneyout_at_idx"),
+        ]
+        triggers: ClassVar[list[pgtrigger.Trigger]] = [
+            truncate_guard(),
+            shift_must_be_open(),
+            pgtrigger.Trigger(
+                name="money_out_guard",
+                when=pgtrigger.Before,
+                operation=pgtrigger.Insert | pgtrigger.Update | pgtrigger.Delete,
+                declare=[("paid", "payments_moneyout%ROWTYPE")],
+                func="""
+                    IF TG_OP = 'DELETE' THEN
+                        RAISE EXCEPTION 'MONEY_OUT_PERMANENT: payout % is never deleted', OLD.id;
+                    END IF;
+                    IF TG_OP = 'UPDATE' THEN
+                        -- Only the reversal's own insert (money_out_reversed) marks a payout.
+                        IF pg_trigger_depth() < 2 OR OLD.reversed OR NOT NEW.reversed
+                           OR (to_jsonb(NEW) - 'reversed') IS DISTINCT FROM
+                              (to_jsonb(OLD) - 'reversed') THEN
+                            RAISE EXCEPTION
+                                'MONEY_OUT_PERMANENT: payout % never changes; reverse it', OLD.id;
+                        END IF;
+                        RETURN NEW;
+                    END IF;
+                    IF NEW.reversal_of_id IS NOT NULL THEN
+                        SELECT * INTO paid FROM payments_moneyout
+                         WHERE id = NEW.reversal_of_id FOR UPDATE;
+                        IF paid.reversal_of_id IS NOT NULL OR paid.amount <> -NEW.amount
+                           OR paid.kind <> NEW.kind OR paid.source_id <> NEW.source_id
+                           OR paid.bank_id IS DISTINCT FROM NEW.bank_id THEN
+                            RAISE EXCEPTION
+                                'MONEY_OUT_REVERSAL_INVALID: % does not undo payout %',
+                                NEW.document, NEW.reversal_of_id;
+                        END IF;
+                    END IF;
+                    RETURN NEW;
+                """,
+            ),
+            pgtrigger.Trigger(
+                name="money_out_reversed",
+                when=pgtrigger.After,
+                operation=pgtrigger.Insert,
+                condition=pgtrigger.Q(new__reversal_of__isnull=False),
+                func="""
+                    UPDATE payments_moneyout SET reversed = true WHERE id = NEW.reversal_of_id;
+                    RETURN NULL;
+                """,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.document}: {self.amount}"
 
 
 # --- bank statements (FEATURES 6.10, ADR 0034) ----------------------------------------------

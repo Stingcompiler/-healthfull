@@ -21,7 +21,11 @@ views of the same thing and reports where they differ (``domain.integrity``):
 * ``unconfirmed_money``: the lines marked as paid by a transfer nobody confirmed are exactly
   the ones the documents say (``domain.invoice.unconfirmed_positions``, ADR 0033).
 * ``doctor_payables``: per doctor, the DOCTOR_PAYABLE balance equals the shares of their approved
-  statements, each of which equals its own lines (ADR 0035).
+  statements, each of which equals its own lines, less what was paid to them (ADR 0035, 0036).
+* ``supplier_accounts``: per supplier, the SUPPLIER_PAYABLE balance equals the entries of their
+  account, and every receipt posted since the accounts started made its debt (ADR 0036).
+* ``vouchers``: every paid or reversed voucher moved its amount on the money account it was paid
+  from (or came back to), and per category EXPENSE equals the vouchers that stand (ADR 0036).
 * ``search_locale``: the database's locale lets ``pg_trgm`` see Arabic letters, so Arabic
   spelling variants score above the duplicate threshold (``apps.patients.search_locale``;
   under a ``C`` locale fuzzy search and duplicate warnings silently find nothing).
@@ -49,16 +53,27 @@ from apps.ledger import services as ledger
 from apps.ledger.models import JournalEntry, JournalLine, SourceType
 from apps.orders.models import ServiceLine
 from apps.patients import search_locale
+from apps.payables.accounts import with_open
+from apps.payables.models import (
+    EntryKind,
+    PaymentVoucher,
+    SupplierAccountsStart,
+    SupplierEntry,
+    VoucherStatus,
+)
 from apps.payments import services as payments
 from apps.payments.models import (
     Allocation,
     AllocationKind,
+    MoneyOut,
+    MoneyOutKind,
+    MoneyRoute,
     Payment,
     Shift,
     ShiftStatus,
     Verification,
 )
-from apps.pharmacy.models import StockBalance, StockMove
+from apps.pharmacy.models import GoodsReceipt, ReceiptStatus, StockBalance, StockMove
 from domain.integrity import CheckResult, all_ok, compare_amounts
 from domain.invoice import unconfirmed_positions
 from domain.money import ZERO
@@ -284,11 +299,92 @@ def check_doctor_payables() -> CheckResult:
         .annotate(t=Sum("lines_total"))
         .values_list("doctor_id", "t")
     }
+    for doctor_id, paid in _standing_vouchers("statement__doctor_id"):
+        expected[doctor_id] = expected.get(doctor_id, ZERO) + paid
     for m in compare_amounts(expected, _debit_minus_credit("DOCTOR_PAYABLE", "doctor_id")):
         result.add(
-            f"doctor {m.key}: approved statements give {-m.expected}, DOCTOR_PAYABLE owes"
+            f"doctor {m.key}: statements less payments give {-m.expected}, DOCTOR_PAYABLE owes"
             f" {-m.actual}"
         )
+    return result
+
+
+def _standing_vouchers(by: str) -> list[tuple[Any, Decimal]]:
+    """Paid and not reversed, summed ``by`` what they paid for."""
+    return list(
+        PaymentVoucher.objects.filter(
+            status=VoucherStatus.PAID, reversed=False, **{f"{by}__isnull": False}
+        )
+        .order_by()
+        .values(by)
+        .annotate(t=Sum("amount"))
+        .values_list(by, "t")
+    )
+
+
+def check_supplier_accounts() -> CheckResult:
+    result = CheckResult("supplier_accounts")
+    result.checked = SupplierEntry.objects.count()
+    owed: dict[Any, Decimal] = {
+        supplier_id: -total
+        for supplier_id, total in SupplierEntry.objects.order_by()
+        .values("supplier_id")
+        .annotate(t=Sum("amount"))
+        .values_list("supplier_id", "t")
+    }
+    for m in compare_amounts(owed, _debit_minus_credit("SUPPLIER_PAYABLE", "supplier_id")):
+        result.add(
+            f"supplier {m.key}: the account says {-m.expected}, SUPPLIER_PAYABLE {-m.actual}"
+        )
+    start = SupplierAccountsStart.objects.first()
+    if start is not None:
+        missing = GoodsReceipt.objects.filter(
+            status=ReceiptStatus.POSTED, posted_at__gte=start.started_at, total_cost__gt=0
+        ).exclude(supplier_entries__kind=EntryKind.RECEIPT)
+        for number in missing.values_list("number", flat=True):
+            result.add(f"receipt {number}: posted since the accounts started, without a debt")
+    wrong = SupplierEntry.objects.filter(kind=EntryKind.RECEIPT).exclude(
+        amount=F("receipt__total_cost")
+    )
+    for number in wrong.values_list("receipt__number", flat=True):
+        result.add(f"receipt {number}: its debt is not its value")
+    for entry in with_open(SupplierEntry.objects.all()).filter(open_amount__lt=0):
+        result.add(f"supplier entry {entry.pk}: settled beyond its amount")
+    return result
+
+
+#: The ledger account of each place money is paid from.
+_ROUTE_ACCOUNT = {MoneyRoute.DRAWER: "CASH", MoneyRoute.SAFE: "CASH_SAFE", MoneyRoute.BANK: "BANK"}
+
+
+def check_vouchers() -> CheckResult:
+    result = CheckResult("vouchers")
+    moved: dict[Any, Decimal] = {
+        (source_id, _ROUTE_ACCOUNT[MoneyRoute(route)]): -total
+        for source_id, route, total in MoneyOut.objects.filter(kind=MoneyOutKind.VOUCHER)
+        .order_by()
+        .values("source_id", "route")
+        .annotate(t=Sum("amount"))
+        .values_list("source_id", "route", "t")
+    }
+    result.checked = PaymentVoucher.objects.filter(status=VoucherStatus.PAID).count()
+    posted: dict[Any, Decimal] = {
+        (source_id, code): (d or ZERO) - (c or ZERO)
+        for source_id, code, d, c in JournalLine.objects.filter(
+            entry__source_type__in=[SourceType.VOUCHER, SourceType.VOUCHER_REVERSAL],
+            account__code__in=_ROUTE_ACCOUNT.values(),
+        )
+        .order_by()
+        .values("entry__source_id", "account__code")
+        .annotate(d=Sum("debit"), c=Sum("credit"))
+        .values_list("entry__source_id", "account__code", "d", "c")
+    }
+    for m in compare_amounts(moved, posted):
+        voucher_id, code = m.key
+        result.add(f"voucher {voucher_id}: moved {m.expected} on {code}, the ledger {m.actual}")
+    spent = dict(_standing_vouchers("category_id"))
+    for m in compare_amounts(spent, _debit_minus_credit("EXPENSE", "expense_category_id")):
+        result.add(f"expense category {m.key}: vouchers {m.expected}, EXPENSE {m.actual}")
     return result
 
 
@@ -301,6 +397,8 @@ CHECKS: dict[str, Callable[[], CheckResult]] = {
     "allocations": check_allocations,
     "unconfirmed_money": check_unconfirmed_money,
     "doctor_payables": check_doctor_payables,
+    "supplier_accounts": check_supplier_accounts,
+    "vouchers": check_vouchers,
     "search_locale": check_search_locale,
 }
 

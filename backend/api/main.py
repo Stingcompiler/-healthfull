@@ -24,6 +24,7 @@ from apps.lab.api import lab_router
 from apps.ops.api import ops_router
 from apps.orders.api import orders_router
 from apps.patients.api import patients_router
+from apps.payables.api import payables_router
 from apps.payments.api import payments_router
 from apps.pharmacy.api import pharmacy_router
 from apps.portal.api import portal_router
@@ -62,6 +63,7 @@ api.add_router("/pharmacy", pharmacy_router)
 api.add_router("/lab", lab_router)
 api.add_router("/claims", claims_router)
 api.add_router("/doctor_shares", doctor_shares_router)
+api.add_router("/payables", payables_router)
 api.add_router("/reports", reports_router)
 api.add_router("/imports", imports_router)
 api.add_router("/ops", ops_router)

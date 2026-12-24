@@ -68,6 +68,7 @@ from apps.payments.models import (
     Bank,
     CashHandover,
     HandoverDestination,
+    MoneyOut,
     Payment,
     PaymentMethod,
     Refund,
@@ -107,6 +108,8 @@ __all__ = [
     "current_shift",
     "deallocate_for_credit_note",
     "expected_cash",
+    "lock_open_shift",
+    "lock_own_shift",
     "notify_overdue_transfers",
     "open_refund_for_credit_note",
     "open_refunds_for_credit_note",
@@ -191,6 +194,21 @@ def _lock_own_shift(shift: Shift | None, actor: User) -> Shift:
     return _own_open(_lock_shifts(chosen.pk)[chosen.pk], actor)
 
 
+def lock_own_shift(actor: User) -> Shift:
+    """The actor's open shift, locked, for cash about to leave its drawer.
+
+    Raises:
+        DomainError: ``SHIFT_NOT_OPEN``.
+    """
+    return _lock_own_shift(None, actor)
+
+
+def lock_open_shift(shift_id: int | None) -> Shift | None:
+    """Shift ``shift_id`` locked if it is still open, whoever its cashier is; else None."""
+    shift = _lock_shifts(shift_id).get(shift_id) if shift_id is not None else None
+    return shift if shift is not None and shift.status == ShiftStatus.OPEN else None
+
+
 def open_shift(
     actor: User, opening_float: Decimal, *, till: Till | None = None, note: str = ""
 ) -> Shift:
@@ -242,8 +260,8 @@ def cash_movements(shift: Shift) -> ds.CashMovements:
     """Cash through the shift's drawer from its documents.
 
     Cash payments (always confirmed) and payer cash recorded in the shift, cash refunds
-    paid, handovers out that were not cancelled, and handovers in once the receiving
-    cashier confirmed them.
+    paid, handovers out that were not cancelled, handovers in once the receiving cashier
+    confirmed them, and vouchers paid from the drawer or put back into it (ADR 0036).
     """
     cash_in = Payment.objects.filter(
         shift=shift, method=PaymentMethod.CASH, reversal_of__isnull=True
@@ -257,17 +275,23 @@ def cash_movements(shift: Shift) -> ds.CashMovements:
     received = CashHandover.objects.filter(to_shift=shift, received_at__isnull=False).aggregate(
         s=Sum("amount")
     )["s"]
+    vouchers = MoneyOut.objects.filter(shift=shift).aggregate(
+        out=Sum("amount", filter=Q(amount__gt=0)), back=Sum("amount", filter=Q(amount__lt=0))
+    )
     return ds.CashMovements(
         opening_float=shift.opening_float,
         cash_in=(cash_in or ZERO) + _payer_cash(shift),
         cash_refunds=refunds or ZERO,
         handovers_out=out or ZERO,
         handovers_in=received or ZERO,
+        paid_out=vouchers["out"] or ZERO,
+        paid_back=-(vouchers["back"] or ZERO),
     )
 
 
 def expected_cash(shift: Shift) -> Decimal:
-    """Opening float + confirmed cash in - cash refunds - handovers out (+ received)."""
+    """Opening float + confirmed cash in - cash refunds - handovers out (+ received) - vouchers
+    paid out (+ put back)."""
     return ds.expected_cash(cash_movements(shift))
 
 
@@ -1628,6 +1652,15 @@ class VoidedDraft:
     note: str
 
 
+@dataclass(frozen=True, slots=True)
+class PaidOut:
+    """A voucher paid from the drawer (or, negative, put back into it, ADR 0036)."""
+
+    document: str
+    payee: str
+    amount: Decimal
+
+
 def _money(value: object) -> Decimal:
     return Decimal(str(value))
 
@@ -1665,6 +1698,7 @@ class ShiftSummary:
     credit_unallocated: Decimal = ZERO
     line_cancellations: tuple[ReasonCount, ...] = ()
     voided_drafts: tuple[VoidedDraft, ...] = ()
+    paid_out: tuple[PaidOut, ...] = ()
     frozen: bool = False
 
     def to_json(self) -> dict[str, Any]:
@@ -1677,6 +1711,8 @@ class ShiftSummary:
                 "cash_refunds": str(m.cash_refunds),
                 "handovers_out": str(m.handovers_out),
                 "handovers_in": str(m.handovers_in),
+                "paid_out": str(m.paid_out),
+                "paid_back": str(m.paid_back),
             },
             "expected_cash": str(self.expected_cash),
             "counted_cash": None if self.counted_cash is None else str(self.counted_cash),
@@ -1704,6 +1740,7 @@ class ShiftSummary:
             "credit_unallocated": str(self.credit_unallocated),
             "line_cancellations": [[r.reason, r.count] for r in self.line_cancellations],
             "voided_drafts": [[v.invoice_id, str(v.amount), v.note] for v in self.voided_drafts],
+            "paid_out": [[p.document, p.payee, str(p.amount)] for p in self.paid_out],
         }
 
     @classmethod
@@ -1750,6 +1787,7 @@ class ShiftSummary:
             voided_drafts=tuple(
                 VoidedDraft(int(str(r[0])), _money(r[1]), str(r[2])) for r in rows("voided_drafts")
             ),
+            paid_out=tuple(PaidOut(str(r[0]), str(r[1]), _money(r[2])) for r in rows("paid_out")),
             frozen=True,
         )
 
@@ -1850,6 +1888,12 @@ def _summary(
         .values_list("reason_code__code", "n", "total")
         .order_by("reason_code__code")
     )
+    paid_out = tuple(
+        PaidOut(document, payee, amount)
+        for document, payee, amount in MoneyOut.objects.filter(shift=shift)
+        .order_by("id")
+        .values_list("document", "payee", "amount")
+    )
     deallocated = -(
         Allocation.objects.filter(shift=shift, kind=AllocationKind.DEALLOCATION).aggregate(
             s=Sum("amount")
@@ -1884,6 +1928,7 @@ def _summary(
         credit_unallocated=max(unallocated, ZERO),
         line_cancellations=line_cancellations,
         voided_drafts=voided_drafts,
+        paid_out=paid_out,
     )
 
 

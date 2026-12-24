@@ -517,6 +517,53 @@ class GoodsReceiptLineOut(Schema):
     line_total: PharmacyMoneyStr
 
 
+class GoodsReceiptPostIn(Schema):
+    pay_on_delivery: bool = Field(
+        False, description="Ask for the total from the drawer for the supplier (ADR 0036)"
+    )
+
+
+class ReceivedBatchOut(Schema):
+    batch_id: int
+    batch_no: str
+    expiry_date: date
+    item_name: str
+    item_name_ar: str = Field(..., description="The Arabic generic name, else the Latin one")
+    base_unit_name_ar: str
+    base_unit_name_en: str
+    received: int
+    returned: int
+    waiting: int = Field(..., description="Asked to go back, not approved yet")
+    returnable: int = Field(..., description="Still in the store and not asked to go back")
+    value: PharmacyMoneyStr = Field(..., description="What was received cost")
+
+
+class ReceiptReturnOut(Schema):
+    adjustment_id: int
+    number: str
+    status: AdjustmentStatusCode
+    units: int
+    requested_at: datetime
+
+
+class ReceiptSupplierOut(Schema):
+    accounts_started: bool
+    debt: PharmacyMoneyStr | None = Field(..., description="Null: the receipt made no debt")
+    open: PharmacyMoneyStr | None = Field(..., description="Still owed on it")
+    batches: list[ReceivedBatchOut]
+    returns: list[ReceiptReturnOut]
+
+
+class ReceiptReturnLineIn(Schema):
+    batch_id: int
+    units: Annotated[int, Field(ge=1, le=10_000_000)]
+
+
+class ReceiptReturnIn(Schema):
+    lines: Annotated[list[ReceiptReturnLineIn], Field(min_length=1, max_length=200)]
+    note: Annotated[str, Field(max_length=1000)] = ""
+
+
 class GoodsReceiptOut(Schema):
     id: int
     number: str
@@ -664,6 +711,7 @@ class StockAdjustmentOut(Schema):
     status: AdjustmentStatusCode
     store: StoreOut
     reason: PharmacyReasonOut
+    receipt_number: str | None = Field(..., description="Goods going back to its supplier")
     note: str
     requested_by: PharmacyUserRefOut
     requested_at: datetime

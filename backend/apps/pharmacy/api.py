@@ -36,6 +36,7 @@ from apps.pharmacy.schemas import (
     ExpiringBatchOut,
     GoodsReceiptIn,
     GoodsReceiptOut,
+    GoodsReceiptPostIn,
     LowStockItemOut,
     PackUnitIn,
     PackUnitPatch,
@@ -43,7 +44,9 @@ from apps.pharmacy.schemas import (
     PharmacySaleIn,
     PriceStatusCode,
     ReceiptPriceWarningOut,
+    ReceiptReturnIn,
     ReceiptStatusCode,
+    ReceiptSupplierOut,
     ReturnableDispenseOut,
     SaleCustomerOut,
     SaleServiceOut,
@@ -430,10 +433,50 @@ def get_receipt(request: HttpRequest, receipt_id: int) -> Any:
     response={200: GoodsReceiptOut, **_READ},
     operation_id="pharmacy_post_receipt",
     summary="Post a draft receipt: its batches enter the store",
+    description="Once supplier accounts started the receipt owes its supplier (ADR 0036). "
+    "409 SUPPLIER_ACCOUNTS_NOT_STARTED (pay_on_delivery).",
 )
 @require_perm("pharmacy.receive_goods")
-def post_receipt(request: HttpRequest, receipt_id: int) -> Any:
-    return desk.post_receipt(receipt_id, actor=_user(request))
+def post_receipt(
+    request: HttpRequest, receipt_id: int, payload: GoodsReceiptPostIn | None = None
+) -> Any:
+    return desk.post_receipt(
+        receipt_id,
+        actor=_user(request),
+        pay_on_delivery=payload is not None and payload.pay_on_delivery,
+    )
+
+
+@pharmacy_router.get(
+    "/receipts/{receipt_id}/supplier",
+    response={200: ReceiptSupplierOut, **_READ},
+    operation_id="pharmacy_get_receipt_supplier",
+    summary="What a receipt still owes its supplier, and what of it can go back",
+)
+@require_perm("pharmacy.receive_goods")
+def get_receipt_supplier(request: HttpRequest, receipt_id: int) -> Any:
+    return queries.receipt_supplier(receipt_id)
+
+
+@pharmacy_router.post(
+    "/receipts/{receipt_id}/returns",
+    response={201: ReceiptSupplierOut, **_READ},
+    operation_id="pharmacy_request_receipt_return",
+    summary="Ask to send goods of a posted receipt back to the supplier",
+    description="Approved like a stock adjustment. 409 RECEIPT_NOT_POSTED, "
+    "RETURN_EXCEEDS_RECEIPT, STOCK_INSUFFICIENT.",
+)
+@require_perm("pharmacy.request_adjustment")
+def request_receipt_return(request: HttpRequest, receipt_id: int, payload: ReceiptReturnIn) -> Any:
+    return Status(
+        201,
+        desk.request_return(
+            receipt_id,
+            lines=[(ln.batch_id, ln.units) for ln in payload.lines],
+            note=payload.note,
+            actor=_user(request),
+        ),
+    )
 
 
 @pharmacy_router.post(

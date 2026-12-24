@@ -18,6 +18,7 @@ _MIGRATION_SEEDS = (
     ("apps.payments.migrations.0002_seed_banks", "seed"),
     ("apps.catalog.migrations.0002_seed_cash_price_list", "seed"),
     ("apps.clinical.migrations.0004_seed_icd10", "seed"),
+    ("apps.payables.migrations.0002_seed_expense_categories", "seed"),
 )
 
 

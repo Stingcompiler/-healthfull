@@ -28,6 +28,7 @@ PING_MODULES = (
     "lab",
     "claims",
     "doctor_shares",
+    "payables",
     "reports",
     "imports",
     "portal",
@@ -35,13 +36,13 @@ PING_MODULES = (
 
 OPERATION_ID = re.compile(
     r"^(auth|core|ops|patients|visits|catalog|clinical|orders|billing|"
-    r"payments|pharmacy|lab|claims|doctor_shares|reports|imports|portal)_[a-z]+(_[a-z0-9]+)*$"
+    r"payments|pharmacy|lab|claims|doctor_shares|payables|reports|imports|portal)_[a-z]+(_[a-z0-9]+)*$"
 )
 
 
 MODULE_PATH = re.compile(
     r"^/api/(auth|core|ops|patients|visits|catalog|clinical|orders|billing|"
-    r"payments|pharmacy|lab|claims|doctor_shares|reports|imports|portal)(/|$)"
+    r"payments|pharmacy|lab|claims|doctor_shares|payables|reports|imports|portal)(/|$)"
 )
 
 #: The cashier module's operations (billing, payments, perform-first), used by the frontend.

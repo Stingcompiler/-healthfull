@@ -40,6 +40,18 @@ def test_expected_cash_formula(
     assert expected_cash(m) == opening + cash_in - refunds - out + into
 
 
+@given(amounts, amounts, amounts)
+def test_vouchers_leave_and_come_back(cash: Decimal, out: Decimal, back: Decimal) -> None:
+    m = CashMovements(
+        opening_float=cash,
+        cash_in=Decimal(0),
+        cash_refunds=Decimal(0),
+        paid_out=out,
+        paid_back=back,
+    )
+    assert expected_cash(m) == cash - out + back
+
+
 def test_movements_must_be_non_negative() -> None:
     with pytest.raises(DomainError) as exc:
         CashMovements(opening_float=Decimal("-1.00"), cash_in=Decimal(0), cash_refunds=Decimal(0))

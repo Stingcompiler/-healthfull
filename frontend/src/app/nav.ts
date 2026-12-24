@@ -13,6 +13,7 @@ import { nav as doctorShares } from "@/features/doctorshares/nav";
 import { nav as lab } from "@/features/lab/nav";
 import { nav as nursing } from "@/features/nursing/nav";
 import { nav as patients } from "@/features/patients/nav";
+import { nav as payables } from "@/features/payables/nav";
 import { nav as pharmacy } from "@/features/pharmacy/nav";
 import { nav as reports } from "@/features/reports/nav";
 import { nav as visits } from "@/features/visits/nav";
@@ -29,6 +30,7 @@ export const ALL_NAV: readonly NavItem[] = [
   ...cashier,
   ...claims,
   ...doctorShares,
+  ...payables,
   ...pharmacy,
   ...lab,
   ...nursing,

@@ -12,7 +12,8 @@ the business document. Database backstops:
   debits different from credits.
 * Each line is a debit or a credit, never both, never zero, and carries the dimension its
   account needs (patient for AR_PATIENT/PATIENT_CREDIT, payer for AR_PAYER/WRITE_OFF, shift for
-  CASH/CASH_OVER_SHORT, doctor for DOCTOR_SHARE/DOCTOR_PAYABLE).
+  CASH/CASH_OVER_SHORT, doctor for DOCTOR_SHARE/DOCTOR_PAYABLE, supplier for SUPPLIER_PAYABLE/
+  STOCK_PURCHASES, expense category for EXPENSE).
 * An entry or line names only an open shift (invariant 3): a later effect of a closed shift
   is booked in the acting user's current shift.
 """
@@ -42,6 +43,7 @@ from apps.core.db import (
 class AccountKind(models.TextChoices):
     ASSET = "asset", "Asset"
     LIABILITY = "liability", "Liability"
+    EQUITY = "equity", "Equity"
     REVENUE = "revenue", "Revenue"
     CONTRA_REVENUE = "contra_revenue", "Contra revenue"
     EXPENSE = "expense", "Expense"
@@ -106,6 +108,9 @@ class SourceType(models.TextChoices):
     PAYER_CHEQUE_CLEAR = "payer_cheque_clear", "Payer cheque cleared"
     PAYER_PAYMENT_REVERSE = "payer_payment_reverse", "Payer payment reversed"
     DOCTOR_STATEMENT = "doctor_statement", "Doctor fee share statement approved"
+    SUPPLIER_DEBT = "supplier_debt", "Supplier debt changed without money"
+    VOUCHER = "voucher", "Voucher paid"
+    VOUCHER_REVERSAL = "voucher_reversal", "Voucher reversed"
 
 
 _BALANCE_SQL = """
@@ -191,6 +196,12 @@ _DIMENSIONS_SQL = """
     IF account_code IN ('DOCTOR_SHARE', 'DOCTOR_PAYABLE') AND NEW.doctor_id IS NULL THEN
         RAISE EXCEPTION 'JOURNAL_DIMENSION: % lines need a doctor', account_code;
     END IF;
+    IF account_code IN ('SUPPLIER_PAYABLE', 'STOCK_PURCHASES') AND NEW.supplier_id IS NULL THEN
+        RAISE EXCEPTION 'JOURNAL_DIMENSION: % lines need a supplier', account_code;
+    END IF;
+    IF account_code = 'EXPENSE' AND NEW.expense_category_id IS NULL THEN
+        RAISE EXCEPTION 'JOURNAL_DIMENSION: % lines need an expense category', account_code;
+    END IF;
     RETURN NEW;
 """
 
@@ -218,6 +229,22 @@ class JournalLine(models.Model):
     service_kind = models.CharField(max_length=20, choices=ServiceKind.choices, blank=True)
     doctor = models.ForeignKey(
         "core.DoctorProfile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    supplier = models.ForeignKey(
+        "pharmacy.Supplier",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_index=False,
+    )
+    expense_category = models.ForeignKey(
+        "payables.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_index=False,
     )
     memo = models.CharField(max_length=300, blank=True)
 
@@ -247,6 +274,16 @@ class JournalLine(models.Model):
                 fields=["doctor", "account"],
                 condition=Q(doctor__isnull=False),
                 name="ledger_line_doctor_idx",
+            ),
+            models.Index(
+                fields=["supplier", "account"],
+                condition=Q(supplier__isnull=False),
+                name="ledger_line_supplier_idx",
+            ),
+            models.Index(
+                fields=["expense_category", "account"],
+                condition=Q(expense_category__isnull=False),
+                name="ledger_line_category_idx",
             ),
         ]
         triggers: ClassVar[list[pgtrigger.Trigger]] = [

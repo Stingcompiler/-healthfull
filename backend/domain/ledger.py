@@ -33,6 +33,12 @@ Postings:
   the opposite of its posting.
 * Doctor statement approved (ADR 0035): Dr DOCTOR_SHARE / Cr DOCTOR_PAYABLE for the shares of the
   statement; a statement of net reversals posts the opposite. Paying it debits DOCTOR_PAYABLE.
+* Supplier debt (ADR 0036): a posted receipt Dr STOCK_PURCHASES / Cr SUPPLIER_PAYABLE; goods sent
+  back the opposite; an opening balance Dr OPENING_BALANCE / Cr SUPPLIER_PAYABLE. STOCK_PURCHASES
+  is what was bought, never a cost: the cost of goods is measured by the stock ledger alone.
+* Voucher paid (ADR 0036): Dr EXPENSE (category), SUPPLIER_PAYABLE or DOCTOR_PAYABLE / Cr CASH
+  (shift), CASH_SAFE or BANK (:class:`MoneyRoute`). Reversed: the opposite, to where the money
+  came back.
 
 Invariant 7 follows from the chart: payer share enters CASH/BANK only through a payer
 payment.
@@ -64,6 +70,7 @@ __all__ = [
     "DimValue",
     "JournalDraft",
     "JournalLine",
+    "MoneyRoute",
     "PayerMoney",
     "RevenueLine",
     "Side",
@@ -88,8 +95,10 @@ __all__ = [
     "post_shift_opening",
     "post_shift_sweep",
     "post_shift_variance",
+    "post_supplier_debt",
     "post_transfer_confirmed",
     "post_transfer_rejected",
+    "post_voucher",
     "trial_balance",
 ]
 
@@ -110,11 +119,16 @@ class Account(StrEnum):
     CASH_SAFE = "CASH_SAFE"
     DOCTOR_SHARE = "DOCTOR_SHARE"
     DOCTOR_PAYABLE = "DOCTOR_PAYABLE"
+    SUPPLIER_PAYABLE = "SUPPLIER_PAYABLE"
+    STOCK_PURCHASES = "STOCK_PURCHASES"
+    OPENING_BALANCE = "OPENING_BALANCE"
+    EXPENSE = "EXPENSE"
 
 
 class AccountKind(StrEnum):
     ASSET = "asset"
     LIABILITY = "liability"
+    EQUITY = "equity"
     REVENUE = "revenue"
     CONTRA_REVENUE = "contra_revenue"
     EXPENSE = "expense"
@@ -133,6 +147,8 @@ class Dim(StrEnum):
     DEPARTMENT = "department"
     SERVICE_KIND = "service_kind"
     DOCTOR = "doctor"
+    SUPPLIER = "supplier"
+    CATEGORY = "category"
 
 
 class SourceType(StrEnum):
@@ -156,6 +172,9 @@ class SourceType(StrEnum):
     HANDOVER_RECEIPT = "handover_receipt"
     HANDOVER_CANCELLED = "handover_cancelled"
     DOCTOR_STATEMENT = "doctor_statement"
+    SUPPLIER_DEBT = "supplier_debt"
+    VOUCHER = "voucher"
+    VOUCHER_REVERSAL = "voucher_reversal"
 
 
 @dataclass(frozen=True, slots=True)
@@ -281,6 +300,37 @@ CHART: Mapping[Account, AccountSpec] = MappingProxyType(
                 AccountKind.LIABILITY,
                 Side.CREDIT,
                 Dim.DOCTOR,
+            ),
+            _spec(
+                Account.SUPPLIER_PAYABLE,
+                "Owed to suppliers",
+                "مستحقات الموردين",
+                AccountKind.LIABILITY,
+                Side.CREDIT,
+                Dim.SUPPLIER,
+            ),
+            _spec(
+                Account.STOCK_PURCHASES,
+                "Goods bought from suppliers",
+                "بضاعة مشتراة من الموردين",
+                AccountKind.ASSET,
+                Side.DEBIT,
+                Dim.SUPPLIER,
+            ),
+            _spec(
+                Account.OPENING_BALANCE,
+                "Opening balances",
+                "أرصدة افتتاحية",
+                AccountKind.EQUITY,
+                Side.CREDIT,
+            ),
+            _spec(
+                Account.EXPENSE,
+                "Expenses paid",
+                "المصروفات",
+                AccountKind.EXPENSE,
+                Side.DEBIT,
+                Dim.CATEGORY,
             ),
         )
     }
@@ -690,6 +740,75 @@ def post_doctor_share(statement_id: int, doctor_id: int, amount: Decimal) -> Jou
     b.add(Account.DOCTOR_SHARE, value, doctor=doctor_id)
     b.add(Account.DOCTOR_PAYABLE, -value, doctor=doctor_id)
     return b.build(SourceType.DOCTOR_STATEMENT, statement_id)
+
+
+# --- suppliers and money paid out (ADR 0036) ---------------------------------------------
+
+
+class MoneyRoute(StrEnum):
+    """Where money leaves the center from (and where it comes back to)."""
+
+    DRAWER = "drawer"  # the paying cashier's open shift
+    SAFE = "safe"
+    BANK = "bank"
+
+
+def _money_out(b: _Builder, route: MoneyRoute, amount: Decimal, shift_id: int | None) -> None:
+    """Credit the money account of ``route`` (a negative amount: the money came back)."""
+    if route is MoneyRoute.DRAWER:
+        if shift_id is None:
+            raise DomainError("SHIFT_NOT_OPEN", "Drawer cash leaves from an open shift")
+        b.credit(Account.CASH, amount, shift=shift_id)
+    else:
+        b.credit(Account.CASH_SAFE if route is MoneyRoute.SAFE else Account.BANK, amount)
+
+
+def post_supplier_debt(
+    entry_id: int, supplier_id: int, amount: Decimal, *, opening: bool = False
+) -> JournalDraft:
+    """What the center owes a supplier changed without money moving: goods received (positive)
+    or sent back (negative), or an opening balance entered (or taken back) by a person."""
+    value = require_money(amount, "amount")
+    b = _Builder()
+    if opening:
+        b.debit(Account.OPENING_BALANCE, value)
+    else:
+        b.debit(Account.STOCK_PURCHASES, value, supplier=supplier_id)
+    b.credit(Account.SUPPLIER_PAYABLE, value, supplier=supplier_id)
+    return b.build(SourceType.SUPPLIER_DEBT, entry_id)
+
+
+def post_voucher(
+    source_id: int,
+    amount: Decimal,
+    *,
+    route: MoneyRoute,
+    shift_id: int | None = None,
+    category_id: int | None = None,
+    supplier_id: int | None = None,
+    doctor_id: int | None = None,
+    reversal: bool = False,
+) -> JournalDraft:
+    """A voucher was paid (or, with ``reversal``, its money came back). Exactly one of the
+    category, supplier and doctor says what it was for."""
+    value = require_positive(amount, "amount")
+    paid_for = [
+        (account, {dim: pk})
+        for account, dim, pk in (
+            (Account.EXPENSE, "category", category_id),
+            (Account.SUPPLIER_PAYABLE, "supplier", supplier_id),
+            (Account.DOCTOR_PAYABLE, "doctor", doctor_id),
+        )
+        if pk is not None
+    ]
+    if len(paid_for) != 1:
+        raise DomainError("JOURNAL_DIMENSIONS_INVALID", "A voucher pays for one thing")
+    account, dims = paid_for[0]
+    signed = -value if reversal else value
+    b = _Builder()
+    b.debit(account, signed, **dims)
+    _money_out(b, route, signed, shift_id)
+    return b.build(SourceType.VOUCHER_REVERSAL if reversal else SourceType.VOUCHER, source_id)
 
 
 def _matches(line: JournalLine, filters: Mapping[str, DimValue]) -> bool:

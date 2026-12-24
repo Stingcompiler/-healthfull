@@ -18,6 +18,7 @@
  *       ├── /nursing                     nursing
  *       ├── /claims                      claims
  *       ├── /doctor-shares               doctorshares (doctor fee share)
+ *       ├── /payables                    payables (supplier debts, expenses, payouts)
  *       ├── /my-statements               doctorshares (a doctor's own statements)
  *       ├── /reports                     reports
  *       ├── /administration/*            admin (Django admin owns /admin/*)
@@ -36,6 +37,7 @@ import { routes as doctorSharesRoutes } from "@/features/doctorshares/routes";
 import { routes as labRoutes } from "@/features/lab/routes";
 import { routes as nursingRoutes } from "@/features/nursing/routes";
 import { routes as patientsRoutes } from "@/features/patients/routes";
+import { routes as payablesRoutes } from "@/features/payables/routes";
 import { routes as pharmacyRoutes } from "@/features/pharmacy/routes";
 import { routes as reportsRoutes } from "@/features/reports/routes";
 import { kioskRoutes as visitsKioskRoutes, routes as visitsRoutes } from "@/features/visits/routes";
@@ -104,6 +106,7 @@ export const routeTree = rootRoute.addChildren([
     ...nursingRoutes(appRoute),
     ...claimsRoutes(appRoute),
     ...doctorSharesRoutes(appRoute),
+    ...payablesRoutes(appRoute),
     ...reportsRoutes(appRoute),
     ...adminRoutes(appRoute),
     ...designRoutes(appRoute),

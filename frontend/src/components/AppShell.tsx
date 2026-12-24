@@ -318,7 +318,12 @@ function NavGroups({
   const showHeadings = variant === "drawer" || labelled;
   return (
     // Compact rhythm in the sidebar so every group fits a 1280x800 / 1366x768 screen.
-    <div className={cn("flex flex-col", variant === "sidebar" ? "gap-2.5" : "gap-5")}>
+    <div
+      className={cn(
+        "flex flex-col",
+        variant === "sidebar" ? "gap-2.5 [@media(max-height:839px)_and_(pointer:fine)]:gap-2" : "gap-5",
+      )}
+    >
       {NAV_GROUP_ORDER.map((group) => {
         const groupItems = items.filter((item) => item.group === group);
         if (groupItems.length === 0) return null;
@@ -397,9 +402,9 @@ function NavLink({
       className={cn(
         "group flex items-center gap-3 rounded-control px-3 text-sm font-medium text-muted transition-colors",
         // Drawer (phones): 44px targets. Sidebar (mouse first): compact so every group fits.
-        // A short laptop screen (1366x768) with a mouse gets slightly lower rows for the same reason.
+        // A short laptop screen (1366x768, 1280x800) with a mouse gets lower rows for the same reason.
         variant === "drawer" ? "h-11" : "h-9",
-        variant === "sidebar" && labelled && "[@media(max-height:799px)_and_(pointer:fine)]:h-8",
+        variant === "sidebar" && labelled && "[@media(max-height:839px)_and_(pointer:fine)]:h-8",
         "focus-ring-inset hover:bg-accent hover:text-fg",
         "data-[status=active]:bg-primary-soft data-[status=active]:text-primary-strong",
         variant === "sidebar" && !labelled && "h-10 justify-center px-0",

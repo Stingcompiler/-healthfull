@@ -717,6 +717,8 @@ DOCUMENT_SEQUENCES: tuple[str, ...] = (
     "RTN",
     "CLM",
     "PP",
+    "DRS",
+    "PV",
 )
 
 LOGO_MAX_BYTES = 1024 * 1024
@@ -1792,6 +1794,7 @@ _POLICY_FIELDS = {
     "target_markup_percent",
     "suggested_price_step",
     "confirmed_money_kinds",
+    "voucher_second_approval_above",
 }
 
 
@@ -1807,7 +1810,7 @@ def update_policy(actor: User, **fields: Any) -> Policy:
     """
     _check_fields(fields, _POLICY_FIELDS, "policy")
     # A client that does not send a newer switch (older screens) keeps its value; only the
-    # target markup has an empty value of its own (no target).
+    # target markup and the voucher limit have an empty value of their own (none).
     for attr in ("claims_second_approver", "suggested_price_step", "confirmed_money_kinds"):
         if attr in fields and fields[attr] is None:
             fields.pop(attr)

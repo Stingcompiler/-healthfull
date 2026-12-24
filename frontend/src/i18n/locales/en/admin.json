@@ -293,7 +293,11 @@
     "priceStepHint": "In SDG. Choose an amount that is easy to pay in cash.",
     "saved": "Policies saved",
     "claimsSecondApprover": "A second person approves claim rebills and write-offs",
-    "claimsSecondApproverHint": "Rebilling a payer rejection to the patient or writing it off needs another person's username and password besides the accountant who records it. Turn off only when one accountant works alone."
+    "claimsSecondApproverHint": "Rebilling a payer rejection to the patient or writing it off needs another person's username and password besides the accountant who records it. Turn off only when one accountant works alone.",
+    "voucherLimit": "Second approval for vouchers above (SDG)",
+    "voucherLimitHint": "Above this amount nobody approves a voucher they asked for. Leave it empty when one person runs the center.",
+    "noVoucherLimit": "No limit",
+    "amountRange": "Enter a valid amount or leave it empty"
   },
   "departments": {
     "departmentsTab": "Departments",

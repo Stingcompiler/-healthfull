@@ -133,6 +133,9 @@ export function ShiftReportView({ report }: { report: ShiftReport }) {
             <Row label={t("report.openingFloat")} value={m.opening_float} />
             <Row label={t("report.cashIn")} value={m.cash_in} />
             <Row label={t("report.cashRefunds")} value={negate(m.cash_refunds)} />
+            {/* A report frozen before vouchers existed has neither. */}
+            {m.paid_out === "0.00" ? null : <Row label={t("report.paidOut")} value={negate(m.paid_out)} />}
+            {m.paid_back === "0.00" ? null : <Row label={t("report.paidBack")} value={m.paid_back} />}
             <Row label={t("report.handoversOut")} value={negate(m.handovers_out)} />
             <Row label={t("report.handoversIn")} value={m.handovers_in} />
             <Row label={t("report.expectedCash")} value={report.expected_cash} strong />
@@ -266,6 +269,27 @@ export function ShiftReportView({ report }: { report: ShiftReport }) {
           </dl>
         </Block>
       </div>
+
+      {report.paid_out.length === 0 ? null : (
+        <Block title={t("report.paidOutTitle")} testId="report-paid-out">
+          <ul className="flex flex-col divide-y divide-border text-sm">
+            {report.paid_out.map((p, i) => (
+              <li key={`${p.document}-${String(i)}`} className="flex items-start justify-between gap-3 py-2">
+                <span className="flex min-w-0 flex-col">
+                  <bdi className="self-start num font-medium">{p.document}</bdi>
+                  <span className="break-words text-muted">
+                    {p.amount.startsWith("-") ? `${t("report.paidOutBack")} · ` : ""}
+                    {p.payee}
+                  </span>
+                </span>
+                <span className="shrink-0">
+                  <MoneyText value={negate(p.amount)} toneNegative />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
 
       <Block title={t("report.handoversTitle")}>
         {report.handovers.length === 0 ? (

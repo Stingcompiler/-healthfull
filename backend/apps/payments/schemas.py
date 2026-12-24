@@ -99,6 +99,8 @@ class MovementsOut(Schema):
     cash_refunds: MoneyStr
     handovers_out: MoneyStr
     handovers_in: MoneyStr
+    paid_out: MoneyStr = Field(..., description="Vouchers paid from the drawer (ADR 0036)")
+    paid_back: MoneyStr = Field(..., description="Money of reversed vouchers put back")
 
 
 class CollectionOut(Schema):
@@ -141,6 +143,12 @@ class VoidedDraftOut(Schema):
     invoice_id: int
     amount: MoneyStr = Field(..., description="Gross total of the draft when it was voided")
     note: str
+
+
+class PaidOutOut(Schema):
+    document: str = Field(..., description="Number of the payment voucher")
+    payee: str
+    amount: MoneyStr = Field(..., description="Negative when the money was put back")
 
 
 class HandoverOut(Schema):
@@ -190,6 +198,9 @@ class ShiftReportOut(Schema):
     )
     voided_drafts: list[VoidedDraftOut] = Field(
         ..., description="Draft invoices the shift's cashier voided during the shift"
+    )
+    paid_out: list[PaidOutOut] = Field(
+        ..., description="Vouchers paid from this drawer or put back into it (ADR 0036)"
     )
     handovers: list[HandoverOut]
 

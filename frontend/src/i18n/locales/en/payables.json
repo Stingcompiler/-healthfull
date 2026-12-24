@@ -1,0 +1,269 @@
+{
+  "title": "Supplier debts and expenses",
+  "description": "What the center owes suppliers and for how long, expenses, and what doctors were paid.",
+  "nav": {
+    "label": "Debts and expenses screens",
+    "suppliers": "Suppliers",
+    "vouchers": "Payment vouchers",
+    "doctors": "Doctors",
+    "categories": "Expense categories"
+  },
+  "start": {
+    "title": "Supplier accounts have not started",
+    "hint": "Once started, every new goods receipt is owed to its supplier until paid. Earlier receipts do not become debts: enter what you still owe on them as opening balances.",
+    "action": "Start supplier accounts",
+    "confirmTitle": "Start the supplier accounts?",
+    "confirmHint": "From this moment every posted receipt is recorded as a debt to its supplier. This cannot be turned off again."
+  },
+  "aging": {
+    "title": "Debts by age",
+    "days_0_30": "Up to 30 days",
+    "days_31_60": "31 to 60 days",
+    "days_61_90": "61 to 90 days",
+    "days_over_90": "Over 90 days"
+  },
+  "suppliers": {
+    "owed": "Owed",
+    "advance": "Paid in advance, not used",
+    "since": "Accounts started on",
+    "sinceHint": "A debt's age counts from the supplier's invoice date, or from the day of receipt when none was written.",
+    "open": "Open the account of {{name}}",
+    "empty": "No suppliers yet",
+    "columns": {
+      "supplier": "Supplier",
+      "owed": "Owed",
+      "over60": "61 to 90 days",
+      "over90": "Over 90 days",
+      "advance": "In advance",
+      "oldest": "Oldest debt"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
+  },
+  "supplier": {
+    "pay": "Pay the supplier",
+    "promised": "On vouchers not paid yet",
+    "debts": "Open debts",
+    "noDebts": "Nothing is owed to this supplier",
+    "account": "Account history",
+    "noEntries": "Nothing recorded on this account yet",
+    "invoiceNo": "Supplier invoice",
+    "openVoucher": "Open the voucher",
+    "advanceOpen": "The supplier holds money paid in advance",
+    "useAdvance": "Settle debts from it",
+    "useAdvanceHint": "The advance settles the oldest debts first. No new money leaves.",
+    "columns": {
+      "document": "Document",
+      "dated": "Dated",
+      "age": "Age",
+      "amount": "Original amount",
+      "open": "Still owed",
+      "recorded": "Recorded",
+      "change": "Change",
+      "balance": "Balance after"
+    }
+  },
+  "entry": {
+    "opening": "Opening balance",
+    "receipt": "Goods receipt",
+    "return": "Returned goods",
+    "payment": "Payment",
+    "reversal": "Reversal"
+  },
+  "opening": {
+    "action": "Opening balance",
+    "title": "A balance from before the accounts started",
+    "hint": "Enter each old invoice on its own with its date, so its age is right.",
+    "side": "Which way",
+    "owed": "We owe the supplier",
+    "advance": "We paid the supplier in advance",
+    "dated": "Date of the invoice or payment",
+    "note": "Note",
+    "noteHint": "The old invoice number, for example.",
+    "save": "Record the balance",
+    "reverse": "Reverse the balance",
+    "reverseTitle": "Reverse this opening balance",
+    "reverseHint": "The first line stays on the account and a line that reverses it is written."
+  },
+  "status": {
+    "requested": "Waiting for approval",
+    "approved": "Approved, not paid",
+    "paid": "Paid",
+    "rejected": "Refused",
+    "reversed": "Reversed"
+  },
+  "kind": {
+    "expense": "Expense",
+    "supplier": "Supplier",
+    "doctor": "Doctor"
+  },
+  "route": {
+    "drawer": "Cashier drawer",
+    "safe": "Safe",
+    "bank": "Bank",
+    "drawerLong": "From a cashier's drawer: a cashier pays it from an open shift",
+    "safeLong": "In cash from the safe",
+    "bankLong": "By bank transfer"
+  },
+  "transfer": {
+    "bank": "Bank",
+    "bankPlaceholder": "Choose the bank",
+    "reference": "Transfer reference",
+    "date": "Transfer date"
+  },
+  "validation": {
+    "amount": "Enter an amount above zero, with at most two decimals"
+  },
+  "vouchers": {
+    "title": "Payment vouchers",
+    "description": "All money out: expenses, suppliers and doctors, and who asked for, approved and paid it.",
+    "newExpense": "New expense",
+    "filter": "Status",
+    "all": "All",
+    "search": "Search by number, receiver or description",
+    "empty": "No vouchers here",
+    "open": "Open voucher {{number}}",
+    "columns": {
+      "number": "Voucher",
+      "for": "Paid to and for",
+      "requested": "Requested by",
+      "route": "From",
+      "amount": "Amount"
+    }
+  },
+  "voucher": {
+    "new": {
+      "expense": "New expense",
+      "supplier": "Pay {{name}}",
+      "doctor": "Pay {{name}}"
+    },
+    "hintApprover": "The voucher is approved in your name at once, unless it is above the second-approval limit.",
+    "hintRequester": "The voucher waits for a manager's approval before it is paid.",
+    "category": "Expense category",
+    "categoryPlaceholder": "Choose the category",
+    "free": "Owed and not on another voucher",
+    "settle": "What this payment settles",
+    "oldest": "Oldest first",
+    "choose": "I choose the receipts",
+    "debts": "Debts",
+    "chooseDebts": "Choose at least one debt, and write an amount above zero for each.",
+    "debtTaken": "All of it is on vouchers not paid yet",
+    "payOf": "Amount paid of {{document}}",
+    "total": "Payment total",
+    "amount": "Amount",
+    "allowAdvance": "Keep the rest as an advance",
+    "allowAdvanceHint": "The amount is more than what is owed. The rest stays with the supplier and settles the next receipt.",
+    "payee": "Paid to",
+    "description": "What it is for",
+    "documentNo": "Bill or receipt number",
+    "documentNoHint": "If there is one.",
+    "route": "Where the money comes from",
+    "payNow": "Paid now",
+    "payNowHint": "Turn it off when the voucher will be paid later.",
+    "save": "Save the voucher",
+    "savePaid": "Save and record the payment"
+  },
+  "detail": {
+    "approve": "Approve",
+    "approveTitle": "Approve voucher {{number, bidi}}",
+    "approveHint": "The approval is recorded with your name and time. The voucher can then be paid.",
+    "reject": "Refuse",
+    "rejectTitle": "Refuse voucher {{number, bidi}}",
+    "withdraw": "Withdraw the request",
+    "withdrawTitle": "Withdraw voucher {{number, bidi}}",
+    "rejectHint": "The voucher cannot be paid after this. Write why.",
+    "payTitle": "Pay voucher {{number, bidi}}",
+    "paySafe": "Record payment from the safe",
+    "paySafeHint": "Hand over the cash from the safe, then confirm.",
+    "payBank": "Record the transfer",
+    "payBankHint": "Write the transfer reference as on the bank's notice.",
+    "reverse": "Reverse the voucher",
+    "reverseTitle": "Reverse voucher {{number, bidi}}",
+    "reverseHint": "The voucher stays as it is and its reversal is written today. What it settled is owed again. Write why.",
+    "returnTo": "The money came back to",
+    "return": {
+      "drawer": "The cashier drawer",
+      "safe": "The safe",
+      "bank": "The same bank"
+    },
+    "reversedTitle": "This voucher was reversed",
+    "secondPerson": "A second person is needed",
+    "secondPersonHint": "The amount is above the second-approval limit in the policies, so someone other than the requester approves it.",
+    "waitsForDrawer": "Waiting for a cashier",
+    "waitsForDrawerHint": "A cashier with an open shift pays it from \"Drawer payouts\".",
+    "requestedBy": "Requested by",
+    "approvedBy": "Approved by",
+    "rejectedBy": "Refused by",
+    "paidBy": "Paid by",
+    "samePerson": "Requested and approved by the same person",
+    "shift": "Shift",
+    "bills": "What this voucher settles",
+    "advance": "Advance to the supplier"
+  },
+  "doctors": {
+    "title": "Paying doctors",
+    "description": "Approved statements and what was paid of them.",
+    "doctor": "Doctor",
+    "month": "Month",
+    "amount_due": "Due",
+    "paid": "Paid",
+    "waiting": "On vouchers not paid yet",
+    "remaining": "Remaining",
+    "pay": "Pay",
+    "statement": "Open the statement",
+    "open": "Not paid in full",
+    "empty": "No statements here",
+    "emptyHint": "Statements appear here once approved under \"Doctor shares\"."
+  },
+  "categories": {
+    "title": "Expense categories",
+    "description": "The headings expenses are recorded under and reported by.",
+    "add": "New category",
+    "edit": "Edit the category",
+    "hint": "The name shows on vouchers and reports, old and new.",
+    "nameAr": "Name (Arabic)",
+    "nameEn": "Name (English)",
+    "name": "Category",
+    "state": "State",
+    "active": "In use",
+    "activeHint": "A stopped category cannot be chosen for a new expense; its vouchers stay.",
+    "inUse": "In use",
+    "stopped": "Stopped",
+    "empty": "No categories"
+  },
+  "drawer": {
+    "title": "Drawer payouts",
+    "description": "Expenses and payments that leave your drawer in cash.",
+    "noShift": "You have no open shift",
+    "noShiftHint": "You can ask for an expense, but no money leaves a drawer before a shift is open.",
+    "expected": "Cash expected now in shift",
+    "toPay": "Approved vouchers to pay",
+    "nothingToPay": "Nothing is waiting to be paid",
+    "mine": "My vouchers",
+    "noMine": "You have not asked for or paid any voucher yet",
+    "newTitle": "An expense from the drawer",
+    "newHint": "It needs a manager's approval. If one is beside you, they type their login here and it is paid at once.",
+    "approverHint": "A manager types their username and password, and the money leaves your drawer at once.",
+    "payNow": "Approve and pay",
+    "pay": "Pay in cash",
+    "payHint": "Hand over the cash. It leaves your shift's drawer and shows on its report."
+  },
+  "print": {
+    "action": "Print",
+    "back": "Back",
+    "voucher": "Payment voucher",
+    "supplier": "Supplier account statement",
+    "date": "Date",
+    "requested": "Requested by",
+    "approved": "Approved by",
+    "received": "Received by",
+    "accountant": "Accountant",
+    "supplierSign": "Supplier",
+    "lastLines_one": "The last line of the account",
+    "lastLines_other": "The last {{count}} lines of the account"
+  },
+  "statement": {
+    "title": "Payment to the doctor",
+    "payments": "Vouchers of the statement"
+  }
+}

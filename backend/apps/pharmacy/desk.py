@@ -62,6 +62,7 @@ __all__ = [
     "record_count",
     "reject_adjustment",
     "request_adjustment",
+    "request_return",
     "return_units",
     "send_transfer",
     "start_count",
@@ -225,9 +226,19 @@ def create_receipt(
     return queries.receipt_detail(receipt.pk)
 
 
-def post_receipt(receipt_id: int, *, actor: User) -> dict[str, Any]:
-    ps.post_receipt(GoodsReceipt.objects.get(pk=receipt_id), actor=actor)
+def post_receipt(receipt_id: int, *, actor: User, pay_on_delivery: bool = False) -> dict[str, Any]:
+    ps.post_receipt(
+        GoodsReceipt.objects.get(pk=receipt_id), actor=actor, pay_on_delivery=pay_on_delivery
+    )
     return queries.receipt_detail(receipt_id)
+
+
+def request_return(
+    receipt_id: int, *, lines: Sequence[tuple[int, int]], note: str, actor: User
+) -> dict[str, Any]:
+    receipt = GoodsReceipt.objects.get(pk=receipt_id)
+    ps.request_return(receipt, lines=lines, actor=actor, note=note)
+    return queries.receipt_supplier(receipt_id)
 
 
 def cancel_receipt(receipt_id: int, *, actor: User) -> dict[str, Any]:

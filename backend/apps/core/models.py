@@ -644,6 +644,15 @@ class Policy(SingletonModel):
             "pending transfer is enough, as before (FEATURES 6.12, ADR 0033)."
         ),
     )
+    voucher_second_approval_above = money_field(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text=(
+            "Payment vouchers above this need a second person to approve them; empty = whoever "
+            "may approve vouchers may approve their own (FEATURES 6.13, ADR 0036)."
+        ),
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(SingletonModel.Meta):
@@ -687,6 +696,11 @@ class Policy(SingletonModel):
             models.CheckConstraint(
                 condition=models.Q(confirmed_money_kinds__contained_by=list(CONFIRMED_MONEY_KINDS)),
                 name="core_policy_confirmed_money_kinds_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(voucher_second_approval_above__isnull=True)
+                | models.Q(voucher_second_approval_above__gte=0),
+                name="core_policy_voucher_limit_non_negative",
             ),
         ]
 

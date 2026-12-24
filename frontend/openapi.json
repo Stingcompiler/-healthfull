@@ -11983,6 +11983,18 @@
         "title": "GoodsReceiptOut",
         "type": "object"
       },
+      "GoodsReceiptPostIn": {
+        "properties": {
+          "pay_on_delivery": {
+            "default": false,
+            "description": "Ask for the total from the drawer for the supplier (ADR 0036)",
+            "title": "Pay On Delivery",
+            "type": "boolean"
+          }
+        },
+        "title": "GoodsReceiptPostIn",
+        "type": "object"
+      },
       "GuestBookingCreatedOut": {
         "properties": {
           "display_status": {
@@ -17506,6 +17518,24 @@
             "pattern": "^-?[0-9]+\\.[0-9]{2}$",
             "title": "Opening Float",
             "type": "string"
+          },
+          "paid_back": {
+            "description": "Money of reversed vouchers put back",
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Paid Back",
+            "type": "string"
+          },
+          "paid_out": {
+            "description": "Vouchers paid from the drawer (ADR 0036)",
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Paid Out",
+            "type": "string"
           }
         },
         "required": [
@@ -17513,7 +17543,9 @@
           "cash_in",
           "cash_refunds",
           "handovers_out",
-          "handovers_in"
+          "handovers_in",
+          "paid_out",
+          "paid_back"
         ],
         "title": "MovementsOut",
         "type": "object"
@@ -19983,6 +20015,111 @@
         "title": "Page[PatientListOut]",
         "type": "object"
       },
+      "Page_PayableEntryOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayableEntryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[PayableEntryOut]",
+        "type": "object"
+      },
+      "Page_PayableStatementOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayableStatementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[PayableStatementOut]",
+        "type": "object"
+      },
+      "Page_PayableVoucherOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayableVoucherOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[PayableVoucherOut]",
+        "type": "object"
+      },
       "Page_PayerListOut_": {
         "properties": {
           "count": {
@@ -20506,6 +20643,35 @@
           "page_size"
         ],
         "title": "Page[VisitOut]",
+        "type": "object"
+      },
+      "PaidOutOut": {
+        "properties": {
+          "amount": {
+            "description": "Negative when the money was put back",
+            "examples": [
+              "15000.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "document": {
+            "description": "Number of the payment voucher",
+            "title": "Document",
+            "type": "string"
+          },
+          "payee": {
+            "title": "Payee",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "payee",
+          "amount"
+        ],
+        "title": "PaidOutOut",
         "type": "object"
       },
       "PatientAllergyOut": {
@@ -21365,6 +21531,1907 @@
           "latest_results"
         ],
         "title": "PatientSummaryOut",
+        "type": "object"
+      },
+      "PayableAgingOut": {
+        "properties": {
+          "days_0_30": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Days 0 30",
+            "type": "string"
+          },
+          "days_31_60": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Days 31 60",
+            "type": "string"
+          },
+          "days_61_90": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Days 61 90",
+            "type": "string"
+          },
+          "days_over_90": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Days Over 90",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days_0_30",
+          "days_31_60",
+          "days_61_90",
+          "days_over_90"
+        ],
+        "title": "PayableAgingOut",
+        "type": "object"
+      },
+      "PayableBankIn": {
+        "properties": {
+          "bank": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "transfer_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Date"
+          }
+        },
+        "required": [
+          "bank",
+          "reference"
+        ],
+        "title": "PayableBankIn",
+        "type": "object"
+      },
+      "PayableBillIn": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "2500.50"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^.٫]*(?:[.٫]\\S{0,2})?\\s*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "debt_id": {
+            "title": "Debt Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "debt_id",
+          "amount"
+        ],
+        "title": "PayableBillIn",
+        "type": "object"
+      },
+      "PayableCategoryIn": {
+        "properties": {
+          "name_ar": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "title": "PayableCategoryIn",
+        "type": "object"
+      },
+      "PayableCategoryOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name_ar",
+          "name_en",
+          "active"
+        ],
+        "title": "PayableCategoryOut",
+        "type": "object"
+      },
+      "PayableCategoryUpdateIn": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "name_ar": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "PayableCategoryUpdateIn",
+        "type": "object"
+      },
+      "PayableDrawerExpenseIn": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "2500.50"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^.٫]*(?:[.٫]\\S{0,2})?\\s*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApproverIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A supervisor approving at the desk; the money is then paid at once"
+          },
+          "category_id": {
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "document_no": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Document No",
+            "type": "string"
+          },
+          "payee": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Payee",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "amount",
+          "payee",
+          "description"
+        ],
+        "title": "PayableDrawerExpenseIn",
+        "type": "object"
+      },
+      "PayableDrawerOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/PayableCategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "expected_cash": {
+            "anyOf": [
+              {
+                "examples": [
+                  "400.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cash expected in it now",
+            "title": "Expected Cash"
+          },
+          "mine": {
+            "description": "Asked for or paid by the reader, newest first (last 50)",
+            "items": {
+              "$ref": "#/components/schemas/PayableVoucherOut"
+            },
+            "title": "Mine",
+            "type": "array"
+          },
+          "second_approval_above": {
+            "anyOf": [
+              {
+                "examples": [
+                  "400.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approval Above"
+          },
+          "shift_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reader's open shift",
+            "title": "Shift Number"
+          },
+          "to_pay": {
+            "description": "Approved, waiting for a drawer",
+            "items": {
+              "$ref": "#/components/schemas/PayableVoucherOut"
+            },
+            "title": "To Pay",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shift_number",
+          "expected_cash",
+          "second_approval_above",
+          "categories",
+          "to_pay",
+          "mine"
+        ],
+        "title": "PayableDrawerOut",
+        "type": "object"
+      },
+      "PayableEntryOut": {
+        "properties": {
+          "amount": {
+            "description": "Positive: owed more; negative: owed less",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "balance": {
+            "description": "Owed after this entry",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "dated": {
+            "format": "date",
+            "title": "Dated",
+            "type": "string"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "opening",
+              "receipt",
+              "return",
+              "payment",
+              "reversal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "receipt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Id"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/PayableUserOut"
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
+          },
+          "reversible": {
+            "description": "An opening balance that still stands",
+            "title": "Reversible",
+            "type": "boolean"
+          },
+          "supplier_invoice_no": {
+            "title": "Supplier Invoice No",
+            "type": "string"
+          },
+          "voucher_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "recorded_at",
+          "recorded_by",
+          "dated",
+          "document",
+          "receipt_id",
+          "voucher_id",
+          "supplier_invoice_no",
+          "note",
+          "amount",
+          "balance",
+          "reversed",
+          "reversible"
+        ],
+        "title": "PayableEntryOut",
+        "type": "object"
+      },
+      "PayableMoneyOutOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "$ref": "#/components/schemas/PayableUserOut"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "route": {
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "shift_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Number"
+          },
+          "transfer_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Date"
+          }
+        },
+        "required": [
+          "route",
+          "at",
+          "by",
+          "shift_number",
+          "bank",
+          "reference",
+          "transfer_date"
+        ],
+        "title": "PayableMoneyOutOut",
+        "type": "object"
+      },
+      "PayableNameOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name_ar",
+          "name_en"
+        ],
+        "title": "PayableNameOut",
+        "type": "object"
+      },
+      "PayableOpenItemOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "dated": {
+            "format": "date",
+            "title": "Dated",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "opening",
+              "receipt",
+              "return",
+              "payment",
+              "reversal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "open": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Open",
+            "type": "string"
+          },
+          "promised": {
+            "description": "Asked for by waiting vouchers",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Promised",
+            "type": "string"
+          },
+          "supplier_invoice_no": {
+            "title": "Supplier Invoice No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "document",
+          "supplier_invoice_no",
+          "dated",
+          "days",
+          "amount",
+          "open",
+          "promised"
+        ],
+        "title": "PayableOpenItemOut",
+        "type": "object"
+      },
+      "PayableOpeningIn": {
+        "properties": {
+          "amount": {
+            "description": "Owed; below zero the supplier holds it",
+            "examples": [
+              "2500.50"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^.٫]*(?:[.٫]\\S{0,2})?\\s*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "dated": {
+            "format": "date",
+            "title": "Dated",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "dated"
+        ],
+        "title": "PayableOpeningIn",
+        "type": "object"
+      },
+      "PayableOptionsOut": {
+        "properties": {
+          "accounts_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until a manager starts the supplier accounts",
+            "title": "Accounts Started At"
+          },
+          "banks": {
+            "items": {
+              "$ref": "#/components/schemas/PayableNameOut"
+            },
+            "title": "Banks",
+            "type": "array"
+          },
+          "categories": {
+            "description": "In use only",
+            "items": {
+              "$ref": "#/components/schemas/PayableCategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "second_approval_above": {
+            "anyOf": [
+              {
+                "examples": [
+                  "400.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vouchers above this need a second person; null = no limit",
+            "title": "Second Approval Above"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "accounts_started_at",
+          "second_approval_above",
+          "categories",
+          "banks"
+        ],
+        "title": "PayableOptionsOut",
+        "type": "object"
+      },
+      "PayablePayIn": {
+        "properties": {
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableBankIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a voucher paid by the bank"
+          }
+        },
+        "title": "PayablePayIn",
+        "type": "object"
+      },
+      "PayableReasonIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "PayableReasonIn",
+        "type": "object"
+      },
+      "PayableRejectIn": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "PayableRejectIn",
+        "type": "object"
+      },
+      "PayableReversalOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "$ref": "#/components/schemas/PayableUserOut"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "route": {
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "shift_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Number"
+          }
+        },
+        "required": [
+          "reason",
+          "at",
+          "by",
+          "route",
+          "shift_number"
+        ],
+        "title": "PayableReversalOut",
+        "type": "object"
+      },
+      "PayableReverseIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "route": {
+            "description": "Where the money came back to",
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "route"
+        ],
+        "title": "PayableReverseIn",
+        "type": "object"
+      },
+      "PayableStatementOut": {
+        "properties": {
+          "amount_due": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount Due",
+            "type": "string"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "doctor_name_ar": {
+            "title": "Doctor Name Ar",
+            "type": "string"
+          },
+          "doctor_name_en": {
+            "title": "Doctor Name En",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "paid": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "remaining": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Remaining",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Asked for, not paid yet",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Waiting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "doctor_name_ar",
+          "doctor_name_en",
+          "period_start",
+          "approved_at",
+          "amount_due",
+          "paid",
+          "waiting",
+          "remaining"
+        ],
+        "title": "PayableStatementOut",
+        "type": "object"
+      },
+      "PayableStatementParams": {
+        "properties": {
+          "open_only": {
+            "default": false,
+            "description": "Only statements not paid in full",
+            "title": "Open Only",
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 25,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "statement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Id"
+          }
+        },
+        "title": "PayableStatementParams",
+        "type": "object"
+      },
+      "PayableStatementRefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "period_start"
+        ],
+        "title": "PayableStatementRefOut",
+        "type": "object"
+      },
+      "PayableSupplierOut": {
+        "properties": {
+          "advance": {
+            "description": "Paid or returned, not used on a debt yet",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Advance",
+            "type": "string"
+          },
+          "advances": {
+            "items": {
+              "$ref": "#/components/schemas/PayableOpenItemOut"
+            },
+            "title": "Advances",
+            "type": "array"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/PayableAgingOut"
+          },
+          "balance": {
+            "description": "owed less advance",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "debts": {
+            "description": "Still owed, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/PayableOpenItemOut"
+            },
+            "title": "Debts",
+            "type": "array"
+          },
+          "oldest_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Days"
+          },
+          "owed": {
+            "description": "Open debts",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Owed",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "promised": {
+            "description": "Debts that waiting vouchers will pay",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Promised",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/PayableNameOut"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier",
+          "phone",
+          "owed",
+          "advance",
+          "balance",
+          "promised",
+          "oldest_days",
+          "aging",
+          "started_at",
+          "today",
+          "debts",
+          "advances"
+        ],
+        "title": "PayableSupplierOut",
+        "type": "object"
+      },
+      "PayableSupplierRowOut": {
+        "properties": {
+          "advance": {
+            "description": "Paid or returned, not used on a debt yet",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Advance",
+            "type": "string"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/PayableAgingOut"
+          },
+          "balance": {
+            "description": "owed less advance",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "oldest_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Days"
+          },
+          "owed": {
+            "description": "Open debts",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Owed",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "promised": {
+            "description": "Debts that waiting vouchers will pay",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Promised",
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/PayableNameOut"
+          }
+        },
+        "required": [
+          "supplier",
+          "phone",
+          "owed",
+          "advance",
+          "balance",
+          "promised",
+          "oldest_days",
+          "aging"
+        ],
+        "title": "PayableSupplierRowOut",
+        "type": "object"
+      },
+      "PayableSuppliersOut": {
+        "properties": {
+          "advance": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Advance",
+            "type": "string"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/PayableAgingOut"
+          },
+          "owed": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Owed",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "suppliers": {
+            "items": {
+              "$ref": "#/components/schemas/PayableSupplierRowOut"
+            },
+            "title": "Suppliers",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "today",
+          "owed",
+          "advance",
+          "aging",
+          "suppliers"
+        ],
+        "title": "PayableSuppliersOut",
+        "type": "object"
+      },
+      "PayableUserOut": {
+        "properties": {
+          "full_name_ar": {
+            "title": "Full Name Ar",
+            "type": "string"
+          },
+          "full_name_en": {
+            "title": "Full Name En",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "full_name_ar",
+          "full_name_en"
+        ],
+        "title": "PayableUserOut",
+        "type": "object"
+      },
+      "PayableVoucherBillOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "dated": {
+            "format": "date",
+            "title": "Dated",
+            "type": "string"
+          },
+          "debt_id": {
+            "title": "Debt Id",
+            "type": "integer"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "opening",
+              "receipt",
+              "return",
+              "payment",
+              "reversal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "supplier_invoice_no": {
+            "title": "Supplier Invoice No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "debt_id",
+          "kind",
+          "document",
+          "supplier_invoice_no",
+          "dated",
+          "amount"
+        ],
+        "title": "PayableVoucherBillOut",
+        "type": "object"
+      },
+      "PayableVoucherDetailOut": {
+        "properties": {
+          "advance": {
+            "description": "The part that settles no debt",
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Advance",
+            "type": "string"
+          },
+          "amount": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/PayableVoucherBillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "can_approve": {
+            "description": "The reader may approve it now",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableUserOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_note": {
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "document_no": {
+            "title": "Document No",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "supplier",
+              "doctor"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "needs_second_person": {
+            "description": "Above the center's limit",
+            "title": "Needs Second Person",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableMoneyOutOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payee": {
+            "title": "Payee",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/PayableUserOut"
+          },
+          "return_routes": {
+            "description": "Where its money may come back to if it is reversed",
+            "items": {
+              "enum": [
+                "drawer",
+                "safe",
+                "bank"
+              ],
+              "type": "string"
+            },
+            "title": "Return Routes",
+            "type": "array"
+          },
+          "reversal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableReversalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
+          },
+          "route": {
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "same_person": {
+            "description": "Approved by whoever asked for it",
+            "title": "Same Person",
+            "type": "boolean"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableStatementRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "approved",
+              "paid",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "status",
+          "reversed",
+          "amount",
+          "route",
+          "payee",
+          "description",
+          "document_no",
+          "category",
+          "supplier",
+          "statement",
+          "requested_by",
+          "requested_at",
+          "decided_by",
+          "decided_at",
+          "decision_note",
+          "same_person",
+          "paid",
+          "reversal",
+          "bills",
+          "advance",
+          "can_approve",
+          "needs_second_person",
+          "return_routes"
+        ],
+        "title": "PayableVoucherDetailOut",
+        "type": "object"
+      },
+      "PayableVoucherIn": {
+        "properties": {
+          "allow_advance": {
+            "default": false,
+            "description": "What settles no debt is an advance",
+            "title": "Allow Advance",
+            "type": "boolean"
+          },
+          "amount": {
+            "examples": [
+              "2500.50"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^.٫]*(?:[.٫]\\S{0,2})?\\s*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bills": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PayableBillIn"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Debts to settle; null = the oldest first",
+            "title": "Bills"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An expense",
+            "title": "Category Id"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Description",
+            "type": "string"
+          },
+          "document_no": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Document No",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "supplier",
+              "doctor"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pay_now": {
+            "default": false,
+            "description": "Pay it at once from the safe or the bank, when it is approved",
+            "title": "Pay Now",
+            "type": "boolean"
+          },
+          "payee": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Payee",
+            "type": "string"
+          },
+          "route": {
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "statement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A doctor's approved statement",
+            "title": "Statement Id"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A supplier payment",
+            "title": "Supplier Id"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableBankIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "route"
+        ],
+        "title": "PayableVoucherIn",
+        "type": "object"
+      },
+      "PayableVoucherOut": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "400.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableUserOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_note": {
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "document_no": {
+            "title": "Document No",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "supplier",
+              "doctor"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableMoneyOutOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payee": {
+            "title": "Payee",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/PayableUserOut"
+          },
+          "reversal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableReversalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
+          },
+          "route": {
+            "enum": [
+              "drawer",
+              "safe",
+              "bank"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "same_person": {
+            "description": "Approved by whoever asked for it",
+            "title": "Same Person",
+            "type": "boolean"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableStatementRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "approved",
+              "paid",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "status",
+          "reversed",
+          "amount",
+          "route",
+          "payee",
+          "description",
+          "document_no",
+          "category",
+          "supplier",
+          "statement",
+          "requested_by",
+          "requested_at",
+          "decided_by",
+          "decided_at",
+          "decision_note",
+          "same_person",
+          "paid",
+          "reversal"
+        ],
+        "title": "PayableVoucherOut",
+        "type": "object"
+      },
+      "PayableVoucherParams": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "expense",
+                  "supplier",
+                  "doctor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 25,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "statement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "requested",
+                  "approved",
+                  "paid",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          }
+        },
+        "title": "PayableVoucherParams",
         "type": "object"
       },
       "PayerIn": {
@@ -23007,6 +25074,23 @@
             ],
             "description": "Omitted keeps the current value; null removes the target",
             "title": "Target Markup Percent"
+          },
+          "voucher_second_approval_above": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps the current value; null removes the limit",
+            "title": "Voucher Second Approval Above"
           }
         },
         "required": [
@@ -23127,6 +25211,19 @@
               }
             ],
             "title": "Updated At"
+          },
+          "voucher_second_approval_above": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vouchers above this need a second person; null = no limit (ADR 0036)",
+            "title": "Voucher Second Approval Above"
           }
         },
         "required": [
@@ -23144,6 +25241,7 @@
           "target_markup_percent",
           "suggested_price_step",
           "confirmed_money_kinds",
+          "voucher_second_approval_above",
           "updated_at"
         ],
         "title": "PolicyOut",
@@ -28509,6 +30607,229 @@
         "title": "ReceiptPriceWarningOut",
         "type": "object"
       },
+      "ReceiptReturnIn": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptReturnLineIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "ReceiptReturnIn",
+        "type": "object"
+      },
+      "ReceiptReturnLineIn": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "units": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "units"
+        ],
+        "title": "ReceiptReturnLineIn",
+        "type": "object"
+      },
+      "ReceiptReturnOut": {
+        "properties": {
+          "adjustment_id": {
+            "title": "Adjustment Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "adjustment_id",
+          "number",
+          "status",
+          "units",
+          "requested_at"
+        ],
+        "title": "ReceiptReturnOut",
+        "type": "object"
+      },
+      "ReceiptSupplierOut": {
+        "properties": {
+          "accounts_started": {
+            "title": "Accounts Started",
+            "type": "boolean"
+          },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/ReceivedBatchOut"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "debt": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the receipt made no debt",
+            "title": "Debt"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "examples": [
+                  "150.00"
+                ],
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Still owed on it",
+            "title": "Open"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptReturnOut"
+            },
+            "title": "Returns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts_started",
+          "debt",
+          "open",
+          "batches",
+          "returns"
+        ],
+        "title": "ReceiptSupplierOut",
+        "type": "object"
+      },
+      "ReceivedBatchOut": {
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "batch_no": {
+            "title": "Batch No",
+            "type": "string"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "description": "The Arabic generic name, else the Latin one",
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "returnable": {
+            "description": "Still in the store and not asked to go back",
+            "title": "Returnable",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "value": {
+            "description": "What was received cost",
+            "examples": [
+              "150.00"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+            "title": "Value",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Asked to go back, not approved yet",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "batch_no",
+          "expiry_date",
+          "item_name",
+          "item_name_ar",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "received",
+          "returned",
+          "waiting",
+          "returnable",
+          "value"
+        ],
+        "title": "ReceivedBatchOut",
+        "type": "object"
+      },
       "ReferralCancelIn": {
         "properties": {
           "reason": {
@@ -31989,6 +34310,14 @@
           "movements": {
             "$ref": "#/components/schemas/MovementsOut"
           },
+          "paid_out": {
+            "description": "Vouchers paid from this drawer or put back into it (ADR 0036)",
+            "items": {
+              "$ref": "#/components/schemas/PaidOutOut"
+            },
+            "title": "Paid Out",
+            "type": "array"
+          },
           "pending": {
             "items": {
               "$ref": "#/components/schemas/ReportTransferOut"
@@ -32059,6 +34388,7 @@
           "credit_unallocated",
           "line_cancellations",
           "voided_drafts",
+          "paid_out",
           "handovers"
         ],
         "title": "ShiftReportOut",
@@ -33032,6 +35362,18 @@
           "reason": {
             "$ref": "#/components/schemas/PharmacyReasonOut"
           },
+          "receipt_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goods going back to its supplier",
+            "title": "Receipt Number"
+          },
           "requested_at": {
             "format": "date-time",
             "title": "Requested At",
@@ -33059,6 +35401,7 @@
           "status",
           "store",
           "reason",
+          "receipt_number",
           "note",
           "requested_by",
           "requested_at",
@@ -63327,6 +65670,2317 @@
         ]
       }
     },
+    "/api/payables/categories": {
+      "get": {
+        "operationId": "payables_list_categories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayableCategoryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Every expense category, in use or not",
+        "tags": [
+          "payables"
+        ]
+      },
+      "post": {
+        "description": "409 CATEGORY_NAME_REQUIRED, CATEGORY_DUPLICATE.",
+        "operationId": "payables_create_category",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableCategoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayableCategoryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add an expense category; answers every category",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/categories/{category_id}": {
+      "put": {
+        "description": "409 CATEGORY_NAME_REQUIRED, CATEGORY_DUPLICATE.",
+        "operationId": "payables_update_category",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableCategoryUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayableCategoryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Rename a category or stop using it; answers every category",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/doctor-statements": {
+      "get": {
+        "operationId": "payables_list_doctor_statements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only statements not paid in full",
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only statements not paid in full",
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statement_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Statement Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PayableStatementOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Approved doctor statements and what was paid of them",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/drawer": {
+      "get": {
+        "operationId": "payables_get_drawer",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableDrawerOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Vouchers waiting for a drawer, and the reader's own",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/drawer/expenses": {
+      "post": {
+        "description": "409 CATEGORY_INACTIVE, INVALID_AMOUNT, APPROVER_INVALID, APPROVER_NOT_PERMITTED, VOUCHER_SECOND_APPROVER, SHIFT_NOT_OPEN, CASH_INSUFFICIENT; 423 ACCOUNT_LOCKED.",
+        "operationId": "payables_create_drawer_expense",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableDrawerExpenseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableDrawerOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Ask for an expense from the drawer; approved at the desk it is paid at once",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/drawer/{voucher_id}/pay": {
+      "post": {
+        "description": "409 VOUCHER_NOT_APPROVED, VOUCHER_ROUTE_DIFFERS, SHIFT_NOT_OPEN, CASH_INSUFFICIENT, SUPPLIER_DEBT_OVERPAID.",
+        "operationId": "payables_pay_drawer_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableDrawerOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Pay an approved voucher from the reader's own open shift",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/drawer/{voucher_id}/withdraw": {
+      "post": {
+        "description": "403 on someone else's. 409 VOUCHER_NOT_REQUESTED, REASON_REQUIRED.",
+        "operationId": "payables_withdraw_drawer_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableRejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableDrawerOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Take back one's own request before it is paid",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/entries/{entry_id}/reverse": {
+      "post": {
+        "description": "409 SUPPLIER_ENTRY_NOT_OPENING, SUPPLIER_ENTRY_REVERSED, SUPPLIER_DEBT_PROMISED.",
+        "operationId": "payables_reverse_opening",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSupplierOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Take back a wrong opening balance",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/options": {
+      "get": {
+        "operationId": "payables_get_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableOptionsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Categories, banks, the approval limit and whether supplier accounts started",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/ping": {
+      "get": {
+        "operationId": "payables_get_ping",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Check that the /api/payables router is reachable",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/start": {
+      "post": {
+        "description": "409 SUPPLIER_ACCOUNTS_STARTED.",
+        "operationId": "payables_start_accounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSuppliersOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Start the supplier accounts: receipts posted from now on owe their supplier",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/suppliers": {
+      "get": {
+        "operationId": "payables_list_suppliers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSuppliersOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "What the center owes each supplier, by age",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/suppliers/{supplier_id}": {
+      "get": {
+        "operationId": "payables_get_supplier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "title": "Supplier Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSupplierOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "One supplier: what is open, and its age",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/suppliers/{supplier_id}/entries": {
+      "get": {
+        "operationId": "payables_list_entries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "title": "Supplier Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PayableEntryOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "A supplier's account line by line, newest first",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/suppliers/{supplier_id}/openings": {
+      "post": {
+        "description": "409 SUPPLIER_ACCOUNTS_NOT_STARTED, OPENING_DATE_INVALID, OPENING_DUPLICATE, INVALID_AMOUNT.",
+        "operationId": "payables_add_opening",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "title": "Supplier Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableOpeningIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSupplierOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Enter a debt from before the accounts started",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/suppliers/{supplier_id}/use-advance": {
+      "post": {
+        "description": "409 SUPPLIER_NOTHING_TO_MATCH.",
+        "operationId": "payables_use_advance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "title": "Supplier Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableSupplierOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Settle the oldest debts from what the supplier already holds",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers": {
+      "get": {
+        "operationId": "payables_list_vouchers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "requested",
+                    "approved",
+                    "paid",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "expense",
+                    "supplier",
+                    "doctor"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Supplier Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statement_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Statement Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PayableVoucherOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Payment vouchers, newest first",
+        "tags": [
+          "payables"
+        ]
+      },
+      "post": {
+        "description": "Approved at once when the reader may approve it. 409 VOUCHER_SUBJECT_REQUIRED, CATEGORY_INACTIVE, PAYEE_REQUIRED, DESCRIPTION_REQUIRED, INVALID_AMOUNT, SUPPLIER_ACCOUNTS_NOT_STARTED, SUPPLIER_DEBT_OVERPAID, SUPPLIER_ADVANCE_CONFIRM, VOUCHER_BILLS_DUPLICATE, DOCTOR_STATEMENT_NOT_APPROVED, DOCTOR_STATEMENT_OVERPAID; with pay_now also those of paying.",
+        "operationId": "payables_create_voucher",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableVoucherIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Ask for money for an expense, a supplier or a doctor's statement",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers/{voucher_id}": {
+      "get": {
+        "operationId": "payables_get_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "One voucher: who asked, approved and paid it, and what it settled",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers/{voucher_id}/approve": {
+      "post": {
+        "description": "409 VOUCHER_NOT_REQUESTED, VOUCHER_SECOND_APPROVER, VOUCHER_OWN_PAYOUT.",
+        "operationId": "payables_approve_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Approve a waiting voucher",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers/{voucher_id}/pay": {
+      "post": {
+        "description": "A drawer voucher is paid by a cashier (payables_pay_drawer_voucher). 409 VOUCHER_NOT_APPROVED, SUPPLIER_DEBT_OVERPAID, BANK_REQUIRED, BANK_INACTIVE, REFERENCE_REQUIRED, PAYOUT_REFERENCE_USED, TRANSFER_DATE_FUTURE, CASH_INSUFFICIENT, SHIFT_NOT_OPEN.",
+        "operationId": "payables_pay_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayablePayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Pay an approved voucher from the safe or the bank",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers/{voucher_id}/reject": {
+      "post": {
+        "description": "403 on someone else's voucher without payables.approve. 409 VOUCHER_NOT_REQUESTED, REASON_REQUIRED.",
+        "operationId": "payables_reject_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableRejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Refuse a voucher not paid yet, or take back one's own request",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
+    "/api/payables/vouchers/{voucher_id}/reverse": {
+      "post": {
+        "description": "409 REASON_REQUIRED, VOUCHER_NOT_PAID, VOUCHER_REVERSED, VOUCHER_OWN_PAYOUT, PAYOUT_RETURN_ROUTE, SHIFT_NOT_OPEN.",
+        "operationId": "payables_reverse_voucher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayableReverseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayableVoucherDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Take back a paid voucher: its money returned and what it settled is owed again",
+        "tags": [
+          "payables"
+        ]
+      }
+    },
     "/api/payments/bank-deposits/{deposit_id}/confirm": {
       "post": {
         "description": "Needs payments.bank_statements too. 409 BANK_DEPOSIT_USED, BANK_DEPOSIT_NOT_A_MATCH, BANK_DEPOSIT_AMOUNT_DIFFERS, and the refusals of payments_confirm_transfer.",
@@ -65914,8 +70568,8 @@
                   "enum": [
                     "requested",
                     "approved",
-                    "rejected",
-                    "paid"
+                    "paid",
+                    "rejected"
                   ],
                   "type": "string"
                 },
@@ -70670,6 +75324,7 @@
     },
     "/api/pharmacy/receipts/{receipt_id}/post": {
       "post": {
+        "description": "Once supplier accounts started the receipt owes its supplier (ADR 0036). 409 SUPPLIER_ACCOUNTS_NOT_STARTED (pay_on_delivery).",
         "operationId": "pharmacy_post_receipt",
         "parameters": [
           {
@@ -70682,6 +75337,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GoodsReceiptPostIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -70842,6 +75514,191 @@
           }
         ],
         "summary": "Receipt lines that cost more than a list sells for (never blocks posting)",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/receipts/{receipt_id}/returns": {
+      "post": {
+        "description": "Approved like a stock adjustment. 409 RECEIPT_NOT_POSTED, RETURN_EXCEEDS_RECEIPT, STOCK_INSUFFICIENT.",
+        "operationId": "pharmacy_request_receipt_return",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "title": "Receipt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptReturnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSupplierOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Ask to send goods of a posted receipt back to the supplier",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/receipts/{receipt_id}/supplier": {
+      "get": {
+        "operationId": "pharmacy_get_receipt_supplier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "title": "Receipt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSupplierOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "What a receipt still owes its supplier, and what of it can go back",
         "tags": [
           "pharmacy"
         ]
@@ -75724,6 +80581,333 @@
         ]
       }
     },
+    "/api/reports/expenses": {
+      "get": {
+        "operationId": "reports_get_expenses",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Expenses",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/expenses/export": {
+      "get": {
+        "operationId": "reports_export_expenses",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "ar",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Expenses as an Excel workbook (.xlsx attachment)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/reports/gross_margin": {
       "get": {
         "operationId": "reports_get_gross_margin",
@@ -76373,6 +81557,333 @@
           }
         ],
         "summary": "Lab turnaround and volume as an Excel workbook (.xlsx attachment)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/operating_result": {
+      "get": {
+        "operationId": "reports_get_operating_result",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Operating result",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/operating_result/export": {
+      "get": {
+        "operationId": "reports_export_operating_result",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "ar",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Operating result as an Excel workbook (.xlsx attachment)",
         "tags": [
           "reports"
         ]
@@ -80017,6 +85528,333 @@
           }
         ],
         "summary": "Stock count variance as an Excel workbook (.xlsx attachment)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/supplier_debts": {
+      "get": {
+        "operationId": "reports_get_supplier_debts",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Supplier debts by age",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/supplier_debts/export": {
+      "get": {
+        "operationId": "reports_export_supplier_debts",
+        "parameters": [
+          {
+            "description": "First day (local); default per report.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day (local); default per report.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Last day, or the 'as of' day; default today.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, or the 'as of' day; default today.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "Expiry window in days.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Expiry window in days.",
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "ar",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Supplier debts by age as an Excel workbook (.xlsx attachment)",
         "tags": [
           "reports"
         ]
