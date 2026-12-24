@@ -82,7 +82,7 @@ export function UnassignedPage() {
         header: t("unassigned.columns.patient"),
         meta: { label: t("unassigned.columns.patient"), className: "whitespace-normal" },
         cell: ({ row }) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span>{names.person(row.original.patient)}</span>
             <bdi className="num text-xs text-muted">{row.original.patient.file_no}</bdi>
           </span>
@@ -93,7 +93,7 @@ export function UnassignedPage() {
         header: t("unassigned.columns.performed"),
         meta: { label: t("unassigned.columns.performed") },
         cell: ({ row }) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <DateText value={row.original.performed_at} format="datetime" />
             <span className="text-xs text-muted">{names.person(row.original.performed_by)}</span>
           </span>

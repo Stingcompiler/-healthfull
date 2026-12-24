@@ -317,7 +317,7 @@ function Lines({ scope, statementId }: { scope: Scope; statementId: number }) {
         header: t("statement.columns.service"),
         meta: { label: t("statement.columns.service"), className: "whitespace-normal" },
         cell: ({ row }) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span>{names.name(row.original.service)}</span>
             <ChangeOf line={row.original} />
           </span>
@@ -328,7 +328,7 @@ function Lines({ scope, statementId }: { scope: Scope; statementId: number }) {
         header: t("statement.columns.patient"),
         meta: { label: t("statement.columns.patient"), className: "whitespace-normal" },
         cell: ({ row }) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span>{names.person(row.original.patient)}</span>
             <bdi className="num text-xs text-muted">{row.original.invoice_number}</bdi>
           </span>
@@ -360,7 +360,7 @@ function Lines({ scope, statementId }: { scope: Scope; statementId: number }) {
         header: t("statement.columns.rule"),
         meta: { label: t("statement.columns.rule") },
         cell: ({ row }) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <ShareValue terms={row.original} />
             <span className="text-xs text-muted">{t(`basis.${row.original.basis}`)}</span>
           </span>
