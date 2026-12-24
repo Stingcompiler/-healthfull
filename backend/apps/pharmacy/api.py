@@ -23,6 +23,7 @@ from apps.core.models import User
 from apps.orders.awaiting import AwaitingLineOut, awaiting_lines
 from apps.payments.approvals import ApproverLogin
 from apps.pharmacy import desk, queries
+from apps.pharmacy.hold_api import hold_router
 from apps.pharmacy.schemas import (
     AdjustmentDecisionIn,
     AdjustmentStatusCode,
@@ -72,9 +73,12 @@ from apps.pharmacy.schemas import (
     TransferReceiveIn,
     TransferStatusCode,
 )
+from apps.pharmacy.temperature_api import temperature_router
 
 pharmacy_router = Router(tags=["pharmacy"])
 add_ping(pharmacy_router, "pharmacy")
+pharmacy_router.add_router("", hold_router)
+pharmacy_router.add_router("/temperature", temperature_router)
 
 _READ = {**ERROR_RESPONSES, 404: ErrorOut}
 
@@ -328,6 +332,7 @@ def create_dispense(request: HttpRequest, payload: DispenseIn) -> Any:
                     ),
                     override_reason=ln.override_reason,
                     override_note=ln.override_note,
+                    shown_batches=ln.shown_batches,
                     remainder=ln.remainder,
                 )
                 for ln in payload.lines

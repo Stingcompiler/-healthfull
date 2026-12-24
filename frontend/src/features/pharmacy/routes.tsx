@@ -4,6 +4,8 @@ import { AdjustmentsPage } from "./pages/AdjustmentsPage";
 import { CountPage } from "./pages/CountPage";
 import { CountsPage } from "./pages/CountsPage";
 import { ExpiryPage } from "./pages/ExpiryPage";
+import { HoldPage } from "./pages/HoldPage";
+import { HoldsPage } from "./pages/HoldsPage";
 import { ItemPage } from "./pages/ItemPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { LowStockPage } from "./pages/LowStockPage";
@@ -13,6 +15,8 @@ import { PharmacyPage } from "./pages/PharmacyPage";
 import { ReceiptsPage } from "./pages/ReceiptsPage";
 import { ReturnsPage } from "./pages/ReturnsPage";
 import { SalePage } from "./pages/SalePage";
+import { TemperaturePage } from "./pages/TemperaturePage";
+import { TemperaturePointPage } from "./pages/TemperaturePointPage";
 import { TransfersPage } from "./pages/TransfersPage";
 
 /** pharmacy module routes, mounted under the authenticated app layout. */
@@ -43,6 +47,18 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     component: MarginsPage,
   });
   const returns = createRoute({ getParentRoute: () => parent, path: "/pharmacy/returns", component: ReturnsPage });
+  const holds = createRoute({ getParentRoute: () => parent, path: "/pharmacy/holds", component: HoldsPage });
+  const hold = createRoute({ getParentRoute: () => parent, path: "/pharmacy/holds/$holdId", component: HoldPage });
+  const temperature = createRoute({
+    getParentRoute: () => parent,
+    path: "/pharmacy/temperature",
+    component: TemperaturePage,
+  });
+  const temperaturePoint = createRoute({
+    getParentRoute: () => parent,
+    path: "/pharmacy/temperature/$pointId",
+    component: TemperaturePointPage,
+  });
   return [
     index,
     sale,
@@ -57,5 +73,9 @@ export function routes<TParent extends AnyRoute>(parent: TParent) {
     lowStock,
     margins,
     returns,
+    holds,
+    hold,
+    temperature,
+    temperaturePoint,
   ] as const;
 }

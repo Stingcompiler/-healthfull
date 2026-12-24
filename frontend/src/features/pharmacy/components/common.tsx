@@ -87,7 +87,8 @@ export function StoreSelect({
         <Select
           value={value === undefined ? (allowAll ? ALL : "") : String(value)}
           onValueChange={(v) => {
-            onChange(v === ALL ? undefined : Number(v));
+            // Inside a form the select reports "" while its options load: that is no choice.
+            if (v !== "") onChange(v === ALL ? undefined : Number(v));
           }}
         >
           <SelectTrigger id={id} className="h-11 w-full md:h-10" data-testid={testId}>

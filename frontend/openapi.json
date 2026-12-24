@@ -30,6 +30,84 @@
         "title": "AdjustmentDecisionIn",
         "type": "object"
       },
+      "AffectedBatchOut": {
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "batch_no": {
+            "title": "Batch No",
+            "type": "string"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchHoldRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when it is already on hold"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "description": "The Arabic generic name, else the Latin one",
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "on_hand": {
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "storage": {
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "batch_no",
+          "expiry_date",
+          "item_id",
+          "item_name",
+          "item_name_ar",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "storage",
+          "on_hand",
+          "hold"
+        ],
+        "title": "AffectedBatchOut",
+        "type": "object"
+      },
       "AgendaItemOut": {
         "properties": {
           "appointment": {
@@ -2048,6 +2126,274 @@
         "title": "BankStatementOut",
         "type": "object"
       },
+      "BatchHoldIn": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: hold it in every store",
+            "title": "Store Id"
+          }
+        },
+        "required": [
+          "batch_id",
+          "reason"
+        ],
+        "title": "BatchHoldIn",
+        "type": "object"
+      },
+      "BatchHoldOut": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/HoldBatchOut"
+          },
+          "follows_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first hold, when this one came with units moved from its store",
+            "title": "Follows Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "on_hand": {
+            "description": "Base units it keeps back now",
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "other_holds": {
+            "description": "Other holds still on the same units: releasing this one is not enough",
+            "title": "Other Holds",
+            "type": "integer"
+          },
+          "other_person_releases": {
+            "description": "The reader placed it, so another person has to release it",
+            "title": "Other Person Releases",
+            "type": "boolean"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "placed_by": {
+            "$ref": "#/components/schemas/PharmacyUserRefOut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PharmacyReasonOut"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PharmacyNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: every store"
+          },
+          "temperature_point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldTemperatureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "batch",
+          "store",
+          "on_hand",
+          "reason",
+          "note",
+          "placed_by",
+          "placed_at",
+          "follows_id",
+          "temperature_point",
+          "release",
+          "other_holds",
+          "other_person_releases"
+        ],
+        "title": "BatchHoldOut",
+        "type": "object"
+      },
+      "BatchHoldRefOut": {
+        "description": "Why a batch may not be given now (ADR 0037).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "placed_by": {
+            "$ref": "#/components/schemas/PharmacyUserRefOut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PharmacyReasonOut"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one store it covers; null = every store",
+            "title": "Store Id"
+          }
+        },
+        "required": [
+          "id",
+          "store_id",
+          "reason",
+          "note",
+          "placed_by",
+          "placed_at"
+        ],
+        "title": "BatchHoldRefOut",
+        "type": "object"
+      },
+      "BatchSearchOut": {
+        "description": "A batch to put on hold, also when none of it is left.",
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "batch_no": {
+            "title": "Batch No",
+            "type": "string"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "held": {
+            "description": "A hold already covers it somewhere",
+            "title": "Held",
+            "type": "boolean"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "description": "The Arabic generic name, else the Latin one",
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "on_hand": {
+            "description": "Base units in every store",
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "storage": {
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          },
+          "stores": {
+            "description": "Where it is in stock",
+            "items": {
+              "$ref": "#/components/schemas/PharmacyNameOut"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "batch_no",
+          "expiry_date",
+          "item_id",
+          "item_name",
+          "item_name_ar",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "storage",
+          "on_hand",
+          "stores",
+          "held"
+        ],
+        "title": "BatchSearchOut",
+        "type": "object"
+      },
       "BatchStockOut": {
         "description": "One batch of an item in one store.",
         "properties": {
@@ -2071,6 +2417,17 @@
             "format": "date",
             "title": "Expiry Date",
             "type": "string"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchHoldRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the batch is on hold in this store: it is not given"
           },
           "on_hand": {
             "title": "On Hand",
@@ -2097,7 +2454,8 @@
           "store_id",
           "on_hand",
           "expired",
-          "days_left"
+          "days_left",
+          "hold"
         ],
         "title": "BatchStockOut",
         "type": "object"
@@ -8301,6 +8659,15 @@
             "title": "Service Line Id",
             "type": "integer"
           },
+          "shown_batches": {
+            "description": "The batches the screen proposed; the dispense is refused (BATCH_ON_HOLD) when one was put on hold since",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Shown Batches",
+            "type": "array"
+          },
           "unit_code": {
             "anyOf": [
               {
@@ -8330,7 +8697,7 @@
             "type": "boolean"
           },
           "available": {
-            "description": "Usable base units in the store",
+            "description": "Usable base units in the store, not on hold",
             "title": "Available",
             "type": "integer"
           },
@@ -8368,6 +8735,11 @@
             ],
             "description": "The FEFO suggestion for every remaining unit; None if stock is short",
             "title": "Fefo"
+          },
+          "held": {
+            "description": "Base units in the store on hold, not expired",
+            "title": "Held",
+            "type": "integer"
           },
           "id": {
             "title": "Id",
@@ -8449,7 +8821,8 @@
           "units",
           "batches",
           "fefo",
-          "available"
+          "available",
+          "held"
         ],
         "title": "DispenseLineOptionsOut",
         "type": "object"
@@ -11593,6 +11966,16 @@
             "title": "Expiry Date",
             "type": "string"
           },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchHoldRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item_id": {
             "title": "Item Id",
             "type": "integer"
@@ -11636,7 +12019,8 @@
           "base_unit_name_en",
           "store",
           "on_hand",
-          "value"
+          "value",
+          "hold"
         ],
         "title": "ExpiringBatchOut",
         "type": "object"
@@ -12727,6 +13111,215 @@
           "lines"
         ],
         "title": "HistoryVisitOut",
+        "type": "object"
+      },
+      "HoldBatchOut": {
+        "properties": {
+          "base_unit_name_ar": {
+            "title": "Base Unit Name Ar",
+            "type": "string"
+          },
+          "base_unit_name_en": {
+            "title": "Base Unit Name En",
+            "type": "string"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "batch_no": {
+            "title": "Batch No",
+            "type": "string"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "item_name_ar": {
+            "description": "The Arabic generic name, else the Latin one",
+            "title": "Item Name Ar",
+            "type": "string"
+          },
+          "storage": {
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "batch_no",
+          "expiry_date",
+          "item_id",
+          "item_name",
+          "item_name_ar",
+          "base_unit_name_ar",
+          "base_unit_name_en",
+          "storage"
+        ],
+        "title": "HoldBatchOut",
+        "type": "object"
+      },
+      "HoldRecipientOut": {
+        "description": "A patient who was given the batch.",
+        "properties": {
+          "dispenses": {
+            "items": {
+              "$ref": "#/components/schemas/RecipientDispenseOut"
+            },
+            "title": "Dispenses",
+            "type": "array"
+          },
+          "given": {
+            "description": "Base units given",
+            "title": "Given",
+            "type": "integer"
+          },
+          "last_given_at": {
+            "format": "date-time",
+            "title": "Last Given At",
+            "type": "string"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/DispensePatientOut"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "returned": {
+            "description": "Base units brought back",
+            "title": "Returned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient",
+          "phone",
+          "given",
+          "returned",
+          "last_given_at",
+          "dispenses"
+        ],
+        "title": "HoldRecipientOut",
+        "type": "object"
+      },
+      "HoldRecipientsOut": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/HoldBatchOut"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRecipientOut"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PharmacyNameOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only what this store gave"
+          }
+        },
+        "required": [
+          "batch",
+          "store",
+          "recipients"
+        ],
+        "title": "HoldRecipientsOut",
+        "type": "object"
+      },
+      "HoldReleaseIn": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "HoldReleaseIn",
+        "type": "object"
+      },
+      "HoldReleaseOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PharmacyReasonOut"
+          },
+          "released_at": {
+            "format": "date-time",
+            "title": "Released At",
+            "type": "string"
+          },
+          "released_by": {
+            "$ref": "#/components/schemas/PharmacyUserRefOut"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "released_by",
+          "released_at"
+        ],
+        "title": "HoldReleaseOut",
+        "type": "object"
+      },
+      "HoldTemperatureOut": {
+        "description": "The place whose temperature led to the hold.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name_ar",
+          "name_en"
+        ],
+        "title": "HoldTemperatureOut",
         "type": "object"
       },
       "Icd10Out": {
@@ -17017,6 +17610,11 @@
             "title": "Base Unit Name En",
             "type": "string"
           },
+          "held": {
+            "description": "Base units on hold: they do not count as available",
+            "title": "Held",
+            "type": "integer"
+          },
           "item_id": {
             "title": "Item Id",
             "type": "integer"
@@ -17035,6 +17633,7 @@
             "type": "integer"
           },
           "on_hand": {
+            "description": "Base units in stock, those on hold included",
             "title": "On Hand",
             "type": "integer"
           },
@@ -17059,6 +17658,7 @@
           "base_unit_name_ar",
           "base_unit_name_en",
           "on_hand",
+          "held",
           "min_stock",
           "reorder_qty",
           "suggested_order"
@@ -19593,6 +20193,41 @@
           "page_size"
         ],
         "title": "Page[BankStatementOut]",
+        "type": "object"
+      },
+      "Page_BatchHoldOut_": {
+        "properties": {
+          "count": {
+            "description": "Total number of matching items",
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchHoldOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[BatchHoldOut]",
         "type": "object"
       },
       "Page_ClaimPayerPaymentOut_": {
@@ -24748,6 +25383,20 @@
             "title": "Partial Dispense Remainder",
             "type": "string"
           },
+          "reasons_batch_hold": {
+            "items": {
+              "$ref": "#/components/schemas/PharmacyReasonOut"
+            },
+            "title": "Reasons Batch Hold",
+            "type": "array"
+          },
+          "reasons_batch_release": {
+            "items": {
+              "$ref": "#/components/schemas/PharmacyReasonOut"
+            },
+            "title": "Reasons Batch Release",
+            "type": "array"
+          },
           "reasons_line_cancel": {
             "items": {
               "$ref": "#/components/schemas/PharmacyReasonOut"
@@ -24790,6 +25439,8 @@
           "reasons_override",
           "reasons_stock_adjust",
           "reasons_line_cancel",
+          "reasons_batch_hold",
+          "reasons_batch_release",
           "partial_dispense_remainder",
           "default_store_id"
         ],
@@ -24993,6 +25644,18 @@
             "title": "Follow Up Window Days",
             "type": "integer"
           },
+          "hold_release_second_person": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted or null keeps the current value",
+            "title": "Hold Release Second Person"
+          },
           "partial_dispense_remainder": {
             "enum": [
               "defer",
@@ -25154,6 +25817,11 @@
             "title": "Follow Up Window Days",
             "type": "integer"
           },
+          "hold_release_second_person": {
+            "description": "A batch on hold is released by another person (ADR 0037)",
+            "title": "Hold Release Second Person",
+            "type": "boolean"
+          },
           "partial_dispense_remainder": {
             "enum": [
               "defer",
@@ -25242,6 +25910,7 @@
           "suggested_price_step",
           "confirmed_money_kinds",
           "voucher_second_approval_above",
+          "hold_release_second_person",
           "updated_at"
         ],
         "title": "PolicyOut",
@@ -30032,6 +30701,8 @@
               "refund",
               "credit_note",
               "stock_adjust",
+              "batch_hold",
+              "batch_release",
               "variance",
               "override",
               "writeoff",
@@ -30108,6 +30779,8 @@
                   "refund",
                   "credit_note",
                   "stock_adjust",
+                  "batch_hold",
+                  "batch_release",
                   "variance",
                   "override",
                   "writeoff",
@@ -30828,6 +31501,39 @@
           "value"
         ],
         "title": "ReceivedBatchOut",
+        "type": "object"
+      },
+      "RecipientDispenseOut": {
+        "properties": {
+          "dispensed_at": {
+            "format": "date-time",
+            "title": "Dispensed At",
+            "type": "string"
+          },
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "store": {
+            "$ref": "#/components/schemas/PharmacyNameOut"
+          }
+        },
+        "required": [
+          "number",
+          "dispensed_at",
+          "store",
+          "given",
+          "returned"
+        ],
+        "title": "RecipientDispenseOut",
         "type": "object"
       },
       "ReferralCancelIn": {
@@ -33074,6 +33780,10 @@
             "title": "Code",
             "type": "string"
           },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
           "item_id": {
             "anyOf": [
               {
@@ -33098,6 +33808,7 @@
             "type": "string"
           },
           "on_hand": {
+            "description": "Base units that can be sold (not those on hold)",
             "title": "On Hand",
             "type": "integer"
           },
@@ -33132,7 +33843,8 @@
           "item_id",
           "base_unit_name_ar",
           "base_unit_name_en",
-          "on_hand"
+          "on_hand",
+          "held"
         ],
         "title": "SaleServiceOut",
         "type": "object"
@@ -36058,6 +36770,11 @@
             "title": "Generic Name Ar",
             "type": "string"
           },
+          "held": {
+            "description": "Base units on hold: owned, but not available",
+            "title": "Held",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -36076,7 +36793,7 @@
             "type": "integer"
           },
           "on_hand": {
-            "description": "Base units in every store",
+            "description": "Base units in every store, those on hold included",
             "title": "On Hand",
             "type": "integer"
           },
@@ -36127,6 +36844,7 @@
           "is_controlled",
           "active",
           "on_hand",
+          "held",
           "low",
           "units"
         ],
@@ -36292,6 +37010,11 @@
             "title": "Generic Name Ar",
             "type": "string"
           },
+          "held": {
+            "description": "Base units on hold: owned, but not available",
+            "title": "Held",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -36310,7 +37033,7 @@
             "type": "integer"
           },
           "on_hand": {
-            "description": "Base units in every store",
+            "description": "Base units in every store, those on hold included",
             "title": "On Hand",
             "type": "integer"
           },
@@ -36361,6 +37084,7 @@
           "is_controlled",
           "active",
           "on_hand",
+          "held",
           "low",
           "units",
           "batches"
@@ -37238,6 +37962,17 @@
             "title": "Expiry Date",
             "type": "string"
           },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchHoldRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the batch is on hold in this store: it is not given"
+          },
           "item_id": {
             "title": "Item Id",
             "type": "integer"
@@ -37277,6 +38012,7 @@
           "on_hand",
           "expired",
           "days_left",
+          "hold",
           "item_id",
           "item_name",
           "item_name_ar",
@@ -37306,6 +38042,7 @@
               "pharmacy",
               "lab",
               "ward",
+              "quarantine",
               "other"
             ],
             "title": "Kind",
@@ -37551,6 +38288,639 @@
           "warnings"
         ],
         "title": "SystemStatusOut",
+        "type": "object"
+      },
+      "TemperatureAffectedOut": {
+        "description": "What is kept at a place, for a person to decide about.",
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/AffectedBatchOut"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "breaches": {
+            "items": {
+              "$ref": "#/components/schemas/TemperatureReadingOut"
+            },
+            "title": "Breaches",
+            "type": "array"
+          },
+          "other_storage": {
+            "description": "Batches of the store with another storage type, not listed",
+            "title": "Other Storage",
+            "type": "integer"
+          },
+          "point": {
+            "$ref": "#/components/schemas/TemperaturePointOut"
+          },
+          "through_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last reading entered; send it back",
+            "title": "Through Id"
+          }
+        },
+        "required": [
+          "point",
+          "through_id",
+          "breaches",
+          "batches",
+          "other_storage"
+        ],
+        "title": "TemperatureAffectedOut",
+        "type": "object"
+      },
+      "TemperatureCorrectionIn": {
+        "properties": {
+          "note": {
+            "description": "What was wrong",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: when the first was taken",
+            "title": "Read At"
+          },
+          "temperature_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Temperature C",
+            "type": "string"
+          }
+        },
+        "required": [
+          "temperature_c",
+          "note"
+        ],
+        "title": "TemperatureCorrectionIn",
+        "type": "object"
+      },
+      "TemperatureGapOut": {
+        "description": "Time nobody read the thermometer, longer than it should be.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "open": {
+            "description": "Nobody has read it since",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "open"
+        ],
+        "title": "TemperatureGapOut",
+        "type": "object"
+      },
+      "TemperatureLogOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/TemperatureGapOut"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "point": {
+            "$ref": "#/components/schemas/TemperaturePointOut"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/TemperatureReadingOut"
+            },
+            "title": "Readings",
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/TemperatureReviewOut"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "point",
+          "days",
+          "readings",
+          "gaps",
+          "reviews"
+        ],
+        "title": "TemperatureLogOut",
+        "type": "object"
+      },
+      "TemperaturePointIn": {
+        "properties": {
+          "check_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: no gaps are shown",
+            "title": "Check Every Hours"
+          },
+          "max_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Max C",
+            "type": "string"
+          },
+          "min_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Min C",
+            "type": "string"
+          },
+          "name_ar": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Name En",
+            "type": "string"
+          },
+          "storage": {
+            "default": "fridge",
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "store_id",
+          "min_c",
+          "max_c"
+        ],
+        "title": "TemperaturePointIn",
+        "type": "object"
+      },
+      "TemperaturePointOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "check_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Every Hours"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the next reading is expected",
+            "title": "Due At"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemperatureGapOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The gap that is still growing"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemperatureReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_c": {
+            "examples": [
+              "5.0"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]$",
+            "title": "Max C",
+            "type": "string"
+          },
+          "min_c": {
+            "examples": [
+              "5.0"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]$",
+            "title": "Min C",
+            "type": "string"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "open_breaches": {
+            "description": "Readings outside the limits that nobody reviewed yet",
+            "title": "Open Breaches",
+            "type": "integer"
+          },
+          "storage": {
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          },
+          "store": {
+            "$ref": "#/components/schemas/PharmacyNameOut"
+          }
+        },
+        "required": [
+          "id",
+          "store",
+          "name_ar",
+          "name_en",
+          "storage",
+          "min_c",
+          "max_c",
+          "check_every_hours",
+          "active",
+          "last_reading",
+          "due_at",
+          "gap",
+          "open_breaches"
+        ],
+        "title": "TemperaturePointOut",
+        "type": "object"
+      },
+      "TemperaturePointUpdate": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "check_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Every Hours"
+          },
+          "max_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Max C",
+            "type": "string"
+          },
+          "min_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Min C",
+            "type": "string"
+          },
+          "name_ar": {
+            "maxLength": 150,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 150,
+            "title": "Name En",
+            "type": "string"
+          },
+          "storage": {
+            "enum": [
+              "room",
+              "cool",
+              "fridge",
+              "frozen"
+            ],
+            "title": "Storage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_ar",
+          "name_en",
+          "storage",
+          "min_c",
+          "max_c",
+          "check_every_hours",
+          "active"
+        ],
+        "title": "TemperaturePointUpdate",
+        "type": "object"
+      },
+      "TemperatureReadingIn": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: now",
+            "title": "Read At"
+          },
+          "temperature_c": {
+            "examples": [
+              "5.4",
+              "-18"
+            ],
+            "maxLength": 6,
+            "pattern": "^-?[0-9]{1,3}(\\.[0-9])?$",
+            "title": "Temperature C",
+            "type": "string"
+          }
+        },
+        "required": [
+          "temperature_c"
+        ],
+        "title": "TemperatureReadingIn",
+        "type": "object"
+      },
+      "TemperatureReadingOut": {
+        "properties": {
+          "breach": {
+            "anyOf": [
+              {
+                "enum": [
+                  "below",
+                  "above"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Outside the limits",
+            "title": "Breach"
+          },
+          "corrected": {
+            "description": "A later reading replaces this one",
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "corrects_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading this one replaces",
+            "title": "Corrects Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "late": {
+            "description": "Written down long after it was taken",
+            "title": "Late",
+            "type": "boolean"
+          },
+          "max_c": {
+            "examples": [
+              "5.0"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]$",
+            "title": "Max C",
+            "type": "string"
+          },
+          "min_c": {
+            "description": "The limits when it was read",
+            "examples": [
+              "5.0"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]$",
+            "title": "Min C",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/PharmacyUserRefOut"
+          },
+          "temperature_c": {
+            "examples": [
+              "5.0"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]$",
+            "title": "Temperature C",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "temperature_c",
+          "min_c",
+          "max_c",
+          "breach",
+          "read_at",
+          "recorded_at",
+          "recorded_by",
+          "late",
+          "note",
+          "corrects_id",
+          "corrected"
+        ],
+        "title": "TemperatureReadingOut",
+        "type": "object"
+      },
+      "TemperatureReviewIn": {
+        "properties": {
+          "batch_ids": {
+            "description": "The batches to hold; empty holds nothing",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2000,
+            "title": "Batch Ids",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "through_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the list the person decided on",
+            "title": "Through Id"
+          }
+        },
+        "required": [
+          "through_id",
+          "batch_ids"
+        ],
+        "title": "TemperatureReviewIn",
+        "type": "object"
+      },
+      "TemperatureReviewOut": {
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "$ref": "#/components/schemas/PharmacyUserRefOut"
+          },
+          "decision": {
+            "enum": [
+              "held",
+              "not_held"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "held": {
+            "description": "Batches this review put on hold",
+            "title": "Held",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "note",
+          "decided_by",
+          "decided_at",
+          "held"
+        ],
+        "title": "TemperatureReviewOut",
         "type": "object"
       },
       "TemplateParams": {
@@ -54864,6 +56234,8 @@
                     "refund",
                     "credit_note",
                     "stock_adjust",
+                    "batch_hold",
+                    "batch_release",
                     "variance",
                     "override",
                     "writeoff",
@@ -72510,6 +73882,99 @@
         ]
       }
     },
+    "/api/pharmacy/batches": {
+      "get": {
+        "operationId": "pharmacy_search_batches",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatchSearchOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Batches by number, item or barcode, also those with nothing left",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
     "/api/pharmacy/counts": {
       "get": {
         "operationId": "pharmacy_list_counts",
@@ -73360,6 +74825,500 @@
           }
         ],
         "summary": "One dispense with its batches",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/holds": {
+      "get": {
+        "operationId": "pharmacy_list_holds",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "released"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchHoldOut_"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Batches on hold and released, newest first",
+        "tags": [
+          "pharmacy"
+        ]
+      },
+      "post": {
+        "operationId": "pharmacy_hold_batch",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchHoldIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchHoldOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put a batch on hold in one store or in every store",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/holds/{hold_id}": {
+      "get": {
+        "operationId": "pharmacy_get_hold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchHoldOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "One hold: who placed it, why, and its release",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/holds/{hold_id}/recipients": {
+      "get": {
+        "operationId": "pharmacy_list_hold_recipients",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRecipientsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The patients who were given the batch (needs patients.view as well)",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/holds/{hold_id}/release": {
+      "post": {
+        "operationId": "pharmacy_release_hold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldReleaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchHoldOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Release a hold with a reason (another person than the one who placed it)",
         "tags": [
           "pharmacy"
         ]
@@ -76594,6 +78553,746 @@
           }
         ],
         "summary": "Add a supplier",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points": {
+      "get": {
+        "operationId": "pharmacy_list_temperature_points",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemperaturePointOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Fridges and stores whose temperature is read, with their last reading",
+        "tags": [
+          "pharmacy"
+        ]
+      },
+      "post": {
+        "operationId": "pharmacy_create_temperature_point",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemperaturePointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperaturePointOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add a fridge or store with its limits",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points/{point_id}": {
+      "put": {
+        "operationId": "pharmacy_update_temperature_point",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemperaturePointUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperaturePointOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change a place's name, limits and interval, or stop reading it",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points/{point_id}/affected": {
+      "get": {
+        "operationId": "pharmacy_list_temperature_affected",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperatureAffectedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "The stock kept at a place, for a person to decide what to hold",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points/{point_id}/log": {
+      "get": {
+        "operationId": "pharmacy_get_temperature_log",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperatureLogOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Readings, gaps and reviews of a place",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points/{point_id}/readings": {
+      "post": {
+        "operationId": "pharmacy_record_temperature",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemperatureReadingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperaturePointOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Enter a reading, now or afterwards (marked late)",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/points/{point_id}/review": {
+      "post": {
+        "operationId": "pharmacy_review_temperature",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemperatureReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperaturePointOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Hold the chosen batches after an excursion or a gap, or record why none is held",
+        "tags": [
+          "pharmacy"
+        ]
+      }
+    },
+    "/api/pharmacy/temperature/readings/{reading_id}/correct": {
+      "post": {
+        "operationId": "pharmacy_correct_temperature",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "title": "Reading Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemperatureCorrectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemperaturePointOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Replace a wrong reading by a new one; the first stays in the log",
         "tags": [
           "pharmacy"
         ]

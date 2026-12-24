@@ -12,6 +12,7 @@ import { useTranslateError } from "@/lib/api/translate-error";
 
 import { useLowStock, usePharmacyOptions } from "../api";
 import { QtyText, StoreSelect } from "../components/common";
+import { HeldUnits } from "../components/Held";
 import { PharmacyNav } from "../components/PharmacyNav";
 import { useNames } from "../lib/use-names";
 import type { LowStockItem } from "../types";
@@ -49,7 +50,10 @@ export function LowStockPage() {
         header: t("lowStock.columns.onHand"),
         meta: { label: t("lowStock.columns.onHand"), align: "end" },
         cell: ({ row }) => (
-          <QtyText value={row.original.on_hand} unit={names.baseUnit(row.original)} className="text-danger-fg" />
+          <span className="flex flex-col items-end">
+            <QtyText value={row.original.on_hand} unit={names.baseUnit(row.original)} className="text-danger-fg" />
+            <HeldUnits value={row.original.held} unit={names.baseUnit(row.original)} className="text-xs" />
+          </span>
         ),
       },
       {
@@ -110,6 +114,7 @@ export function LowStockPage() {
                   {t("lowStock.columns.onHand")}:{" "}
                   <QtyText value={r.on_hand} unit={names.baseUnit(r)} className="text-danger-fg" />
                 </span>
+                <HeldUnits value={r.held} unit={names.baseUnit(r)} />
                 <span>
                   {t("lowStock.columns.minStock")}: <QtyText value={r.min_stock} unit={names.baseUnit(r)} />
                 </span>

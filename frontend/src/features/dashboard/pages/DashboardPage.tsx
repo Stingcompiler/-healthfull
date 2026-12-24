@@ -36,6 +36,8 @@ const ALERT_KEYS = [
   "expiring_stock",
   "low_stock",
   "prices_below_cost",
+  "batches_on_hold",
+  "temperature_excursions",
 ] as const;
 type AlertKey = (typeof ALERT_KEYS)[number];
 
@@ -209,6 +211,8 @@ function AlertItem({ alert }: { alert: ReportAlert }) {
   const language = useLanguage();
   // No report resolves it: the screen where the prices are corrected does.
   const canFixPrices = usePermission(["pharmacy.view", "catalog.view_prices"]);
+  const canSeeStock = usePermission("pharmacy.view");
+  const canSeeTemperature = usePermission("pharmacy.view_temperature");
   return (
     <DecisionRow
       tone={ALERT_TONE[alert.tone]}
@@ -226,6 +230,20 @@ function AlertItem({ alert }: { alert: ReportAlert }) {
         ) : alert.key === "prices_below_cost" && canFixPrices ? (
           <Button asChild variant="outline" size="sm">
             <Link to="/pharmacy/margins" search={{ status: "below_cost" }}>
+              {t("alerts.open")}
+              <ChevronNext aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : alert.key === "batches_on_hold" && canSeeStock ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/pharmacy/holds">
+              {t("alerts.open")}
+              <ChevronNext aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : alert.key === "temperature_excursions" && canSeeTemperature ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/pharmacy/temperature">
               {t("alerts.open")}
               <ChevronNext aria-hidden="true" />
             </Link>

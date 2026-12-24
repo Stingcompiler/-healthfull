@@ -31,7 +31,7 @@ DosageFormCode = Literal[
     "other",
 ]
 StorageCode = Literal["room", "cool", "fridge", "frozen"]
-StoreKindCode = Literal["main", "pharmacy", "lab", "ward", "other"]
+StoreKindCode = Literal["main", "pharmacy", "lab", "ward", "quarantine", "other"]
 MoveKindCode = Literal[
     "receipt",
     "dispense",
@@ -87,6 +87,17 @@ class PharmacyReasonOut(Schema):
     requires_note: bool
 
 
+class BatchHoldRefOut(Schema):
+    """Why a batch may not be given now (ADR 0037)."""
+
+    id: int
+    store_id: int | None = Field(..., description="The one store it covers; null = every store")
+    reason: PharmacyReasonOut
+    note: str
+    placed_by: PharmacyUserRefOut
+    placed_at: datetime
+
+
 class StoreOut(Schema):
     id: int
     code: str
@@ -123,6 +134,8 @@ class PharmacyOptionsOut(Schema):
     reasons_override: list[PharmacyReasonOut]
     reasons_stock_adjust: list[PharmacyReasonOut]
     reasons_line_cancel: list[PharmacyReasonOut]
+    reasons_batch_hold: list[PharmacyReasonOut]
+    reasons_batch_release: list[PharmacyReasonOut]
     partial_dispense_remainder: RemainderCode = Field(
         ..., description="The center's default for the undispensed rest of a line (FLOW 6)"
     )
@@ -160,7 +173,8 @@ class StockItemListOut(Schema):
     storage: StorageCode
     is_controlled: bool
     active: bool
-    on_hand: int = Field(..., description="Base units in every store")
+    on_hand: int = Field(..., description="Base units in every store, those on hold included")
+    held: int = Field(..., description="Base units on hold: owned, but not available")
     low: bool = Field(..., description="At or below the minimum")
     units: list[PackUnitOut]
 
@@ -176,6 +190,9 @@ class BatchStockOut(Schema):
     on_hand: int
     expired: bool
     days_left: int
+    hold: BatchHoldRefOut | None = Field(
+        ..., description="Set while the batch is on hold in this store: it is not given"
+    )
 
 
 class StockItemOut(StockItemListOut):
@@ -341,7 +358,8 @@ class DispenseLineOptionsOut(DispenseQueueLineOut):
     fefo: list[FefoPickOut] | None = Field(
         ..., description="The FEFO suggestion for every remaining unit; None if stock is short"
     )
-    available: int = Field(..., description="Usable base units in the store")
+    available: int = Field(..., description="Usable base units in the store, not on hold")
+    held: int = Field(..., description="Base units in the store on hold, not expired")
 
 
 class DispenseVisitOut(Schema):
@@ -370,6 +388,13 @@ class DispenseLineIn(Schema):
     )
     override_reason: Annotated[str, Field(max_length=40)] | None = None
     override_note: Note = ""
+    shown_batches: Annotated[list[int], Field(max_length=500)] = Field(
+        default_factory=list,
+        description=(
+            "The batches the screen proposed; the dispense is refused (BATCH_ON_HOLD) when one "
+            "was put on hold since"
+        ),
+    )
     remainder: RemainderCode | None = Field(
         None,
         description=(
@@ -856,6 +881,7 @@ class ExpiringBatchOut(Schema):
     store: PharmacyNameOut
     on_hand: int
     value: PharmacyMoneyStr = Field(..., description="On-hand at batch cost")
+    hold: BatchHoldRefOut | None
 
 
 class LowStockItemOut(Schema):
@@ -865,7 +891,8 @@ class LowStockItemOut(Schema):
     service_code: str
     base_unit_name_ar: str
     base_unit_name_en: str
-    on_hand: int
+    on_hand: int = Field(..., description="Base units in stock, those on hold included")
+    held: int = Field(..., description="Base units on hold: they do not count as available")
     min_stock: int
     reorder_qty: int
     suggested_order: int
@@ -895,7 +922,8 @@ class SaleServiceOut(Schema):
     item_id: int | None
     base_unit_name_ar: str
     base_unit_name_en: str
-    on_hand: int
+    on_hand: int = Field(..., description="Base units that can be sold (not those on hold)")
+    held: int
 
 
 class SaleCustomerIn(Schema):

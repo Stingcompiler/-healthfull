@@ -75,6 +75,24 @@ _ENTRIES: tuple[NotificationKind, ...] = (
         holders_of="catalog.manage_prices",
         links=(Link("/pharmacy/margins", "pharmacy.view"),),
     ),
+    # A batch may not be given any more (ADR 0037): everyone who dispenses has to know.
+    NotificationKind(
+        "batch_held",
+        holders_of="pharmacy.dispense",
+        links=(Link("/pharmacy/holds", "pharmacy.view"),),
+    ),
+    # Sent only by centers that set temperature limits (ADR 0037): whoever may hold a batch
+    # decides what a reading outside them means, and whoever reads is told of a gap.
+    NotificationKind(
+        "temperature_excursion",
+        holders_of="pharmacy.hold_batch",
+        links=(Link("/pharmacy/temperature", "pharmacy.view_temperature"),),
+    ),
+    NotificationKind(
+        "temperature_reading_due",
+        holders_of="pharmacy.record_temperature",
+        links=(Link("/pharmacy/temperature", "pharmacy.view_temperature"),),
+    ),
     NotificationKind(
         "transfers_pending_overdue",
         roles=VERIFIERS,

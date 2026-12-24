@@ -5471,6 +5471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pharmacy/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batches by number, item or barcode, also those with nothing left */
+        get: operations["pharmacy_search_batches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pharmacy/counts": {
         parameters: {
             query?: never;
@@ -5608,6 +5625,75 @@ export interface paths {
         get: operations["pharmacy_get_dispense"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batches on hold and released, newest first */
+        get: operations["pharmacy_list_holds"];
+        put?: never;
+        /** Put a batch on hold in one store or in every store */
+        post: operations["pharmacy_hold_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/holds/{hold_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One hold: who placed it, why, and its release */
+        get: operations["pharmacy_get_hold"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/holds/{hold_id}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patients who were given the batch (needs patients.view as well) */
+        get: operations["pharmacy_list_hold_recipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/holds/{hold_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a hold with a reason (another person than the one who placed it) */
+        post: operations["pharmacy_release_hold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6120,6 +6206,126 @@ export interface paths {
         put?: never;
         /** Add a supplier */
         post: operations["pharmacy_create_supplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fridges and stores whose temperature is read, with their last reading */
+        get: operations["pharmacy_list_temperature_points"];
+        put?: never;
+        /** Add a fridge or store with its limits */
+        post: operations["pharmacy_create_temperature_point"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points/{point_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a place's name, limits and interval, or stop reading it */
+        put: operations["pharmacy_update_temperature_point"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points/{point_id}/affected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stock kept at a place, for a person to decide what to hold */
+        get: operations["pharmacy_list_temperature_affected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points/{point_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Readings, gaps and reviews of a place */
+        get: operations["pharmacy_get_temperature_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points/{point_id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter a reading, now or afterwards (marked late) */
+        post: operations["pharmacy_record_temperature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/points/{point_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hold the chosen batches after an excursion or a gap, or record why none is held */
+        post: operations["pharmacy_review_temperature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pharmacy/temperature/readings/{reading_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a wrong reading by a new one; the first stays in the log */
+        post: operations["pharmacy_correct_temperature"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8347,6 +8553,40 @@ export interface components {
              */
             note: string;
         };
+        /** AffectedBatchOut */
+        AffectedBatchOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /** Batch Id */
+            batch_id: number;
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** @description Set when it is already on hold */
+            hold: components["schemas"]["BatchHoldRefOut"] | null;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Item Name Ar
+             * @description The Arabic generic name, else the Latin one
+             */
+            item_name_ar: string;
+            /** On Hand */
+            on_hand: number;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+        };
         /** AgendaItemOut */
         AgendaItemOut: {
             /** @description null = a free slot */
@@ -9125,6 +9365,132 @@ export interface components {
             /** Unread Rows */
             unread_rows: components["schemas"]["StatementUnreadRowOut"][];
         };
+        /** BatchHoldIn */
+        BatchHoldIn: {
+            /** Batch Id */
+            batch_id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Store Id
+             * @description Empty: hold it in every store
+             */
+            store_id?: number | null;
+        };
+        /** BatchHoldOut */
+        BatchHoldOut: {
+            batch: components["schemas"]["HoldBatchOut"];
+            /**
+             * Follows Id
+             * @description The first hold, when this one came with units moved from its store
+             */
+            follows_id: number | null;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string;
+            /**
+             * On Hand
+             * @description Base units it keeps back now
+             */
+            on_hand: number;
+            /**
+             * Other Holds
+             * @description Other holds still on the same units: releasing this one is not enough
+             */
+            other_holds: number;
+            /**
+             * Other Person Releases
+             * @description The reader placed it, so another person has to release it
+             */
+            other_person_releases: boolean;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            placed_by: components["schemas"]["PharmacyUserRefOut"];
+            reason: components["schemas"]["PharmacyReasonOut"];
+            release: components["schemas"]["HoldReleaseOut"] | null;
+            /** @description Null: every store */
+            store: components["schemas"]["PharmacyNameOut"] | null;
+            temperature_point: components["schemas"]["HoldTemperatureOut"] | null;
+        };
+        /**
+         * BatchHoldRefOut
+         * @description Why a batch may not be given now (ADR 0037).
+         */
+        BatchHoldRefOut: {
+            /** Id */
+            id: number;
+            /** Note */
+            note: string;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            placed_by: components["schemas"]["PharmacyUserRefOut"];
+            reason: components["schemas"]["PharmacyReasonOut"];
+            /**
+             * Store Id
+             * @description The one store it covers; null = every store
+             */
+            store_id: number | null;
+        };
+        /**
+         * BatchSearchOut
+         * @description A batch to put on hold, also when none of it is left.
+         */
+        BatchSearchOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /** Batch Id */
+            batch_id: number;
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /**
+             * Held
+             * @description A hold already covers it somewhere
+             */
+            held: boolean;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Item Name Ar
+             * @description The Arabic generic name, else the Latin one
+             */
+            item_name_ar: string;
+            /**
+             * On Hand
+             * @description Base units in every store
+             */
+            on_hand: number;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+            /**
+             * Stores
+             * @description Where it is in stock
+             */
+            stores: components["schemas"]["PharmacyNameOut"][];
+        };
         /**
          * BatchStockOut
          * @description One batch of an item in one store.
@@ -9143,6 +9509,8 @@ export interface components {
              * Format: date
              */
             expiry_date: string;
+            /** @description Set while the batch is on hold in this store: it is not given */
+            hold: components["schemas"]["BatchHoldRefOut"] | null;
             /** On Hand */
             on_hand: number;
             /** Store Id */
@@ -11696,6 +12064,11 @@ export interface components {
             /** Service Line Id */
             service_line_id: number;
             /**
+             * Shown Batches
+             * @description The batches the screen proposed; the dispense is refused (BATCH_ON_HOLD) when one was put on hold since
+             */
+            shown_batches?: number[];
+            /**
              * Unit Code
              * @description Pack unit of `quantity`; the base unit when empty
              */
@@ -11710,7 +12083,7 @@ export interface components {
             authorized: boolean;
             /**
              * Available
-             * @description Usable base units in the store
+             * @description Usable base units in the store, not on hold
              */
             available: number;
             /** Base Unit Name Ar */
@@ -11729,6 +12102,11 @@ export interface components {
              * @description The FEFO suggestion for every remaining unit; None if stock is short
              */
             fefo: components["schemas"]["FefoPickOut"][] | null;
+            /**
+             * Held
+             * @description Base units in the store on hold, not expired
+             */
+            held: number;
             /** Id */
             id: number;
             /**
@@ -12982,6 +13360,7 @@ export interface components {
              * Format: date
              */
             expiry_date: string;
+            hold: components["schemas"]["BatchHoldRefOut"] | null;
             /** Item Id */
             item_id: number;
             /** Item Name */
@@ -13416,6 +13795,104 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["NoteOut"][];
             visit: components["schemas"]["VisitBriefOut"];
+        };
+        /** HoldBatchOut */
+        HoldBatchOut: {
+            /** Base Unit Name Ar */
+            base_unit_name_ar: string;
+            /** Base Unit Name En */
+            base_unit_name_en: string;
+            /** Batch Id */
+            batch_id: number;
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Item Name Ar
+             * @description The Arabic generic name, else the Latin one
+             */
+            item_name_ar: string;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+        };
+        /**
+         * HoldRecipientOut
+         * @description A patient who was given the batch.
+         */
+        HoldRecipientOut: {
+            /** Dispenses */
+            dispenses: components["schemas"]["RecipientDispenseOut"][];
+            /**
+             * Given
+             * @description Base units given
+             */
+            given: number;
+            /**
+             * Last Given At
+             * Format: date-time
+             */
+            last_given_at: string;
+            patient: components["schemas"]["DispensePatientOut"];
+            /** Phone */
+            phone: string;
+            /**
+             * Returned
+             * @description Base units brought back
+             */
+            returned: number;
+        };
+        /** HoldRecipientsOut */
+        HoldRecipientsOut: {
+            batch: components["schemas"]["HoldBatchOut"];
+            /** Recipients */
+            recipients: components["schemas"]["HoldRecipientOut"][];
+            /** @description Only what this store gave */
+            store: components["schemas"]["PharmacyNameOut"] | null;
+        };
+        /** HoldReleaseIn */
+        HoldReleaseIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reason */
+            reason: string;
+        };
+        /** HoldReleaseOut */
+        HoldReleaseOut: {
+            /** Note */
+            note: string;
+            reason: components["schemas"]["PharmacyReasonOut"];
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            released_by: components["schemas"]["PharmacyUserRefOut"];
+        };
+        /**
+         * HoldTemperatureOut
+         * @description The place whose temperature led to the hold.
+         */
+        HoldTemperatureOut: {
+            /** Id */
+            id: number;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
         };
         /** Icd10Out */
         Icd10Out: {
@@ -14984,6 +15461,11 @@ export interface components {
             base_unit_name_ar: string;
             /** Base Unit Name En */
             base_unit_name_en: string;
+            /**
+             * Held
+             * @description Base units on hold: they do not count as available
+             */
+            held: number;
             /** Item Id */
             item_id: number;
             /** Item Name */
@@ -14995,7 +15477,10 @@ export interface components {
             item_name_ar: string;
             /** Min Stock */
             min_stock: number;
-            /** On Hand */
+            /**
+             * On Hand
+             * @description Base units in stock, those on hold included
+             */
             on_hand: number;
             /** Reorder Qty */
             reorder_qty: number;
@@ -16013,6 +16498,20 @@ export interface components {
             count: number;
             /** Items */
             items: components["schemas"]["BankStatementOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[BatchHoldOut] */
+        Page_BatchHoldOut_: {
+            /**
+             * Count
+             * @description Total number of matching items
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["BatchHoldOut"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -18024,6 +18523,10 @@ export interface components {
              * @enum {string}
              */
             partial_dispense_remainder: "defer" | "refund";
+            /** Reasons Batch Hold */
+            reasons_batch_hold: components["schemas"]["PharmacyReasonOut"][];
+            /** Reasons Batch Release */
+            reasons_batch_release: components["schemas"]["PharmacyReasonOut"][];
             /** Reasons Line Cancel */
             reasons_line_cancel: components["schemas"]["PharmacyReasonOut"][];
             /** Reasons Override */
@@ -18102,6 +18605,11 @@ export interface components {
             /** Follow Up Window Days */
             follow_up_window_days: number;
             /**
+             * Hold Release Second Person
+             * @description Omitted or null keeps the current value
+             */
+            hold_release_second_person?: boolean | null;
+            /**
              * Partial Dispense Remainder
              * @enum {string}
              */
@@ -18157,6 +18665,11 @@ export interface components {
             follow_up_discount_percent: string;
             /** Follow Up Window Days */
             follow_up_window_days: number;
+            /**
+             * Hold Release Second Person
+             * @description A batch on hold is released by another person (ADR 0037)
+             */
+            hold_release_second_person: boolean;
             /**
              * Partial Dispense Remainder
              * @enum {string}
@@ -20025,7 +20538,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel";
+            category: "line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "batch_hold" | "batch_release" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel";
             /** Code */
             code: string;
             /** Label Ar */
@@ -20048,7 +20561,7 @@ export interface components {
             /** Active */
             active?: boolean | null;
             /** Category */
-            category?: ("line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel") | null;
+            category?: ("line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "batch_hold" | "batch_release" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel") | null;
         };
         /** ReasonCodeOut */
         ReasonCodeOut: {
@@ -20321,6 +20834,21 @@ export interface components {
              * @description Asked to go back, not approved yet
              */
             waiting: number;
+        };
+        /** RecipientDispenseOut */
+        RecipientDispenseOut: {
+            /**
+             * Dispensed At
+             * Format: date-time
+             */
+            dispensed_at: string;
+            /** Given */
+            given: number;
+            /** Number */
+            number: string;
+            /** Returned */
+            returned: number;
+            store: components["schemas"]["PharmacyNameOut"];
         };
         /** ReferralCancelIn */
         ReferralCancelIn: {
@@ -21141,6 +21669,8 @@ export interface components {
             base_unit_name_en: string;
             /** Code */
             code: string;
+            /** Held */
+            held: number;
             /** Item Id */
             item_id: number | null;
             /** Kind */
@@ -21149,7 +21679,10 @@ export interface components {
             name_ar: string;
             /** Name En */
             name_en: string;
-            /** On Hand */
+            /**
+             * On Hand
+             * @description Base units that can be sold (not those on hold)
+             */
             on_hand: number;
             /** Service Id */
             service_id: number;
@@ -22359,6 +22892,11 @@ export interface components {
              * @description Empty: the Arabic screens show the Latin name
              */
             generic_name_ar: string;
+            /**
+             * Held
+             * @description Base units on hold: owned, but not available
+             */
+            held: number;
             /** Id */
             id: number;
             /** Is Controlled */
@@ -22372,7 +22910,7 @@ export interface components {
             min_stock: number;
             /**
              * On Hand
-             * @description Base units in every store
+             * @description Base units in every store, those on hold included
              */
             on_hand: number;
             /** Reorder Qty */
@@ -22445,6 +22983,11 @@ export interface components {
              * @description Empty: the Arabic screens show the Latin name
              */
             generic_name_ar: string;
+            /**
+             * Held
+             * @description Base units on hold: owned, but not available
+             */
+            held: number;
             /** Id */
             id: number;
             /** Is Controlled */
@@ -22458,7 +23001,7 @@ export interface components {
             min_stock: number;
             /**
              * On Hand
-             * @description Base units in every store
+             * @description Base units in every store, those on hold included
              */
             on_hand: number;
             /** Reorder Qty */
@@ -22750,6 +23293,8 @@ export interface components {
              * Format: date
              */
             expiry_date: string;
+            /** @description Set while the batch is on hold in this store: it is not given */
+            hold: components["schemas"]["BatchHoldRefOut"] | null;
             /** Item Id */
             item_id: number;
             /** Item Name */
@@ -22781,7 +23326,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "main" | "pharmacy" | "lab" | "ward" | "other";
+            kind: "main" | "pharmacy" | "lab" | "ward" | "quarantine" | "other";
             /** Name Ar */
             name_ar: string;
             /** Name En */
@@ -22867,6 +23412,301 @@ export interface components {
             version: string;
             /** Warnings */
             warnings: ("DB_UNAVAILABLE" | "BACKUP_STATUS_UNAVAILABLE" | "BACKUP_STALE" | "BACKUP_FAILED" | "RESTORE_TEST_STALE" | "RESTORE_TEST_FAILED" | "DISK_LOW" | "MIGRATIONS_PENDING" | "INTEGRITY_FAILED")[];
+        };
+        /**
+         * TemperatureAffectedOut
+         * @description What is kept at a place, for a person to decide about.
+         */
+        TemperatureAffectedOut: {
+            /** Batches */
+            batches: components["schemas"]["AffectedBatchOut"][];
+            /** Breaches */
+            breaches: components["schemas"]["TemperatureReadingOut"][];
+            /**
+             * Other Storage
+             * @description Batches of the store with another storage type, not listed
+             */
+            other_storage: number;
+            point: components["schemas"]["TemperaturePointOut"];
+            /**
+             * Through Id
+             * @description The last reading entered; send it back
+             */
+            through_id: number | null;
+        };
+        /** TemperatureCorrectionIn */
+        TemperatureCorrectionIn: {
+            /**
+             * Note
+             * @description What was wrong
+             */
+            note: string;
+            /**
+             * Read At
+             * @description Empty: when the first was taken
+             */
+            read_at?: string | null;
+            /**
+             * Temperature C
+             * @example 5.4
+             * @example -18
+             */
+            temperature_c: string;
+        };
+        /**
+         * TemperatureGapOut
+         * @description Time nobody read the thermometer, longer than it should be.
+         */
+        TemperatureGapOut: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Open
+             * @description Nobody has read it since
+             */
+            open: boolean;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** TemperatureLogOut */
+        TemperatureLogOut: {
+            /** Days */
+            days: number;
+            /** Gaps */
+            gaps: components["schemas"]["TemperatureGapOut"][];
+            point: components["schemas"]["TemperaturePointOut"];
+            /** Readings */
+            readings: components["schemas"]["TemperatureReadingOut"][];
+            /** Reviews */
+            reviews: components["schemas"]["TemperatureReviewOut"][];
+        };
+        /** TemperaturePointIn */
+        TemperaturePointIn: {
+            /**
+             * Check Every Hours
+             * @description Empty: no gaps are shown
+             */
+            check_every_hours?: number | null;
+            /**
+             * Max C
+             * @example 5.4
+             * @example -18
+             */
+            max_c: string;
+            /**
+             * Min C
+             * @example 5.4
+             * @example -18
+             */
+            min_c: string;
+            /**
+             * Name Ar
+             * @default
+             */
+            name_ar: string;
+            /**
+             * Name En
+             * @default
+             */
+            name_en: string;
+            /**
+             * Storage
+             * @default fridge
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+            /** Store Id */
+            store_id: number;
+        };
+        /** TemperaturePointOut */
+        TemperaturePointOut: {
+            /** Active */
+            active: boolean;
+            /** Check Every Hours */
+            check_every_hours: number | null;
+            /**
+             * Due At
+             * @description When the next reading is expected
+             */
+            due_at: string | null;
+            /** @description The gap that is still growing */
+            gap: components["schemas"]["TemperatureGapOut"] | null;
+            /** Id */
+            id: number;
+            last_reading: components["schemas"]["TemperatureReadingOut"] | null;
+            /**
+             * Max C
+             * @example 5.0
+             */
+            max_c: string;
+            /**
+             * Min C
+             * @example 5.0
+             */
+            min_c: string;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Open Breaches
+             * @description Readings outside the limits that nobody reviewed yet
+             */
+            open_breaches: number;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+            store: components["schemas"]["PharmacyNameOut"];
+        };
+        /** TemperaturePointUpdate */
+        TemperaturePointUpdate: {
+            /** Active */
+            active: boolean;
+            /** Check Every Hours */
+            check_every_hours: number | null;
+            /**
+             * Max C
+             * @example 5.4
+             * @example -18
+             */
+            max_c: string;
+            /**
+             * Min C
+             * @example 5.4
+             * @example -18
+             */
+            min_c: string;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "room" | "cool" | "fridge" | "frozen";
+        };
+        /** TemperatureReadingIn */
+        TemperatureReadingIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Read At
+             * @description Empty: now
+             */
+            read_at?: string | null;
+            /**
+             * Temperature C
+             * @example 5.4
+             * @example -18
+             */
+            temperature_c: string;
+        };
+        /** TemperatureReadingOut */
+        TemperatureReadingOut: {
+            /**
+             * Breach
+             * @description Outside the limits
+             */
+            breach: ("below" | "above") | null;
+            /**
+             * Corrected
+             * @description A later reading replaces this one
+             */
+            corrected: boolean;
+            /**
+             * Corrects Id
+             * @description The reading this one replaces
+             */
+            corrects_id: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Late
+             * @description Written down long after it was taken
+             */
+            late: boolean;
+            /**
+             * Max C
+             * @example 5.0
+             */
+            max_c: string;
+            /**
+             * Min C
+             * @description The limits when it was read
+             * @example 5.0
+             */
+            min_c: string;
+            /** Note */
+            note: string;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            recorded_by: components["schemas"]["PharmacyUserRefOut"];
+            /**
+             * Temperature C
+             * @example 5.0
+             */
+            temperature_c: string;
+        };
+        /** TemperatureReviewIn */
+        TemperatureReviewIn: {
+            /**
+             * Batch Ids
+             * @description The batches to hold; empty holds nothing
+             */
+            batch_ids: number[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Through Id
+             * @description From the list the person decided on
+             */
+            through_id: number | null;
+        };
+        /** TemperatureReviewOut */
+        TemperatureReviewOut: {
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            decided_by: components["schemas"]["PharmacyUserRefOut"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "held" | "not_held";
+            /**
+             * Held
+             * @description Batches this review put on hold
+             */
+            held: number;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string;
         };
         /** TemplateParams */
         TemplateParams: {
@@ -34318,7 +35158,7 @@ export interface operations {
     core_list_reason_codes: {
         parameters: {
             query?: {
-                category?: ("line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel") | null;
+                category?: ("line_cancel" | "visit_cancel" | "discount" | "refund" | "credit_note" | "stock_adjust" | "batch_hold" | "batch_release" | "variance" | "override" | "writeoff" | "perform_first" | "transfer_reject" | "result_amend" | "sample_reject" | "patient_merge" | "appointment_cancel" | "admission_cancel") | null;
                 active?: boolean | null;
             };
             header?: never;
@@ -46660,6 +47500,73 @@ export interface operations {
             };
         };
     };
+    pharmacy_search_batches: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchSearchOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     pharmacy_list_counts: {
         parameters: {
             query?: {
@@ -47229,6 +48136,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispenseOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_holds: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                status?: ("active" | "released") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchHoldOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_hold_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchHoldIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchHoldOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_get_hold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hold_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchHoldOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_hold_recipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hold_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldRecipientsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_release_hold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hold_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchHoldOut"];
                 };
             };
             /** @description Unauthorized */
@@ -49455,6 +50706,560 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_temperature_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_create_temperature_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemperaturePointIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_update_temperature_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemperaturePointUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_list_temperature_affected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperatureAffectedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_get_temperature_log: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperatureLogOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_record_temperature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemperatureReadingIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_review_temperature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemperatureReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pharmacy_correct_temperature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemperatureCorrectionIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemperaturePointOut"];
                 };
             };
             /** @description Unauthorized */

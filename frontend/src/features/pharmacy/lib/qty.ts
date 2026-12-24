@@ -47,3 +47,14 @@ export function parseCost(raw: string): string | null {
   const value = normalizeDigits(raw).replace("٫", ".");
   return COST.test(value) ? value : null;
 }
+
+const TEMPERATURE = /^-?\d{1,3}(\.\d)?$/;
+
+/** A temperature with at most one decimal as the API takes it ("5.4", "-18"), or null. */
+export function parseTemperature(raw: string): string | null {
+  const value = normalizeDigits(raw)
+    .replace("٫", ".")
+    .replace(/^[−–؜‎]+/, "-")
+    .replace(/^\+/, "");
+  return TEMPERATURE.test(value) ? value : null;
+}

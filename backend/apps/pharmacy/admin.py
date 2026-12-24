@@ -5,6 +5,8 @@ from django.contrib import admin
 from apps.core.admin_base import ReadOnlyAdmin, ReadOnlyInline
 from apps.pharmacy.models import (
     Batch,
+    BatchHold,
+    BatchHoldRelease,
     Dispense,
     DispenseLine,
     DispenseReturn,
@@ -22,6 +24,9 @@ from apps.pharmacy.models import (
     StockTransferLine,
     Store,
     Supplier,
+    TemperaturePoint,
+    TemperatureReading,
+    TemperatureReview,
     UnitConversion,
 )
 
@@ -184,3 +189,33 @@ class StockTransferAdmin(ReadOnlyAdmin[StockTransfer]):
 @admin.register(StockTransferLine)
 class StockTransferLineAdmin(ReadOnlyAdmin[StockTransferLine]):
     list_display = ("transfer", "item", "batch", "qty_base")
+
+
+@admin.register(TemperaturePoint)
+class TemperaturePointAdmin(ReadOnlyAdmin[TemperaturePoint]):
+    list_display = ("name_en", "store", "storage", "min_c", "max_c", "active")
+    list_filter = ("active", "store")
+
+
+@admin.register(TemperatureReading)
+class TemperatureReadingAdmin(ReadOnlyAdmin[TemperatureReading]):
+    list_display = ("point", "temperature_c", "read_at", "recorded_at", "recorded_by", "corrects")
+    list_filter = ("point",)
+
+
+@admin.register(TemperatureReview)
+class TemperatureReviewAdmin(ReadOnlyAdmin[TemperatureReview]):
+    list_display = ("point", "decision", "decided_by", "decided_at")
+    list_filter = ("point", "decision")
+
+
+@admin.register(BatchHold)
+class BatchHoldAdmin(ReadOnlyAdmin[BatchHold]):
+    list_display = ("batch", "store", "reason_code", "placed_by", "placed_at")
+    list_filter = ("store", "reason_code")
+    search_fields = ("batch__batch_no",)
+
+
+@admin.register(BatchHoldRelease)
+class BatchHoldReleaseAdmin(ReadOnlyAdmin[BatchHoldRelease]):
+    list_display = ("hold", "reason_code", "released_by", "released_at")

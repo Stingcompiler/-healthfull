@@ -3,18 +3,30 @@
  *
  * The server never dispenses an expired batch, override or not (`domain.stock.choose_batches`
  * answers `BATCH_EXPIRED`; `expired` on a batch row is that same rule, `is_usable`), so the
- * dialog never offers one: an expired batch is listed for information only.
+ * dialog never offers one: an expired batch is listed for information only. The same goes for a
+ * batch on hold (`BATCH_ON_HOLD`, ADR 0037).
  */
 import { parseWhole } from "./qty";
 
 export interface BatchChoice {
   batch_id: number;
   expired: boolean;
+  /** Set while the batch is on hold. */
+  hold: object | null;
 }
 
-/** A batch the override may take from: never an expired one. */
-export function isPickable(batch: Pick<BatchChoice, "expired">): boolean {
-  return !batch.expired;
+/** A batch the override may take from: never an expired one, nor one on hold. */
+export function isPickable(batch: Pick<BatchChoice, "expired" | "hold">): boolean {
+  return !batch.expired && batch.hold === null;
+}
+
+/**
+ * The batches the screen told the pharmacist to take from: the suggestion, or when the stock is
+ * short every batch that may be given. The server refuses the dispense if one was put on hold
+ * since, so the box in the pharmacist's hand and the batch on record never differ.
+ */
+export function shownBatches(batches: readonly BatchChoice[], fefo: readonly { batch_id: number }[] | null): number[] {
+  return (fefo ?? batches.filter(isPickable)).map((b) => b.batch_id);
 }
 
 /** Whether the line has any batch the override could choose. */

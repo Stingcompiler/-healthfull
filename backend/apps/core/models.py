@@ -653,6 +653,13 @@ class Policy(SingletonModel):
             "may approve vouchers may approve their own (FEATURES 6.13, ADR 0036)."
         ),
     )
+    hold_release_second_person = models.BooleanField(
+        default=True,
+        help_text=(
+            "A batch on hold is released by another person than the one who held it; switch "
+            "off only where one person runs the pharmacy (FEATURES 8.17, ADR 0037)."
+        ),
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(SingletonModel.Meta):
@@ -764,8 +771,8 @@ class Sequence(models.Model):
 
 
 class ReasonCategory(models.TextChoices):
-    """What a reason code explains. Seeded by migrations ``0007_seed_reason_codes``, ``0009``
-    and ``0012``."""
+    """What a reason code explains. Seeded by migration ``0007_seed_reason_codes`` and
+    those in ``reason_codes.LATER_SEEDS``."""
 
     LINE_CANCEL = "line_cancel", "Service line cancellation"
     VISIT_CANCEL = "visit_cancel", "Visit cancellation"
@@ -783,6 +790,8 @@ class ReasonCategory(models.TextChoices):
     PATIENT_MERGE = "patient_merge", "Patient file merge"
     APPOINTMENT_CANCEL = "appointment_cancel", "Appointment cancellation"
     ADMISSION_CANCEL = "admission_cancel", "Admission made in error"
+    BATCH_HOLD = "batch_hold", "Batch put on hold"
+    BATCH_RELEASE = "batch_release", "Batch released from hold"
 
 
 @pghistory.track(*_full_history())

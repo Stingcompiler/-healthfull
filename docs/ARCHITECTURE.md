@@ -65,7 +65,7 @@ Several checkouts (git worktrees) may run at once. Never hardcode DB names or po
 | `billing` | Invoice, InvoiceLine (frozen), CreditNote, CreditNoteLine |
 | `payments` | Shift, Payment, Allocation, Refund, MoneyOut, CashHandover, BankStatement, BankDeposit, BankMatch |
 | `ledger` | Account (fixed chart), JournalEntry, JournalLine |
-| `pharmacy` | Item, UnitConversion, Store, Batch, StockMove, Dispense, DispenseLine, GoodsReceipt(+Line), StockAdjustment, StockCount(+Line), Supplier |
+| `pharmacy` | Item, UnitConversion, Store, Batch, StockMove, Dispense, DispenseLine, GoodsReceipt(+Line), StockAdjustment, StockCount(+Line), Supplier, BatchHold(+Release), TemperaturePoint, TemperatureReading, TemperatureReview |
 | `lab` | LabTest, LabParameter, ReferenceRange, Sample, ResultSet, ResultVersion, ResultValue |
 | `claims` | Claim, ClaimLine, PayerPayment, PayerPaymentAllocation |
 | `doctor_shares` | ShareRule (dated), PerformedBy (who performed a line the records do not say), DoctorStatement, StatementLine (ADR 0035) |
@@ -198,14 +198,17 @@ Postings (each a balanced JournalEntry with `source_type`, `source_id` and, when
 - A batch received again carries the average cost of its units on hand and those received; the receipt move and every dispense line keep the cost of their own moment.
 - Cost leaves the API only behind `pharmacy.view` or a report code. Doctors, cashiers and patients never receive one.
 - Goods go back to a supplier as an adjustment tied to their receipt (reason `RETURNED_TO_SUPPLIER`, only from the receipt), at most what was received; approving it lowers the stock and the supplier's debt together (ADR 0036).
+- A batch on hold (ADR 0037, `pharmacy/holds.py`) is on hand and not available: `fefo_order` skips it, `select_batches` and every `dispense` and `transfer_out` move refuse it (`BATCH_ON_HOLD`, trigger `batch_not_on_hold`), except a transfer to a store that gives nothing out (`Store.only_stores`: kind `quarantine`, or a main store that does not dispense), where the hold follows. A new way for stock to reach a patient or a serving store must use one of these kinds. Lock order: balances, then batches (`holds.lock_batches`), then read the holds.
+- Available = on hand − held, for low stock, reorder, sale and the dearest usable cost. Stock value and expiry lists include held units, marked.
+- The temperature log (`domain/cold_chain.py`, `pharmacy/temperature.py`) is written by hand and never edited. It proposes a hold and never places one: a person decides, and no text may claim that a medicine is spoiled.
 - Stock decrements at dispense, never at invoicing.
 
 ### 4.9 Immutability, database guards and audit
 
 - `django-pgtrigger` guards (each raises `<CODE>: <message>`):
-  - Append-only: JournalEntry/Line, Allocation, StockMove, Dispense/DispenseLine/DispenseReturn, PayerPaymentAllocation, MoneyOut, SupplierEntry, SupplierMatch, VoucherBill, SupplierAccountsStart, ShiftReview, PatientMerge, AuthEvent.
+  - Append-only: JournalEntry/Line, Allocation, StockMove, Dispense/DispenseLine/DispenseReturn, BatchHold, BatchHoldRelease, TemperatureReading, TemperatureReview, PayerPaymentAllocation, MoneyOut, SupplierEntry, SupplierMatch, VoucherBill, SupplierAccountsStart, ShiftReview, PatientMerge, AuthEvent.
   - Frozen by status: approved Invoice/InvoiceLine and CreditNote/CreditNoteLine (lines only under a draft parent), closed Shift, final Refund and rejected Payment, money fields of Payment and PayerPayment, approved/amended ResultVersion and its values, closed/void Claim, approved DoctorStatement and its lines, the terms of a PaymentVoucher, started ShareRule terms, posted stock documents, PriceListVersion/PriceItem once a frozen line used them.
-  - Transition guards: `line_guard` (4.4), `claim_line_guard` (claim line edges, never claims more than accrued), `dispense_line_eligible` (4.8), `dispense_batch_not_expired` (a batch leaves through its expiry date, judged on the center's day of the dispense), `authorization_guard`, `payment_verification_forward`, `refund_forward`, `handover_guard`, `version_guard`.
+  - Transition guards: `line_guard` (4.4), `claim_line_guard` (claim line edges, never claims more than accrued), `dispense_line_eligible` (4.8), `dispense_batch_not_expired` (a batch leaves through its expiry date, judged on the center's day of the dispense), `authorization_guard`, `payment_verification_forward`, `refund_forward`, `handover_guard`, `version_guard`, `batch_not_on_hold` (4.8), `hold_guard` and `release_second_person` (a hold is released once, by another person unless the policy says otherwise).
   - `shift_must_be_open` on every row that names a shift; the deferred balance trigger on journal entries.
   - `truncate_guard` on the 34 money, claim, doctor share, supplier account, service-line, stock and lab result tables: `TRUNCATE` is refused unless the session role is a member of the table owner.
   - `pgtrigger`'s ignore switch is replaced after every `migrate` by a function that never ignores a trigger.

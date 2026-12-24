@@ -6,6 +6,7 @@
 import type { MeOut } from "@/lib/api/contract";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { pickName } from "@/lib/names";
 import type { Language } from "@/lib/preferences";
 
 import type { AppNotification } from "./api";
@@ -24,6 +25,9 @@ export const KNOWN_KINDS = [
   "backup_stale",
   "integrity_failed",
   "voucher_waiting",
+  "batch_held",
+  "temperature_excursion",
+  "temperature_reading_due",
   "online_booking_requested",
   "online_booking_cancelled_by_patient",
 ] as const;
@@ -35,6 +39,8 @@ export type NotificationTarget =
   | { to: "/patients/$patientId"; patientId: string }
   | { to: "/pharmacy/low-stock" }
   | { to: "/pharmacy/margins" }
+  | { to: "/pharmacy/holds" }
+  | { to: "/pharmacy/temperature" }
   | { to: "/cashier/transfers" }
   | { to: "/cashier/review" }
   | { to: "/payables/vouchers" }
@@ -56,6 +62,9 @@ const num = (value: unknown): number => (typeof value === "number" ? value : Num
 export function notificationParams(note: AppNotification, language: Language): Record<string, string | number> {
   const p = note.payload;
   const critical = Array.isArray(p.critical) ? p.critical.map(str).join(", ") : "";
+  // The first held batches by name, and how many more there are.
+  const held = Array.isArray(p.batches) ? p.batches.map(str) : [];
+  const more = held.length > 0 ? num(p.count) - held.length : 0;
   return {
     count: num(p.count),
     days: formatNumber(num(p.days), language),
@@ -66,6 +75,11 @@ export function notificationParams(note: AppNotification, language: Language): R
     amount: p.amount != null ? formatMoney(str(p.amount), language) : "",
     variance: p.variance != null ? formatMoney(str(p.variance), language, { signed: true }) : "",
     critical,
+    batches: held.join(", ") + (more > 0 ? ` +${formatNumber(more, language)}` : ""),
+    // A fridge, by its name in the reader's language when it has one.
+    place: pickName({ ar: str(p.name_ar), en: str(p.name_en) }, language),
+    temperature:
+      p.temperature_c != null ? formatNumber(num(p.temperature_c), language, { minimumFractionDigits: 1 }) : "",
   };
 }
 
@@ -99,6 +113,9 @@ export const NOTIFICATION_LINKS: Readonly<Record<KnownKind, readonly Notificatio
   voucher_waiting: [{ route: "/payables/vouchers", permission: "payables.view" }],
   backup_stale: [{ route: "/administration/system", permission: "ops.view_status" }],
   integrity_failed: [{ route: "/administration/system", permission: "ops.view_status" }],
+  batch_held: [{ route: "/pharmacy/holds", permission: "pharmacy.view" }],
+  temperature_excursion: [{ route: "/pharmacy/temperature", permission: "pharmacy.view_temperature" }],
+  temperature_reading_due: [{ route: "/pharmacy/temperature", permission: "pharmacy.view_temperature" }],
   online_booking_requested: [{ route: "/visits/online-bookings", permission: "visits.manage_online_bookings" }],
   online_booking_cancelled_by_patient: [
     { route: "/visits/online-bookings", permission: "visits.manage_online_bookings" },
@@ -139,6 +156,8 @@ export function isUrgent(kind: string): boolean {
     kind === "lab_result_critical" ||
     kind === "transfer_rejected" ||
     kind === "patient_credit_negative" ||
-    kind === "integrity_failed"
+    kind === "integrity_failed" ||
+    kind === "batch_held" ||
+    kind === "temperature_excursion"
   );
 }

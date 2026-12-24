@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { hasPickable, isPickable, overridePicks, pickedTotal } from "./batches";
+import { hasPickable, isPickable, overridePicks, pickedTotal, shownBatches } from "./batches";
 
-const usable = { batch_id: 1, expired: false };
-const expired = { batch_id: 2, expired: true };
-const later = { batch_id: 3, expired: false };
+const usable = { batch_id: 1, expired: false, hold: null };
+const expired = { batch_id: 2, expired: true, hold: null };
+const later = { batch_id: 3, expired: false, hold: null };
+const held = { batch_id: 4, expired: false, hold: { id: 7 } };
 
 describe("batch override choices (server rule: an expired batch is never dispensed)", () => {
   it("never offers an expired batch, even in override mode", () => {
@@ -13,6 +14,19 @@ describe("batch override choices (server rule: an expired batch is never dispens
     expect(hasPickable([expired])).toBe(false);
     expect(hasPickable([expired, later])).toBe(true);
     expect(hasPickable([])).toBe(false);
+  });
+
+  it("never offers a batch on hold, nor sends a pick typed before it was held (ADR 0037)", () => {
+    expect(isPickable(held)).toBe(false);
+    expect(hasPickable([held, expired])).toBe(false);
+    expect(overridePicks([usable, held], { "1": "1", "4": "3" })).toEqual([{ batch_id: 1, quantity: 1 }]);
+    expect(pickedTotal([usable, held], { "1": "1", "4": "3" })).toBe(1);
+  });
+
+  it("tells the server which batches the pharmacist was shown", () => {
+    expect(shownBatches([held, usable, later], [{ batch_id: 1 }])).toEqual([1]);
+    // Too little for the whole line: whatever may be given is on the screen.
+    expect(shownBatches([held, expired, usable, later], null)).toEqual([1, 3]);
   });
 
   it("drops a pick typed for an expired batch instead of sending it", () => {

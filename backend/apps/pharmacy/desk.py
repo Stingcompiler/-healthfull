@@ -118,6 +118,7 @@ class DispenseLineCommand:
         batches: Sequence[tuple[int, int]] | None = None,
         override_reason: str | None = None,
         override_note: str = "",
+        shown_batches: Sequence[int] = (),
         remainder: str | None = None,
     ) -> None:
         self.request = ps.DispenseRequest(
@@ -130,6 +131,7 @@ class DispenseLineCommand:
             override_reason_code=override_reason,
             override_note=override_note,
             complete=None if remainder is None else remainder == "refund",
+            shown_batches=tuple(shown_batches),
         )
 
 

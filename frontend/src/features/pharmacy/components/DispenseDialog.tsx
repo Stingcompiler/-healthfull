@@ -24,17 +24,19 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ApproverFieldset } from "@/components/SecondApproverFields";
 import { approverPayload, NO_APPROVER, type ApproverState } from "@/lib/approver";
+import { toApiError } from "@/lib/api/errors";
 import { useTranslateError } from "@/lib/api/translate-error";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { scanBarcode, useDispense, useDispenseVisit, usePharmacyOptions } from "../api";
-import { hasPickable, isPickable, overridePicks, pickedTotal } from "../lib/batches";
+import { hasPickable, isPickable, overridePicks, pickedTotal, shownBatches } from "../lib/batches";
 import { REMAINDERS } from "../lib/constants";
 import { parseWhole } from "../lib/qty";
 import { useNames } from "../lib/use-names";
 import type { Dispense, DispenseLineIn, DispenseLineOptions } from "../types";
 import { ErrorAlert, ExpiryBadge, LabeledField, QtyText } from "./common";
+import { HeldBadge, HeldNote, HeldUnits } from "./Held";
 
 type Remainder = "defer" | "refund";
 
@@ -187,6 +189,7 @@ function DispenseDialogOpen({
         batches: st.override ? picks : null,
         override_reason: st.override ? st.reason : null,
         override_note: st.override ? st.note.trim() : "",
+        shown_batches: st.override ? [] : shownBatches(l.batches, l.fefo),
         remainder: qty < l.remaining ? st.remainder : null,
       };
     });
@@ -201,6 +204,8 @@ function DispenseDialogOpen({
       setDone(result);
     } catch (err) {
       setError(translateError(err));
+      // Somebody held a batch while the dialog was open: show which, and the next one.
+      if (toApiError(err).code === "BATCH_ON_HOLD") void visit.refetch();
     }
   };
 
@@ -357,7 +362,7 @@ function DispenseLineEditor({
   const includeId = `dispense-include-${String(line.id)}`;
   const overrideId = `dispense-override-${String(line.id)}`;
   const dispensable = line.units.filter((u) => u.is_dispensable);
-  const firstUsable = line.batches.find((bt) => !bt.expired)?.batch_id;
+  const firstUsable = line.batches.find(isPickable)?.batch_id;
 
   return (
     <li
@@ -391,6 +396,7 @@ function DispenseLineEditor({
             <span>
               {t("dispense.available")} <QtyText value={line.available} unit={unitName} />
             </span>
+            <HeldUnits value={line.held} unit={unitName} apart />
           </p>
           {line.prescription ? (
             <p className="text-sm break-words">
@@ -491,6 +497,11 @@ function DispenseLineEditor({
               <p className="text-sm text-danger-fg">{t("dispense.noBatches")}</p>
             ) : (
               <ul className="grid gap-2" aria-label={t("dispense.batches")}>
+                {line.available < line.remaining && line.held > 0 ? (
+                  <li className="text-sm font-medium text-danger-fg" data-testid="dispense-held-short">
+                    {t("holds.shortBecauseHeld")}
+                  </li>
+                ) : null}
                 {line.batches.map((bt) => {
                   const suggested = fefo.get(bt.batch_id);
                   const pickId = `pick-${String(line.id)}-${String(bt.batch_id)}`;
@@ -505,6 +516,7 @@ function DispenseLineEditor({
                       data-batch-no={bt.batch_no}
                       data-suggested={suggested ? "true" : "false"}
                       data-expired={bt.expired ? "true" : "false"}
+                      data-held={bt.hold ? "true" : "false"}
                     >
                       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                         <bdi className="num font-medium">{bt.batch_no}</bdi>
@@ -512,12 +524,15 @@ function DispenseLineEditor({
                           {t("dispense.expires")} <DateText value={bt.expiry_date} />
                         </span>
                         <ExpiryBadge daysLeft={bt.days_left} />
+                        {bt.hold ? <HeldBadge /> : null}
                         <span className="text-muted">
                           {t("dispense.onHand")} <QtyText value={bt.on_hand} unit={unitName} />
                         </span>
                         {bt.batch_id === firstUsable ? <Badge variant="soft">{t("dispense.fefo")}</Badge> : null}
                       </span>
-                      {state.override && !isPickable(bt) ? (
+                      {bt.hold ? (
+                        <HeldNote hold={bt.hold} className="basis-full" />
+                      ) : state.override && !isPickable(bt) ? (
                         <span className="text-xs font-medium text-danger-fg" data-testid="dispense-batch-expired">
                           {t("dispense.expiredNotDispensed")}
                         </span>

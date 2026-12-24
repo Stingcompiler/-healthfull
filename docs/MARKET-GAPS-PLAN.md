@@ -38,7 +38,7 @@ guides (ar), CHANGELOG, FEATURES and PROGRESS updated in the same PR.
   comes from the open shift, the safe or the bank, and enters expected cash and the shift report.
   Doctor statements of G5 are paid here. Operating result report (revenue, cost of goods, doctor
   shares, expenses).
-- [ ] **G7 Batch hold and temperature log.** Hold and release a batch with reason and approver; a held
+- [x] **G7 Batch hold and temperature log.** (ADR 0037) Hold and release a batch with reason and approver; a held
   batch is never suggested, dispensed or transferred to a dispensing store, and the database
   refuses it. Temperature readings per store with limits; an excursion proposes holding the
   affected cold items.
